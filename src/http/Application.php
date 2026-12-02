@@ -14,8 +14,10 @@ use yii\base\{Component, Event, InvalidConfigException, Widget};
 use yii\data\BaseDataProvider;
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
+use yii\helpers\ArrayHelper;
 use yii\web\IdentityInterface;
 use yii\widgets\Pjax;
+use yii2\extensions\psrbridge\exception\Message;
 
 use function array_keys;
 use function array_merge;
@@ -61,6 +63,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var array<int, string>
      */
     public array $persistentComponents = ['db', 'cache'];
+    /**
+     * Lists `Yii::$container` singleton IDs that must not outlive a request.
+     *
+     * Before each request the bridge registers each one again from the `container.singletons` constructor config,
+     * which drops the instance built for the previous request. Use it for a singleton that captures a request-scoped
+     * component, such as `user`. Every ID must be defined in `container.singletons`.
+     *
+     * @var array<int, string>
+     */
+    public array $requestScopedSingletons = [];
     /**
      * Lists callables that {@see finalize()} runs after every request to reset worker-lifetime state.
      *
@@ -430,9 +442,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->restoreLocaleBaseline();
         $this->resetStaticCounters();
         $this->reinitializeApplication();
-
+        $this->resetRequestScopedSingletons();
         $this->resetUploadedFilesState();
-
         $this->resetRequestState();
         $this->prepareErrorHandler();
         $this->attachPsrRequest($request);
@@ -784,6 +795,26 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         }
 
         return (int) $number;
+    }
+
+    /**
+     * Registers the {@see requestScopedSingletons} again so the instances of the previous request are dropped.
+     *
+     * @throws InvalidConfigException when a listed ID is missing from the `container.singletons` config.
+     */
+    private function resetRequestScopedSingletons(): void
+    {
+        $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
+
+        foreach ($this->requestScopedSingletons as $id) {
+            if (!is_array($singletons) || !isset($singletons[$id])) {
+                throw new InvalidConfigException(
+                    Message::REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED->getMessage($id),
+                );
+            }
+
+            Yii::$container->setSingletons([$id => $singletons[$id]]);
+        }
     }
 
     /**

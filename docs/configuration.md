@@ -103,6 +103,18 @@ Every resetter runs even if another one throws. A failed resetter or rollback ma
 runtime recycles the worker. State that no resetter describes survives; when that is not acceptable, serve one request
 per worker.
 
+A container singleton that captures a request-scoped component, such as `user`, keeps the component of the request that
+first resolved it. List its ID in `requestScopedSingletons` and the bridge registers it again from
+`container.singletons` before each request, so every request builds its own instance:
+
+```php
+$config['container']['singletons'][Greeter::class] = Greeter::class;
+$config['requestScopedSingletons'] = [Greeter::class];
+```
+
+Every listed ID must be defined in `container.singletons`; a missing one raises `InvalidConfigException`. An object that
+kept a reference to the previous instance still holds it.
+
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.
