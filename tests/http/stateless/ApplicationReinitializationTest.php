@@ -197,6 +197,26 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentErrorHandlerStillAnswersLaterRequests(): void
+    {
+        $app = ApplicationFactory::stateless(['persistentComponents' => ['db', 'cache', 'errorHandler']]);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->finalize();
+
+        // Yii calls `exit(1)` during reinitialization when the error handler definition is missing.
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            200,
+            $response->getStatusCode(),
+            'Later request must be answered.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testReinitializationHandlesErrorsCorrectly(): void
     {
         $app = ApplicationFactory::stateless(

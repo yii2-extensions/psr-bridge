@@ -78,7 +78,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Defines the application version string.
      */
-    public string $version = '0.3.0';
+    public string $version = '0.4.0';
 
     /**
      * Stores the event handler used for global lifecycle tracking.
@@ -301,6 +301,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         // Yii always defines the core components at this point, so the list is never missing.
         if (isset($config['components']) && is_array($config['components'])) {
             foreach ($config['components'] as $id => $_) {
+                // Yii exits when the error handler definition is missing, so it always keeps its definition.
+                if ($id === 'errorHandler') {
+                    continue;
+                }
+
                 if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
                     unset($config['components'][$id]);
                 }
