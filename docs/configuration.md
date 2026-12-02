@@ -84,6 +84,25 @@ Yii's static counters for data providers, widgets and Pjax, and the stack of ope
 The first data provider without an `id` reads `page` and `sort`, and automatic widget IDs start at `w0`, as they do
 under a classic SAPI.
 
+A transaction left open on a persistent database connection when a request ends, for example after a handled error, is
+rolled back during finalization and logged as an error, as the database does when a classic SAPI closes the connection.
+
+For worker-lifetime state the bridge cannot know, such as a container singleton that keeps data of the current visitor,
+list callables in `resetters`. Each one receives the application and runs during finalization, for successful and failed
+emissions alike:
+
+```php
+$config['resetters'] = [
+    static function (\yii2\extensions\psrbridge\http\Application $app): void {
+        Yii::$container->get(TenantContext::class)->reset();
+    },
+];
+```
+
+Every resetter runs even if another one throws. A failed resetter or rollback makes `clean()` return `true`, so the
+runtime recycles the worker. State that no resetter describes survives; when that is not acceptable, serve one request
+per worker.
+
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.
