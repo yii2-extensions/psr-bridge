@@ -64,7 +64,10 @@ final class ResponseAdapterTest extends TestCase
 
         try {
             $adapter->toPsr7();
-            self::fail('Adapter must propagate the factory exception.');
+
+            self::fail(
+                'Adapter must propagate the factory exception.',
+            );
         } catch (RuntimeException) {
             // expected
         }
@@ -146,6 +149,7 @@ final class ResponseAdapterTest extends TestCase
         $psr7Response = $adapter->toPsr7();
 
         $memoryAfter = memory_get_usage(true);
+
         $delta = $memoryAfter - $memoryBefore;
 
         self::assertLessThan(
@@ -523,7 +527,9 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $setCookieHeaders = $adapter->toPsr7()->getHeader('Set-Cookie');
+        $setCookieHeaders = $adapter
+            ->toPsr7()
+            ->getHeader('Set-Cookie');
 
         self::assertNotEmpty(
             $setCookieHeaders,
@@ -950,6 +956,47 @@ final class ResponseAdapterTest extends TestCase
             '; SameSite=',
             $cookieHeader,
             "'Set-Cookie' header should not contain the 'SameSite' attribute when it is 'null'.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testFormatCookieWithEmptySameSiteOmitsAttribute(): void
+    {
+        $response = new Response(
+            [
+                'charset' => 'UTF-8',
+                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
+                'enableCookieValidation' => true,
+            ],
+        );
+
+        $response->cookies->add(
+            new Cookie(
+                [
+                    'name' => 'empty_samesite_cookie',
+                    'value' => 'empty_samesite_value',
+                    'sameSite' => '',
+                ],
+            ),
+        );
+
+        $adapter = new ResponseAdapter(
+            $response,
+            HelperFactory::createResponseFactory(),
+            HelperFactory::createStreamFactory(),
+            new Security(),
+        );
+
+        $cookieHeader = $adapter
+            ->toPsr7()
+            ->getHeaderLine('Set-Cookie');
+
+        self::assertStringEndsWith(
+            '; Path=/; HttpOnly',
+            $cookieHeader,
+            "Empty 'SameSite' must not be emitted as a bare attribute.",
         );
     }
 
@@ -2211,7 +2258,10 @@ final class ResponseAdapterTest extends TestCase
             Message::RESPONSE_STREAM_RANGE_INVALID->getMessage($begin, $end),
         );
 
-        $adapter->toPsr7()->getBody()->getContents();
+        $adapter
+            ->toPsr7()
+            ->getBody()
+            ->getContents();
     }
 
     public function testThrowExceptionWhenStreamRangeIsInvalidWithNegativeBegin(): void

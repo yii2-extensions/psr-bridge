@@ -224,6 +224,7 @@ final class ResponseAdapter
      *   component for integrity protection.
      * - Expiration is normalized to a UNIX timestamp, supporting numeric, string, and {@see DateTimeInterface} values.
      * - All attributes are appended in compliance with RFC 6265 for interoperability with HTTP clients.
+     * - An empty `SameSite` value is omitted instead of being emitted as a bare attribute.
      *
      * @param Cookie $cookie Cookie instance to format.
      *
@@ -272,7 +273,7 @@ final class ResponseAdapter
             'Domain' => $cookie->domain !== '' ? $cookie->domain : null,
             'Secure' => $cookie->secure ? '' : null,
             'HttpOnly' => $cookie->httpOnly ? '' : null,
-            'SameSite' => $cookie->sameSite,
+            'SameSite' => $cookie->sameSite !== '' ? $cookie->sameSite : null,
         ];
 
         // if `SameSite=None`, ensure Secure is present (browser requirement)
