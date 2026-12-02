@@ -166,7 +166,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * On success, calls {@see Response::completeSend()} on the response returned by {@see handle()}. Pass `false`
      * when emission failed to skip after-send. Tracked event cleanup runs even if an after-send handler throws;
-     * logger flushing runs when enabled and a converted response is available.
+     * logger flushing runs when enabled and a converted response is available. Each step runs even if an earlier one
+     * throws, and the stored response references are always released; the last exception thrown propagates with the
+     * earlier one as its previous exception.
      *
      * Call exactly once per emission attempt. Keep this call outside an emitter catch block so an after-send
      * exception is not treated as an emission failure and does not cause a second call.
@@ -182,16 +184,20 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                 $this->lastResponse?->completeSend();
             }
         } finally {
-            $this->cleanupEvents();
+            try {
+                $this->cleanupEvents();
+            } finally {
+                try {
+                    if ($this->flushLogger && $this->lastResponse !== null) {
+                        $this->getLog()->getLogger()->flush(true);
+                    }
+                } finally {
+                    $this->lastResponse = null;
 
-            if ($this->flushLogger && $this->lastResponse !== null) {
-                $this->getLog()->getLogger()->flush(true);
-            }
-
-            $this->lastResponse = null;
-
-            if ($this->has('errorHandler', true)) {
-                $this->errorHandler->releaseResponse();
+                    if ($this->has('errorHandler', true)) {
+                        $this->errorHandler->releaseResponse();
+                    }
+                }
             }
         }
     }
@@ -520,21 +526,23 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         Event::off('*', '*', $this->eventHandler);
         // @codeCoverageIgnoreEnd
 
-        foreach (array_reverse($this->registeredEvents) as $event) {
-            $sender = $event['sender']->get();
+        try {
+            foreach (array_reverse($this->registeredEvents) as $event) {
+                $sender = $event['sender']->get();
 
-            if ($sender !== null && method_exists($sender, 'off')) {
-                $sender->off($event['name']);
+                if ($sender !== null && method_exists($sender, 'off')) {
+                    $sender->off($event['name']);
 
-                if ($sender instanceof Component) {
-                    $this->restorePersistentEventHandler($sender, $event['name']);
+                    if ($sender instanceof Component) {
+                        $this->restorePersistentEventHandler($sender, $event['name']);
+                    }
                 }
             }
+        } finally {
+            $this->registeredEvents = [];
+
+            Event::offAll();
         }
-
-        $this->registeredEvents = [];
-
-        Event::offAll();
     }
 
     /**

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - docs: align `README.md` badges and Security section with the standard, add skill prompts, contracts and Codex metadata, and add Scorecard.
 - fix: omit the `SameSite` cookie attribute when its value is empty instead of emitting it without a value.
+- fix: release response references and finish event cleanup in `finalize()` when event cleanup or the logger flush throws.
 
 ## 0.4.2 October 26, 2026
 
