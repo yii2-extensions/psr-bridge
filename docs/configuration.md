@@ -76,6 +76,11 @@ Declare worker-lifetime event listeners in the persistent component's `on eventN
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.
 
+Finalization also removes every class-level handler registered with `Event::on()`, including handlers attached before
+the worker loop started, so a handler registered once in the worker script runs only for the first request. Register
+class-level handlers in a bootstrap component, which runs for every request, or declare `on eventName` entries in the
+application config.
+
 `resetUploadedFiles` remains a public compatibility property, but upload state is reset unconditionally during request
 preparation even when it is `false`. Do not use it as a switch to retain files across requests.
 `syncCookieValidation=false` skips copying both the request validation key and its enable flag to the response; it does
