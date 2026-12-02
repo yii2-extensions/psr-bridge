@@ -386,10 +386,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $this->startEventTracking();
         $this->restoreLocaleBaseline();
+        $this->resetStaticCounters();
         $this->reinitializeApplication();
 
         $this->resetUploadedFilesState();
-        $this->resetStaticCounters();
 
         $this->resetRequestState();
         $this->prepareErrorHandler();
