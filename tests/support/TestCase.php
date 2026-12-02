@@ -10,9 +10,12 @@ use Yii;
 use yii\base\{Event, Security};
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 
+use function array_key_exists;
 use function array_pop;
 use function fclose;
 use function fwrite;
+use function ini_get;
+use function ini_set;
 use function is_array;
 use function is_resource;
 use function restore_error_handler;
@@ -39,6 +42,13 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      * @var array<mixed>
      */
     private array $originalServer = [];
+
+    /**
+     * Original session ini values changed through {@see setSessionIni()}, restored after each test.
+     *
+     * @var array<string, string>
+     */
+    private array $originalSessionIni = [];
 
     /**
      * Temporary file resources used during tests.
@@ -204,6 +214,35 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         return stream_get_meta_data($tmpFile)['uri'] ?? '';
     }
 
+    /**
+     * Sets session ini values for the current test and restores the original values on teardown.
+     *
+     * Use it when a test depends on a session default that differs between PHP versions, such as
+     * `session.use_strict_mode` or `session.cookie_samesite`.
+     *
+     * @param array<string, string> $values Session ini values keyed by directive name.
+     *
+     * @throws RuntimeException if a directive is unknown or cannot be changed.
+     */
+    protected function setSessionIni(array $values): void
+    {
+        foreach ($values as $name => $value) {
+            $original = ini_get($name);
+
+            if ($original === false) {
+                throw new RuntimeException("Unknown ini directive '{$name}'.");
+            }
+
+            if (ini_set($name, $value) === false) {
+                throw new RuntimeException("Failed to set ini directive '{$name}'.");
+            }
+
+            if (!array_key_exists($name, $this->originalSessionIni)) {
+                $this->originalSessionIni[$name] = $original;
+            }
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -251,6 +290,18 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         Event::offAll();
 
         $this->closeApplication();
+
+        // restore session ini values after the session is closed, since PHP rejects changes while it is active.
+        $originalSessionIni = $this->originalSessionIni;
+
+        $this->originalSessionIni = [];
+
+        foreach ($originalSessionIni as $name => $value) {
+            if (ini_set($name, $value) === false) {
+                throw new RuntimeException("Failed to restore ini directive '{$name}'.");
+            }
+        }
+
         parent::tearDown();
     }
 }

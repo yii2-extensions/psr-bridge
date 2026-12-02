@@ -406,6 +406,14 @@ final class ResponseTest extends TestCase
      */
     public function testFormatSessionCookieWithDefaultParams(): void
     {
+        // pin PHP session cookie defaults, since `setCookieParams([])` below defers to them and they vary by version.
+        $this->setSessionIni(
+            [
+                'session.cookie_httponly' => '1',
+                'session.cookie_samesite' => '',
+            ],
+        );
+
         ApplicationFactory::web(
             [
                 'components' => [
