@@ -14,14 +14,14 @@
     <a href="https://github.com/yii2-extensions/psr-bridge/actions/workflows/build.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/yii2-extensions/psr-bridge/build.yml?style=for-the-badge&label=PHPUnit&logo=github" alt="PHPUnit">
     </a>
+    <a href="https://codecov.io/github/yii2-extensions/psr-bridge" target="_blank">
+        <img src="https://img.shields.io/codecov/c/github/yii2-extensions/psr-bridge.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage" alt="Coverage">
+    </a>
     <a href="https://dashboard.stryker-mutator.io/reports/github.com/yii2-extensions/psr-bridge/main" target="_blank">
         <img src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fyii2-extensions%2Fpsr-bridge%2Fmain" alt="Mutation Testing">
     </a>
     <a href="https://github.com/yii2-extensions/psr-bridge/actions/workflows/static.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/yii2-extensions/psr-bridge/static.yml?style=for-the-badge&label=PHPStan&logo=github" alt="PHPStan">
-    </a>
-    <a href="https://github.com/yii2-extensions/psr-bridge/actions/workflows/security.yml" target="_blank">
-        <img src="https://img.shields.io/github/actions/workflow/status/yii2-extensions/psr-bridge/security.yml?style=for-the-badge&label=Security&logo=github" alt="Security">
     </a>
 </p>
 
@@ -45,8 +45,8 @@ Long-running PHP workers for higher throughput and lower latency.
 ## Features
 
 <picture>
-    <source media="(min-width: 768px)" srcset="./docs/svgs/features.svg">
-    <img src="./docs/svgs/features-mobile.svg" alt="Feature Overview" style="width: 100%;">
+    <source media="(min-width: 768px)" srcset="https://raw.githubusercontent.com/yii2-extensions/psr-bridge/main/docs/svgs/features.svg">
+    <img src="https://raw.githubusercontent.com/yii2-extensions/psr-bridge/main/docs/svgs/features-mobile.svg" alt="Feature Overview" style="width: 100%;">
 </picture>
 
 ### Installation
@@ -58,7 +58,7 @@ example uses HttpSoft:
 composer require yii2-extensions/psr-bridge:^0.4 httpsoft/http-message
 ```
 
-See [installation](docs/installation.md).
+See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/installation.md).
 
 ### Quick start
 
@@ -120,11 +120,14 @@ See the configuration guide before changing lifecycle settings or handling JSON 
 
 Practical guides and complete examples for PSR-7 integration and the worker lifecycle.
 
-- 📚 [Installation and Runtime Choices](docs/installation.md)
-- ⚙️ [Configuration and Request Isolation](docs/configuration.md)
-- 💡 [Worker Lifecycle, JSON, Uploads, and Downloads](docs/examples.md)
-- 🔄 [Upgrade Guide](UPGRADE.md) and [Migration Checks](docs/migration.md)
-- 🧪 [Testing Guide](docs/testing.md)
+- 📚 [Installation and Runtime Choices](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/installation.md)
+- ⚙️
+  [Configuration and Request Isolation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/configuration.md)
+- 💡
+  [Worker Lifecycle, JSON, Uploads, and Downloads](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/examples.md)
+- 🔄 [Upgrade Guide](UPGRADE.md) and
+  [Migration Checks](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/migration.md)
+- 🧪 [Testing Guide](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/testing.md)
 
 The guides and the [API reference](https://yii2-framework.github.io/docs/extensions/psr-bridge/reference/) generated
 from the PHPDoc in `src/` are published at <https://yii2-framework.github.io/docs/extensions/psr-bridge/>.
@@ -136,7 +139,9 @@ of a page by appending `index.md` to its URL. The
 [AI agents guide](https://yii2-framework.github.io/docs/project/ai-agents/) covers skill installation, client setup and
 verification.
 
-- 🤖 [`yii2-psr-bridge-worker` skill](docs/agents.md): Worker lifecycle.
+- 🤖 [`yii2-psr-bridge-worker` skill](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/agents.md): PSR-7
+  request binding, session, cookie and upload isolation in long-running workers, streaming responses, and the
+  `handle()`, emission and `finalize()` lifecycle.
 - 🧭 [`yii2-framework` skill](https://yii2-framework.github.io/docs/guide/skills/yii2-framework/): Yii 22.0 application
   conventions.
 
@@ -154,10 +159,20 @@ the [changelog](CHANGELOG.md).
 
 ## Project status
 
-[![Codecov](https://img.shields.io/codecov/c/github/yii2-extensions/psr-bridge.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage)](https://codecov.io/github/yii2-extensions/psr-bridge)
 [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-4F5D95.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yii2-extensions/psr-bridge/actions/workflows/static.yml)
 [![Quality](https://img.shields.io/github/actions/workflow/status/yii2-extensions/psr-bridge/quality.yml?style=for-the-badge&label=Quality&logo=github)](https://github.com/yii2-extensions/psr-bridge/actions/workflows/quality.yml)
-[![StyleCI](https://img.shields.io/badge/StyleCI-Passed-44CC11.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.styleci.io/repos/1019044094?branch=main)
+[![StyleCI](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fgithub.styleci.io%2Frepos%2F1019044094%2Fshield%3Fbranch%3Dmain&query=%2F%2F*%5Blocal-name%28%29%3D%27text%27%5D%5B2%5D&label=StyleCI&style=for-the-badge&logo=github&logoColor=white&color=4F5D95)](https://github.styleci.io/repos/1019044094?branch=main)
+
+## Security
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/yii2-extensions/psr-bridge/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/yii2-extensions/psr-bridge)
+[![Zizmor](https://img.shields.io/github/actions/workflow/status/yii2-extensions/psr-bridge/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/yii2-extensions/psr-bridge/actions/workflows/security.yml)
+
+## Built with AI
+
+[![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757.svg?style=for-the-badge&logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
+[![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
 ## Our social networks
 
@@ -165,12 +180,6 @@ the [changelog](CHANGELOG.md).
 [![Follow on Facebook](https://img.shields.io/badge/-Follow%20on%20Facebook-1877F2.svg?style=for-the-badge&logo=facebook&logoColor=white&labelColor=000000)](https://www.facebook.com/wilmer.arambula.9)
 [![Join our Subreddit](https://img.shields.io/badge/-Join%20our%20Subreddit-FF4500.svg?style=for-the-badge&logo=reddit&logoColor=white&labelColor=000000)](https://www.reddit.com/r/Yii2/)
 [![Join on Telegram](https://img.shields.io/badge/-Join%20on%20Telegram-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white&labelColor=000000)](https://t.me/yii_framework_in_english)
-
-## Built with AI
-
-[![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757.svg?style=for-the-badge&logo=claude&logoColor=white)](https://claude.com/claude-code)
-[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
-[![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
 ## License
 

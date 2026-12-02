@@ -1,0 +1,4 @@
+interface:
+  display_name: "Yii2 PSR Bridge Worker"
+  short_description: "Run Yii with PSR-7 requests and isolated workers"
+  default_prompt: "Use $yii2-psr-bridge-worker to integrate yii2-extensions/psr-bridge with a PSR-7 runtime or worker."

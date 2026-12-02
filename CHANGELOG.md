@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.4.3 Under development
 
+- docs: align `README.md` badges and Security section with the standard, add skill prompts, contracts and Codex metadata, and add Scorecard.
+
 ## 0.4.2 October 26, 2026
 
 - fix(security): encode debug fallback server variables before rendering HTML.
