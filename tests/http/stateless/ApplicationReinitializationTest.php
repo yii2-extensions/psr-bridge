@@ -166,6 +166,37 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentCoreComponentKeepsInstanceAndConfigurationAcrossReinitialization(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => ['formatter' => ['nullDisplay' => 'not set']],
+                'persistentComponents' => ['db', 'cache', 'formatter'],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $formatter = $app->formatter;
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $formatter,
+            $app->formatter,
+            'Persistent core component must keep its instance.',
+        );
+        self::assertSame(
+            'not set',
+            $app->formatter->nullDisplay,
+            'Configured value must not fall back to the core default.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testReinitializationHandlesErrorsCorrectly(): void
     {
         $app = ApplicationFactory::stateless(

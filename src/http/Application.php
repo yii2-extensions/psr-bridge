@@ -284,6 +284,32 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Keeps loaded persistent components out of the configuration Yii is about to apply.
+     *
+     * Yii fills every missing core component ID with its default definition here, which would replace a loaded
+     * persistent core component, such as `formatter`, with a new default instance on every later request.
+     *
+     * @param array<mixed> $config Application configuration; modified in place.
+     *
+     * @throws InvalidConfigException when required configuration is missing.
+     */
+    // @phpstan-ignore missingType.return (Keep Yii's untyped extension point compatible with existing subclasses.)
+    public function preInit(&$config)
+    {
+        parent::preInit($config);
+
+        if (!isset($config['components']) || !is_array($config['components'])) {
+            return;
+        }
+
+        foreach ($config['components'] as $id => $_) {
+            if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
+                unset($config['components'][$id]);
+            }
+        }
+    }
+
+    /**
      * Overrides the cached worker memory threshold or requests recalculation from PHP's setting.
      *
      * @param int $limit Limit in bytes; a non-positive value recalculates on the next {@see getMemoryLimit()} call.
