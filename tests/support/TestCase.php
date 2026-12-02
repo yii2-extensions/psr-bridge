@@ -14,7 +14,6 @@ use function array_key_exists;
 use function array_pop;
 use function fclose;
 use function fwrite;
-use function glob;
 use function ini_get;
 use function ini_set;
 use function is_array;
@@ -22,6 +21,7 @@ use function is_resource;
 use function mkdir;
 use function restore_error_handler;
 use function rmdir;
+use function scandir;
 use function set_error_handler;
 use function stream_get_meta_data;
 use function strlen;
@@ -309,25 +309,23 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $_POST = [];
         $_SERVER = $this->originalServer;
 
-        // detach any global event handlers left attached when a test does not call `finalize()`.
-        Event::offAll();
+        try {
+            // detach any global event handlers left attached when a test does not call `finalize()`.
+            Event::offAll();
 
-        $this->closeApplication();
-
-        // restore session ini values after the session is closed, since PHP rejects changes while it is active.
-        $originalSessionIni = $this->originalSessionIni;
-
-        $this->originalSessionIni = [];
-
-        foreach ($originalSessionIni as $name => $value) {
-            if (ini_set($name, $value) === false) {
-                throw new RuntimeException("Failed to restore ini directive '{$name}'.");
+            $this->closeApplication();
+        } finally {
+            try {
+                // restore session ini values once the session is closed; PHP rejects changes while it is active.
+                $this->restoreSessionIni();
+            } finally {
+                try {
+                    $this->removeSessionSavePath();
+                } finally {
+                    parent::tearDown();
+                }
             }
         }
-
-        $this->removeSessionSavePath();
-
-        parent::tearDown();
     }
 
     /**
@@ -345,20 +343,51 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             return;
         }
 
-        $files = glob("{$sessionSavePath}/*");
+        // list the directory literally; a glob pattern would interpret special characters in the temporary path.
+        $entries = scandir($sessionSavePath);
 
-        if ($files === false) {
-            throw new RuntimeException("Failed to list session save path '{$sessionSavePath}'.");
+        if ($entries === false) {
+            throw new RuntimeException(
+                "Failed to list session save path '{$sessionSavePath}'.",
+            );
         }
 
-        foreach ($files as $file) {
-            if (unlink($file) === false) {
-                throw new RuntimeException("Failed to remove session file '{$file}'.");
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            if (unlink("{$sessionSavePath}/{$entry}") === false) {
+                throw new RuntimeException(
+                    "Failed to remove session file '{$entry}'.",
+                );
             }
         }
 
         if (rmdir($sessionSavePath) === false) {
-            throw new RuntimeException("Failed to remove session save path '{$sessionSavePath}'.");
+            throw new RuntimeException(
+                "Failed to remove session save path '{$sessionSavePath}'.",
+            );
+        }
+    }
+
+    /**
+     * Restores the session ini values changed through {@see setSessionIni()}.
+     *
+     * @throws RuntimeException if a directive cannot be restored.
+     */
+    private function restoreSessionIni(): void
+    {
+        $originalSessionIni = $this->originalSessionIni;
+
+        $this->originalSessionIni = [];
+
+        foreach ($originalSessionIni as $name => $value) {
+            if (ini_set($name, $value) === false) {
+                throw new RuntimeException(
+                    "Failed to restore ini directive '{$name}'.",
+                );
+            }
         }
     }
 }
