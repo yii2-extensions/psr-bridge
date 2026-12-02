@@ -85,8 +85,13 @@ final class WorkerRegressionTest extends TestCase
 
         if ($scenario !== 'fatal-shutdown') {
             mkdir($directory, 0o700, true);
-            ini_set('session.use_cookies', '0');
-            ini_set('session.save_path', $directory);
+
+            $this->setSessionIni(
+                [
+                    'session.use_cookies' => '0',
+                    'session.save_path' => $directory,
+                ],
+            );
 
             require_once __DIR__ . '/../support/WorkerScenarios.php';
 
