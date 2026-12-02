@@ -17,4 +17,12 @@ permissions:
 
 jobs:
   composer-require-checker:
-    uses: yii2-framework/actions/.github/workflows/composer-require-checker.yml@f0e06ea5cc965cff4431177d448add7b7c98668b # v2.0.1
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["2.0.55", "22.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/composer-require-checker.yml@1a1132f393d2572abaf9cc1fe75c5c86fce8c211 # v2.0.8
+    with:
+      composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: composer-require-checker-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
+      ignore-platform-reqs-php-version: "[8.6]"

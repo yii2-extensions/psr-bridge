@@ -7,8 +7,10 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use ReflectionException;
+use ReflectionMethod;
 use stdClass;
 use yii\base\InvalidConfigException;
+use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, MockerExtension, TestCase};
 
@@ -248,11 +250,10 @@ final class ApplicationMemoryTest extends TestCase
         int $expected,
         string $assertionMessage,
     ): void {
-        $app = ApplicationFactory::stateless();
-
+        // invoke the static method without an object, which PHP 8.6 deprecates for static methods.
         self::assertSame(
             $expected,
-            ReflectionHelper::invokeMethod($app, 'parseMemoryLimit', [$input]),
+            (new ReflectionMethod(Application::class, 'parseMemoryLimit'))->invoke(null, $input),
             $assertionMessage,
         );
     }

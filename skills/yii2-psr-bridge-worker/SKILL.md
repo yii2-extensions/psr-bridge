@@ -1,6 +1,6 @@
 ---
 name: yii2-psr-bridge-worker
-description: Integrate yii2-extensions/psr-bridge in a Yii application or worker, including PSR-7 request binding, lazy session isolation, uploads, streaming responses, and post-emission finalization.
+description: Integrate yii2-extensions/psr-bridge in a Yii application or worker, including PSR-7 request binding, lazy session isolation, uploads, streaming responses, and post-emission finalization. Not for configuring the FrankenPHP or RoadRunner server itself, Yii applications served without the bridge, or changes to the bridge's own source.
 license: BSD-3-Clause
 metadata:
     guide: https://yii2-framework.github.io/docs/extensions/psr-bridge/
@@ -37,8 +37,8 @@ the changelog, and report the documentation gap.
 - Consumer migration routing: <https://yii2-framework.github.io/docs/extensions/psr-bridge/migration/index.md>.
 
 For an exact signature, exception, or return type, inspect the relevant type and its PHPDoc in the resolved package
-files. Read only the needed pages; use `llms.txt` when the relevant page is unknown. Do not substitute another PSR
-bridge's API or copy a full API catalog into context.
+files. Read only the needed pages; use the index at <https://yii2-framework.github.io/docs/llms.txt> when the relevant
+page is unknown. Do not substitute another PSR bridge's API or copy a full API catalog into context.
 
 ## Bind requests and preserve isolation
 
@@ -59,9 +59,12 @@ response cookies are signed too. Disable native PHP session cookie emission befo
 reject malformed IDs; `useStrictMode` handles well-formed unknown IDs through the chosen session handler. Lazy sessions
 can serve browser applications; do not disable CSRF or cookie validation just because eager opening is off.
 
-For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`; SAPI creation supplies
-`$_POST` (possibly `[]`), so JSON from globals may need `withParsedBody(null)` before binding. Scalar parser results are
-discarded. Parsers read the full body; enforce deployment limits before accepting large payloads.
+For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`; a non-`null` parsed body,
+including `[]`, is kept as supplied. `ServerRequestCreator` leaves it `null` for a non-form request with an empty
+`$_POST` and supplies `[]` for a form `POST`. Keep a body the runtime already parsed. Call `withParsedBody(null)` before
+binding only when the runtime supplied a non-`null` placeholder instead of parsed JSON and the body stream can still be
+read from the start. Scalar parser results are discarded. Parsers read the full body; enforce deployment limits before
+accepting large payloads.
 
 ## Complete response delivery
 
@@ -72,11 +75,38 @@ second call. A plain PSR-15 host must arrange this extra lifecycle step. Do not 
 into the cycle.
 
 Keep file streams alive through emission. `RangeStream` exposes relative, bounded reads, hides its source URI, and
-returns `null` from `detach()`. `SapiEmitter` takes a positive buffer size, defaults to 8192, and rejects `null` on the
-current branch. Pass `false` as its body argument for HEAD. Avoid whole-body casts for large downloads.
+returns `null` from `detach()`. `SapiEmitter` takes a positive `int` buffer length, defaulting to 8192; `null` raises
+`TypeError` and a value below 1 throws `InvalidArgumentException`. Pass `false` as its body argument for HEAD. Avoid
+whole-body casts for large downloads.
 
 Use bridge `http\UploadedFile` for model uploads, validate content before saving, and choose server-controlled storage
 names/paths. Successful conversion can detach the PSR upload stream; do not consume it twice.
+
+## Intended behavior
+
+These look like bugs and are package contracts; do not "fix" them in package or application code:
+
+- With cookie validation enabled, the session ID comes only from a session cookie signed with the request's
+  `cookieValidationKey`. An unsigned cookie (such as one PHP emitted natively), a tampered one or an ID outside
+  `[A-Za-z0-9,-]{1,256}` is not adopted: once the session is opened, eagerly or lazily, it gets a new ID and the bridge
+  sends the session cookie signed through the Yii response. A request that never opens the session starts none and sends
+  no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
+- `handle()` renders an action exception through the error handler and returns its response (for example `500`) instead
+  of throwing. `finalize()` also removes every class-level `Event::on()` handler and the runtime handlers of events
+  fired during the request; persistent components get back their configured `on <event>` handlers. Register handlers in
+  configuration or bootstrap, not once before the worker loop.
+- A `_method` body value or `X-Http-Method-Override` header naming `GET`, `HEAD` or `OPTIONS` is ignored, and
+  `getBodyParams()` omits a non-`null` `_method` entry from array bodies; object bodies are returned unchanged. With
+  `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport method, so a `POST` overridden to `PUT`
+  still needs the header.
+- In PSR mode, a file input submitted without a file yields an `UploadedFile` with `UPLOAD_ERR_NO_FILE` and an empty
+  `tempName`, not `null`; check `error` or `hasError`.
+- `SapiEmitter` throws `OutputAlreadySentException` when an output buffer already holds content and never emits a body
+  for `100` to `103`, `204`, `205` or `304` responses.
+
+`http\ServerExitCode` holds the worker loop exit codes the FrankenPHP and RoadRunner runners return,
+`emitter\ContentRange` and `emitter\ContentRangeUnit` parse `Content-Range` header values, and `exception\Message` only
+holds error message text; read them only when a task uses them directly.
 
 ## Verify the integration
 

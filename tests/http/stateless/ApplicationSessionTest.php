@@ -1047,6 +1047,20 @@ final class ApplicationSessionTest extends TestCase
         );
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // pin the pre-8.6 session defaults these expectations are written for; PHP 8.6 enables strict mode, which
+        // replaces unknown cookie IDs, and defaults the cookie SameSite attribute to 'Lax'.
+        $this->setSessionIni(
+            [
+                'session.cookie_samesite' => '',
+                'session.use_strict_mode' => '0',
+            ],
+        );
+    }
+
     /**
      * Asserts that a request carrying the session cookie value receives a new, well-formed session `ID` instead.
      *

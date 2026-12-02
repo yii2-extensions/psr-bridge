@@ -84,7 +84,7 @@ class Request extends \yii\web\Request
          */
         $authToken = $this->getHeaders()->get('Authorization');
 
-        if ($authToken !== null && strncasecmp($authToken, 'basic', 5) === 0) {
+        if (is_string($authToken) && strncasecmp($authToken, 'basic', 5) === 0) {
             $encoded = mb_substr($authToken, 6);
             $decoded = base64_decode($encoded, true); // strict mode
 
@@ -146,7 +146,9 @@ class Request extends \yii\web\Request
     public function getContentType(): string
     {
         if ($this->adapter !== null) {
-            return $this->getHeaders()->get('Content-Type') ?? '';
+            $contentType = $this->getHeaders()->get('Content-Type');
+
+            return is_string($contentType) ? $contentType : '';
         }
 
         return parent::getContentType();
@@ -182,7 +184,9 @@ class Request extends \yii\web\Request
      */
     public function getCsrfTokenFromHeader(): string|null
     {
-        return $this->getHeaders()->get($this->csrfHeader);
+        $csrfToken = $this->getHeaders()->get($this->csrfHeader);
+
+        return is_string($csrfToken) ? $csrfToken : null;
     }
 
     /**
@@ -237,7 +241,7 @@ class Request extends \yii\web\Request
         $protocolHeaders = $this->secureProtocolHeaders;
 
         foreach ($protocolHeaders as $header => $values) {
-            if (($value = $this->getHeaders()->get($header)) !== null) {
+            if (is_string($value = $this->getHeaders()->get($header))) {
                 foreach ($values as $secureValue) {
                     if (strcasecmp($value, $secureValue) === 0) {
                         return true;
@@ -257,9 +261,11 @@ class Request extends \yii\web\Request
     public function getMethod(): string
     {
         if ($this->adapter !== null) {
+            $methodOverride = $this->getHeaders()->get('X-Http-Method-Override');
+
             $request = $this->getPsr7Request()
                 ->withParsedBody($this->bodyParams ?? $this->adapter->getParsedBody())
-                ->withHeader('X-Http-Method-Override', $this->getHeaders()->get('X-Http-Method-Override', ''));
+                ->withHeader('X-Http-Method-Override', is_string($methodOverride) ? $methodOverride : '');
 
             return (new ServerRequestAdapter($request))->getMethod($this->methodParam);
         }

@@ -59,7 +59,7 @@ class UploadedFile extends \yii\web\UploadedFile
      * @param Model $model Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file', 'file[1]').
      *
-     * @return UploadedFile|null Instance of the uploaded file, or `null` if no file was uploaded for the attribute.
+     * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the attribute.
      */
     public static function getInstance($model, $attribute): self|null
     {
@@ -73,7 +73,7 @@ class UploadedFile extends \yii\web\UploadedFile
      *
      * @param string $name Name of the file input field.
      *
-     * @return self|null Instance of the uploaded file, or `null` if no file was uploaded for the name.
+     * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the name.
      */
     public static function getInstanceByName($name): self|null
     {
@@ -93,7 +93,7 @@ class UploadedFile extends \yii\web\UploadedFile
      * @param Model $model Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file').
      *
-     * @return list<UploadedFile> Uploaded files for the attribute.
+     * @return list<static> Uploaded files for the attribute.
      */
     public static function getInstances($model, $attribute): array
     {
@@ -110,7 +110,7 @@ class UploadedFile extends \yii\web\UploadedFile
      *
      * @param string $name Name of the file input field or array of files.
      *
-     * @return list<UploadedFile> Uploaded files for the input name.
+     * @return list<static> Uploaded files for the input name.
      */
     public static function getInstancesByName($name): array
     {
