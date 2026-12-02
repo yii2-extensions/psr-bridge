@@ -9,8 +9,10 @@ use Psr\Http\Server\RequestHandlerInterface;
 use ReflectionClass;
 use Throwable;
 use WeakReference;
+use Yii;
 use yii\base\{Component, Event, InvalidConfigException, Widget};
 use yii\data\BaseDataProvider;
+use yii\db\Connection;
 use yii\di\NotInstantiableException;
 use yii\web\IdentityInterface;
 use yii\widgets\Pjax;
@@ -18,10 +20,12 @@ use yii\widgets\Pjax;
 use function array_keys;
 use function array_merge;
 use function array_reverse;
+use function array_shift;
 use function fnmatch;
 use function gc_collect_cycles;
 use function ini_get;
 use function is_array;
+use function is_object;
 use function is_string;
 use function memory_get_usage;
 use function method_exists;
@@ -57,6 +61,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var array<int, string>
      */
     public array $persistentComponents = ['db', 'cache'];
+    /**
+     * Lists callables that {@see finalize()} runs after every request to reset worker-lifetime state.
+     *
+     * Each one receives the application. Use them for state the bridge cannot know, such as a container singleton
+     * that keeps data of the current visitor. All of them run even if one throws, and a failure makes {@see clean()}
+     * return `true`.
+     *
+     * @var array<array-key, callable(self<TUserIdentity>): mixed>
+     */
+    public array $resetters = [];
     /**
      * Retained for configuration compatibility; request preparation always resets uploaded file state.
      *
@@ -191,20 +205,22 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Completes after-send processing and worker cleanup following the runtime's emission attempt.
      *
      * On success, calls {@see Response::completeSend()} on the response returned by {@see handle()}. Pass `false`
-     * when emission failed to skip after-send. Tracked event cleanup runs even if an after-send handler throws;
-     * logger flushing runs when enabled and a converted response is available. Each step runs even if an earlier one
-     * throws, and the stored response references are always released; the last exception thrown propagates with the
-     * earlier one as its previous exception.
+     * when emission failed to skip after-send. Even if an after-send handler throws, a transaction left open on a
+     * persistent database connection is rolled back and logged as an error, then the {@see resetters} run, then
+     * tracked event cleanup runs, so handlers those steps trigger are cleaned up too; logger flushing runs when
+     * enabled and a converted response is available. Each step runs even if an earlier one throws, and the stored
+     * response references are always released; the last exception thrown propagates with the earlier one as its
+     * previous exception.
      *
-     * A failure in event cleanup or the logger flush makes {@see clean()} return `true` from then on; a failure in an
-     * after-send handler alone does not.
+     * A failure in event cleanup, the rollback, a resetter or the logger flush makes {@see clean()} return `true` from
+     * then on; a failure in an after-send handler alone does not.
      *
      * Call exactly once per emission attempt. Keep this call outside an emitter catch block so an after-send
      * exception is not treated as an emission failure and does not cause a second call.
      *
      * @param bool $success Whether emission completed successfully.
      *
-     * @throws Throwable when an after-send handler, event cleanup, or logger flush fails.
+     * @throws Throwable when an after-send handler, event cleanup, the rollback, a resetter, or logger flush fails.
      */
     public function finalize(bool $success = true): void
     {
@@ -215,7 +231,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         } finally {
             try {
                 try {
-                    $this->cleanupEvents();
+                    $this->runCleanupSteps(
+                        [
+                            $this->rollBackOpenTransactions(...),
+                            ...$this->resetters,
+                            $this->cleanupEvents(...),
+                        ],
+                    );
                 } finally {
                     try {
                         if ($this->flushLogger && $this->lastResponse !== null) {
@@ -827,6 +849,55 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
                 return;
             }
+        }
+    }
+
+    /**
+     * Rolls back transactions left open on loaded persistent database connections and logs each one as an error.
+     *
+     * A classic SAPI closes the connection when the request ends, which makes the database roll back. A persistent
+     * connection stays open, so the next request would otherwise run inside the previous visitor's transaction.
+     */
+    private function rollBackOpenTransactions(): void
+    {
+        foreach ($this->getComponents(false) as $id => $component) {
+            if ($component instanceof Connection && $this->isPersistentComponent((string) $id)) {
+                $transaction = $component->getTransaction();
+
+                if ($transaction !== null) {
+                    Yii::error(
+                        "Rolling back a transaction left open on the persistent component '{$id}'.",
+                        __METHOD__,
+                    );
+
+                    // a nested transaction only releases its savepoint, so roll back until none is active.
+                    do {
+                        $transaction->rollBack();
+
+                        $transaction = $component->getTransaction();
+                    } while ($transaction !== null);
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs every cleanup step in order, continuing after a failure.
+     *
+     * The last exception thrown propagates with the earlier one as its previous exception.
+     *
+     * @param array<array-key, callable(self<TUserIdentity>): mixed> $steps Steps left to run.
+     */
+    private function runCleanupSteps(array $steps): void
+    {
+        if ($steps === []) {
+            return;
+        }
+
+        try {
+            array_shift($steps)($this);
+        } finally {
+            $this->runCleanupSteps($steps);
         }
     }
 

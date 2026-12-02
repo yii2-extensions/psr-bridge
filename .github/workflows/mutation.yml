@@ -26,7 +26,7 @@ jobs:
       command-options: --threads=max
       composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
       concurrency-group: mutation-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
-      extensions: runkit7-4.0.0a6
+      extensions: pdo, pdo_sqlite, runkit7-4.0.0a6
       ignore-platform-reqs-php-version: "[8.6]"
       phpstan: true
     secrets:

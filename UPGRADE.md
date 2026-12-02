@@ -4,6 +4,8 @@
 
 - `clean()` can return `true` below the memory threshold: it does so after event cleanup or the logger flush fails in
   `finalize()`. A custom runner must stop the worker whenever `clean()` returns `true`, not only to free memory.
+- `finalize()` rolls back a transaction left open on a loaded persistent `yii\db\Connection` component and logs an
+  error. Commit inside the request that began the transaction; a transaction can no longer span two requests.
 
 ## 0.4.0
 
