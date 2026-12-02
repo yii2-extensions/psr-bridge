@@ -53,6 +53,7 @@ final class ApplicationResetterTest extends TestCase
 
         $transaction->rollBack();
     }
+
     /**
      * @throws Exception if a database statement fails.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
@@ -80,7 +81,7 @@ final class ApplicationResetterTest extends TestCase
         $db = $app->db;
 
         $db->createCommand(
-        <<<SQL
+            <<<SQL
             CREATE TABLE visit (name TEXT)
             SQL,
         )->execute();
