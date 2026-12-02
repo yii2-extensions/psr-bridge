@@ -298,13 +298,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         parent::preInit($config);
 
-        if (!isset($config['components']) || !is_array($config['components'])) {
-            return;
-        }
-
-        foreach ($config['components'] as $id => $_) {
-            if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
-                unset($config['components'][$id]);
+        // Yii always defines the core components at this point, so the list is never missing.
+        if (isset($config['components']) && is_array($config['components'])) {
+            foreach ($config['components'] as $id => $_) {
+                if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
+                    unset($config['components'][$id]);
+                }
             }
         }
     }
