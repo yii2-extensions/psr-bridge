@@ -78,7 +78,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Defines the application version string.
      */
-    public string $version = '0.3.0';
+    public string $version = '0.4.0';
 
     /**
      * Stores the event handler used for global lifecycle tracking.
@@ -281,6 +281,36 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     public function init(): void
     {
         $this->state = self::STATE_INIT;
+    }
+
+    /**
+     * Keeps loaded persistent components out of the configuration Yii is about to apply.
+     *
+     * Yii fills every missing core component ID with its default definition here, which would replace a loaded
+     * persistent core component, such as `formatter`, with a new default instance on every later request.
+     *
+     * @param array<mixed> $config Application configuration; modified in place.
+     *
+     * @throws InvalidConfigException when required configuration is missing.
+     */
+    // @phpstan-ignore missingType.return (Keep Yii's untyped extension point compatible with existing subclasses.)
+    public function preInit(&$config)
+    {
+        parent::preInit($config);
+
+        // Yii always defines the core components at this point, so the list is never missing.
+        if (isset($config['components']) && is_array($config['components'])) {
+            foreach ($config['components'] as $id => $_) {
+                // Yii exits when the error handler definition is missing, so it always keeps its definition.
+                if ($id === 'errorHandler') {
+                    continue;
+                }
+
+                if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
+                    unset($config['components'][$id]);
+                }
+            }
+        }
     }
 
     /**

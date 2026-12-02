@@ -1,11 +1,5 @@
 # Upgrade Guide
 
-## 0.4.3
-
-- A component registered with `Yii::$app->set()` while a request is handled no longer survives into the next request.
-  Register worker-lifetime components in the config or before the first request, or add their IDs to
-  `persistentComponents`.
-
 ## 0.4.0
 
 - Upgrade PHP to 8.3 or later and Yii to `~2.0.55 || ^22.0@dev`.

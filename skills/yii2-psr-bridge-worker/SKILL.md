@@ -95,6 +95,10 @@ These look like bugs and are package contracts; do not "fix" them in package or 
   of throwing. `finalize()` also removes every class-level `Event::on()` handler and the runtime handlers of events
   fired during the request; persistent components get back their configured `on <event>` handlers. Register handlers in
   configuration or bootstrap, not once before the worker loop.
+- A component registered with `Yii::$app->set()` while a request is handled is removed before the next request, and
+  `language`, `sourceLanguage` and the time zone return to their worker values. Components registered before the first
+  request, defined in the config, or matching a `persistentComponents` entry are kept; register worker-lifetime
+  components in one of those three ways.
 - A `_method` body value or `X-Http-Method-Override` header naming `GET`, `HEAD` or `OPTIONS` is ignored, and
   `getBodyParams()` omits a non-`null` `_method` entry from array bodies; object bodies are returned unchanged. With
   `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport method, so a `POST` overridden to `PUT`

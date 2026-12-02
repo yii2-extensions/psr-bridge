@@ -68,8 +68,9 @@ $config['syncCookieValidation'] = true;
 $config['persistentComponents'] = ['db', 'cache'];
 ```
 
-A component registered with `set()` while a request is handled is removed before the next request. Components registered
-before the first request, defined in the config, or matching a `persistentComponents` entry are kept.
+A component registered with `Yii::$app->set()` while a request is handled is removed before the next request. Components
+registered before the first request, defined in the config, or matching a `persistentComponents` entry are kept, so
+register worker-lifetime components in one of those three ways.
 
 Only components whose loaded instances are safe to reuse belong in `persistentComponents`; its entries support shell
 wildcard patterns as well as exact IDs. Exclude `request`, `response`, `errorHandler`, `session`, and `user`. Defaults
