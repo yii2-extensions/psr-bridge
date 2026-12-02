@@ -89,8 +89,8 @@ These look like bugs and are package contracts; do not "fix" them in package or 
 - With cookie validation enabled, the session ID comes only from a session cookie signed with the request's
   `cookieValidationKey`. An unsigned cookie (such as one PHP emitted natively), a tampered one or an ID outside
   `[A-Za-z0-9,-]{1,256}` is not adopted: once the session is opened, eagerly or lazily, it gets a new ID and the bridge
-  sends the session cookie signed through the Yii response. A request that never opens the session starts none and
-  sends no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
+  sends the session cookie signed through the Yii response. A request that never opens the session starts none and sends
+  no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
 - `handle()` renders an action exception through the error handler and returns its response (for example `500`) instead
   of throwing. `finalize()` also removes every class-level `Event::on()` handler and the runtime handlers of events
   fired during the request; persistent components get back their configured `on <event>` handlers. Register handlers in
