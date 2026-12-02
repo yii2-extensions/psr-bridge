@@ -35,8 +35,9 @@ finalization outside the emitter's catch path: an after-send exception must not 
 misreported as an emission failure.
 
 `handle()` prepares the response and triggers before-send/after-prepare; it does not emit bytes or trigger after-send.
-Do not call `run()` or `Response::send()` in this worker cycle. A `clean()` result of `true` indicates memory usage has
-reached 90% of the configured limit and lets the runtime decide to recycle the worker.
+Do not call `run()` or `Response::send()` in this worker cycle. A `clean()` result of `true` tells the runtime to
+recycle the worker: memory usage reached 90% of the configured limit, or event cleanup or the logger flush failed in an
+earlier `finalize()` call. An exception from an after-send handler alone does not change the result.
 
 ## JSON from SAPI
 

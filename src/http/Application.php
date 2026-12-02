@@ -114,6 +114,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private bool $shouldRecalculateMemoryLimit = false;
     /**
+     * Indicates that cleanup failed during {@see finalize()}, so {@see clean()} asks for a worker recycle.
+     */
+    private bool $tainted = false;
+    /**
      * Component IDs that belong to the worker: registered before the first request or defined by the config.
      *
      * @var array<string, true>|null
@@ -134,15 +138,21 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Runs garbage collection and reports whether allocated memory reached 90% of the configured limit.
+     * Runs garbage collection and reports whether the runtime should recycle the worker.
      *
-     * The runtime decides whether to recycle the worker. An unlimited PHP memory setting maps to `PHP_INT_MAX`.
+     * Returns `true` when allocated memory reached 90% of the configured limit, or when cleanup failed in an earlier
+     * {@see finalize()} call, which leaves worker state that later requests cannot trust. An unlimited PHP memory
+     * setting maps to `PHP_INT_MAX`.
      *
-     * @return bool Whether allocated memory is at least 90% of the limit.
+     * @return bool Whether allocated memory is at least 90% of the limit or an earlier cleanup failed.
      */
     public function clean(): bool
     {
         gc_collect_cycles();
+
+        if ($this->tainted) {
+            return true;
+        }
 
         $limit = $this->getMemoryLimit();
 
@@ -186,6 +196,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * throws, and the stored response references are always released; the last exception thrown propagates with the
      * earlier one as its previous exception.
      *
+     * A failure in event cleanup or the logger flush makes {@see clean()} return `true` from then on; a failure in an
+     * after-send handler alone does not.
+     *
      * Call exactly once per emission attempt. Keep this call outside an emitter catch block so an after-send
      * exception is not treated as an emission failure and does not cause a second call.
      *
@@ -201,19 +214,26 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
         } finally {
             try {
-                $this->cleanupEvents();
-            } finally {
                 try {
-                    if ($this->flushLogger && $this->lastResponse !== null) {
-                        $this->getLog()->getLogger()->flush(true);
-                    }
+                    $this->cleanupEvents();
                 } finally {
-                    $this->lastResponse = null;
+                    try {
+                        if ($this->flushLogger && $this->lastResponse !== null) {
+                            $this->getLog()->getLogger()->flush(true);
+                        }
+                    } finally {
+                        $this->lastResponse = null;
 
-                    if ($this->has('errorHandler', true)) {
-                        $this->errorHandler->releaseResponse();
+                        if ($this->has('errorHandler', true)) {
+                            $this->errorHandler->releaseResponse();
+                        }
                     }
                 }
+            } catch (Throwable $e) {
+                // an after-send failure leaves the worker reusable; a cleanup failure does not.
+                $this->tainted = true;
+
+                throw $e;
             }
         }
     }

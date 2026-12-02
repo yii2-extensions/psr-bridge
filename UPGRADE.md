@@ -1,5 +1,10 @@
 # Upgrade Guide
 
+## 0.5.0
+
+- `clean()` can return `true` below the memory threshold: it does so after event cleanup or the logger flush fails in
+  `finalize()`. A custom runner must stop the worker whenever `clean()` returns `true`, not only to free memory.
+
 ## 0.4.0
 
 - Upgrade PHP to 8.3 or later and Yii to `~2.0.55 || ^22.0@dev`.

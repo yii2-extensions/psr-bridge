@@ -58,6 +58,10 @@ final class ApplicationFinalizeTest extends TestCase
             ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
             'Stored reference must be cleared even when after-send throws.',
         );
+        self::assertFalse(
+            $app->clean(),
+            'Completed cleanup must keep the worker reusable.',
+        );
     }
 
     /**
@@ -234,6 +238,10 @@ final class ApplicationFinalizeTest extends TestCase
             ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
             'Error handler response must be released.',
         );
+        self::assertTrue(
+            $app->clean(),
+            'Failed event cleanup must request a worker recycle.',
+        );
     }
 
     /**
@@ -283,6 +291,10 @@ final class ApplicationFinalizeTest extends TestCase
         self::assertNull(
             ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
             'Error handler response must be released.',
+        );
+        self::assertTrue(
+            $app->clean(),
+            'Failed logger flush must request a worker recycle.',
         );
     }
 

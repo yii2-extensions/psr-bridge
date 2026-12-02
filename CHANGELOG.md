@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.4.3 Under development
+## 0.5.0 Under development
 
 - docs: align `README.md` badges and Security section with the standard, add skill prompts, contracts and Codex metadata, and add Scorecard.
 - fix: omit the `SameSite` cookie attribute when its value is empty instead of emitting it without a value.
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: remove components registered during a request before the next one, keeping config, pre-request and persistent components.
 - fix: keep persistent core components such as `formatter` instead of replacing them with Yii defaults on later requests.
 - fix: reset Yii's data provider, widget and Pjax static counters and the widget stack before each request.
+- feat!: make `clean()` return `true` after event cleanup or the logger flush fails in `finalize()`, so runners recycle the worker.
 
 ## 0.4.2 October 26, 2026
 
