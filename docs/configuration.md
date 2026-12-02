@@ -72,6 +72,10 @@ Only components whose loaded instances are safe to reuse belong in `persistentCo
 wildcard patterns as well as exact IDs. Exclude `request`, `response`, `errorHandler`, `session`, and `user`. Defaults
 retain `db` and `cache`. Reinitialization uses the original constructor config for other components.
 
+The application `language`, `sourceLanguage` and time zone return to their worker values before each request: the values
+present before the first request, then the constructor config. A value an action sets for one visitor does not reach the
+next request. Other application properties changed during a request persist unless the config lists them.
+
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.

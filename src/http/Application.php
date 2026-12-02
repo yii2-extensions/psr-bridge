@@ -90,6 +90,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private Response|null $lastResponse = null;
     /**
+     * Locale state captured before the first request and restored before each later one.
+     *
+     * @var array{language: string, sourceLanguage: string, timeZone: string}|null
+     */
+    private array|null $localeBaseline = null;
+    /**
      * Caches the memory limit in bytes.
      */
     private int|null $memoryLimit = null;
@@ -339,6 +345,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     protected function prepareForRequest(ServerRequestInterface $request): void
     {
         $this->startEventTracking();
+        $this->restoreLocaleBaseline();
         $this->reinitializeApplication();
 
         $this->resetUploadedFilesState();
@@ -656,6 +663,31 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         }
 
         return (int) $number;
+    }
+
+    /**
+     * Restores the language, source language, and time zone the worker had before its first request.
+     *
+     * Yii reapplies only the keys present in the constructor config, so a value changed during a request would
+     * otherwise survive into the next one when the config does not list it. Values set before the first request are
+     * the baseline; configured values are applied on top by {@see reinitializeApplication()}.
+     */
+    private function restoreLocaleBaseline(): void
+    {
+        if ($this->localeBaseline === null) {
+            $this->localeBaseline = [
+                'language' => $this->language,
+                'sourceLanguage' => $this->sourceLanguage,
+                'timeZone' => $this->getTimeZone(),
+            ];
+
+            return;
+        }
+
+        $this->language = $this->localeBaseline['language'];
+        $this->sourceLanguage = $this->localeBaseline['sourceLanguage'];
+
+        $this->setTimeZone($this->localeBaseline['timeZone']);
     }
 
     /**
