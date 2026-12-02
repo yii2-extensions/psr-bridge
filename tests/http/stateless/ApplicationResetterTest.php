@@ -26,6 +26,44 @@ final class ApplicationResetterTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testFinalizeDetachesRollbackHandlerAttachedDuringRequest(): void
+    {
+        $calls = 0;
+
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'db' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:'],
+                ],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // an action that attaches a handler for the current visitor and leaves its transaction open.
+        $app->db->on(
+            Connection::EVENT_ROLLBACK_TRANSACTION,
+            static function () use (&$calls): void {
+                $calls++;
+            },
+        );
+        $app->db->beginTransaction();
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->db->beginTransaction()->rollBack();
+
+        self::assertSame(
+            1,
+            $calls,
+            'Handler must run for its own request only.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testFinalizeKeepsTransactionOnConnectionThatIsNotPersistent(): void
     {
         $app = ApplicationFactory::stateless(

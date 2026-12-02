@@ -205,11 +205,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Completes after-send processing and worker cleanup following the runtime's emission attempt.
      *
      * On success, calls {@see Response::completeSend()} on the response returned by {@see handle()}. Pass `false`
-     * when emission failed to skip after-send. Tracked event cleanup runs even if an after-send handler throws, then a
-     * transaction left open on a persistent database connection is rolled back and logged as an error, then the
-     * {@see resetters} run; logger flushing runs when enabled and a converted response is available. Each step runs
-     * even if an earlier one throws, and the stored response references are always released; the last exception thrown
-     * propagates with the earlier one as its previous exception.
+     * when emission failed to skip after-send. Even if an after-send handler throws, a transaction left open on a
+     * persistent database connection is rolled back and logged as an error, then the {@see resetters} run, then
+     * tracked event cleanup runs, so handlers those steps trigger are cleaned up too; logger flushing runs when
+     * enabled and a converted response is available. Each step runs even if an earlier one throws, and the stored
+     * response references are always released; the last exception thrown propagates with the earlier one as its
+     * previous exception.
      *
      * A failure in event cleanup, the rollback, a resetter or the logger flush makes {@see clean()} return `true` from
      * then on; a failure in an after-send handler alone does not.
@@ -232,9 +233,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                 try {
                     $this->runCleanupSteps(
                         [
-                            $this->cleanupEvents(...),
                             $this->rollBackOpenTransactions(...),
                             ...$this->resetters,
+                            $this->cleanupEvents(...),
                         ],
                     );
                 } finally {
