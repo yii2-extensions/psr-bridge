@@ -8,7 +8,8 @@ use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\Group;
 use ReflectionException;
 use RuntimeException;
-use yii\base\{Event, InvalidConfigException};
+use yii\base\{Component, Event, InvalidConfigException};
+use yii\log\Logger;
 use yii2\extensions\psrbridge\http\Response;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
@@ -180,6 +181,108 @@ final class ApplicationFinalizeTest extends TestCase
         self::assertEmpty(
             ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
             'Cleanup must remain a safe no-op.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
+     */
+    public function testFinalizeReleasesReferencesWhenEventCleanupThrows(): void
+    {
+        $sender = new class extends Component {
+            /**
+             * @param string $name Event name.
+             * @param (callable(): mixed)|null $handler Handler to detach.
+             */
+            public function off($name, $handler = null): bool
+            {
+                throw new RuntimeException('event cleanup failure');
+            }
+        };
+
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // triggered while the request is still tracked, so cleanup detaches its handlers through `off()`.
+        $sender->trigger('tracked');
+
+        try {
+            $app->finalize();
+
+            self::fail(
+                'Event cleanup exception must propagate.',
+            );
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                'event cleanup failure',
+                $e->getMessage(),
+                'Original cleanup exception must propagate.',
+            );
+        }
+
+        self::assertEmpty(
+            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
+            'Tracked events must be cleared.',
+        );
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
+            'Stored response must be released.',
+        );
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
+            'Error handler response must be released.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
+     */
+    public function testFinalizeReleasesReferencesWhenLoggerFlushThrows(): void
+    {
+        $logger = new class extends Logger {
+            public bool $fail = true;
+
+            public function flush($final = false): void
+            {
+                if ($this->fail && $final) {
+                    throw new RuntimeException('logger flush failure');
+                }
+
+                parent::flush($final);
+            }
+        };
+
+        $app = ApplicationFactory::stateless(['components' => ['log' => ['logger' => $logger]]]);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        try {
+            $app->finalize();
+
+            self::fail(
+                'Logger flush exception must propagate.',
+            );
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                'logger flush failure',
+                $e->getMessage(),
+                'Original flush exception must propagate.',
+            );
+        } finally {
+            // the logger also flushes at process shutdown, where a failure would abort the test run.
+            $logger->fail = false;
+        }
+
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
+            'Stored response must be released.',
+        );
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
+            'Error handler response must be released.',
         );
     }
 
