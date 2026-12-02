@@ -59,10 +59,12 @@ response cookies are signed too. Disable native PHP session cookie emission befo
 reject malformed IDs; `useStrictMode` handles well-formed unknown IDs through the chosen session handler. Lazy sessions
 can serve browser applications; do not disable CSRF or cookie validation just because eager opening is off.
 
-For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`. `ServerRequestCreator` leaves
-it `null` for a non-form request with an empty `$_POST` and supplies `[]` for a form `POST`; a runtime that supplies a
-non-`null` parsed body for JSON needs `withParsedBody(null)` before binding. Scalar parser results are discarded.
-Parsers read the full body; enforce deployment limits before accepting large payloads.
+For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`; a non-`null` parsed body,
+including `[]`, is kept as supplied. `ServerRequestCreator` leaves it `null` for a non-form request with an empty
+`$_POST` and supplies `[]` for a form `POST`. Keep a body the runtime already parsed. Call `withParsedBody(null)` before
+binding only when the runtime supplied a non-`null` placeholder instead of parsed JSON and the body stream can still be
+read from the start. Scalar parser results are discarded. Parsers read the full body; enforce deployment limits before
+accepting large payloads.
 
 ## Complete response delivery
 
@@ -86,19 +88,21 @@ These look like bugs and are package contracts; do not "fix" them in package or 
 
 - With cookie validation enabled, the session ID comes only from a session cookie signed with the request's
   `cookieValidationKey`. An unsigned cookie (such as one PHP emitted natively), a tampered one or an ID outside
-  `[A-Za-z0-9,-]{1,256}` starts a new session, and the bridge sends the session cookie signed through the Yii response.
-  An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
+  `[A-Za-z0-9,-]{1,256}` is not adopted: once the session is opened, eagerly or lazily, it gets a new ID and the bridge
+  sends the session cookie signed through the Yii response. A request that never opens the session starts none and
+  sends no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
 - `handle()` renders an action exception through the error handler and returns its response (for example `500`) instead
   of throwing. `finalize()` also removes every class-level `Event::on()` handler and the runtime handlers of events
   fired during the request; persistent components get back their configured `on <event>` handlers. Register handlers in
   configuration or bootstrap, not once before the worker loop.
 - A `_method` body value or `X-Http-Method-Override` header naming `GET`, `HEAD` or `OPTIONS` is ignored, and
-  `getBodyParams()` omits `_method`. With `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport
-  method, so a `POST` overridden to `PUT` still needs the header.
+  `getBodyParams()` omits a non-`null` `_method` entry from array bodies; object bodies are returned unchanged. With
+  `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport method, so a `POST` overridden to `PUT`
+  still needs the header.
 - In PSR mode, a file input submitted without a file yields an `UploadedFile` with `UPLOAD_ERR_NO_FILE` and an empty
   `tempName`, not `null`; check `error` or `hasError`.
 - `SapiEmitter` throws `OutputAlreadySentException` when an output buffer already holds content and never emits a body
-  for `1xx`, `204`, `205` or `304` responses.
+  for `100` to `103`, `204`, `205` or `304` responses.
 
 `http\ServerExitCode` holds the worker loop exit codes the FrankenPHP and RoadRunner runners return,
 `emitter\ContentRange` and `emitter\ContentRangeUnit` parse `Content-Range` header values, and `exception\Message` only
