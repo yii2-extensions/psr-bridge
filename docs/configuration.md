@@ -80,6 +80,10 @@ The application `language`, `sourceLanguage` and time zone return to their worke
 present before the first request, then the constructor config. A value an action sets for one visitor does not reach the
 next request. Other application properties changed during a request persist unless the config lists them.
 
+Yii's static counters for data providers, widgets and Pjax, and the stack of open widgets, restart before each request.
+The first data provider without an `id` reads `page` and `sort`, and automatic widget IDs start at `w0`, as they do
+under a classic SAPI.
+
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.

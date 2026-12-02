@@ -6,11 +6,14 @@ namespace yii2\extensions\psrbridge\http;
 
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
+use ReflectionClass;
 use Throwable;
 use WeakReference;
-use yii\base\{Component, Event, InvalidConfigException};
+use yii\base\{Component, Event, InvalidConfigException, Widget};
+use yii\data\BaseDataProvider;
 use yii\di\NotInstantiableException;
 use yii\web\IdentityInterface;
+use yii\widgets\Pjax;
 
 use function array_keys;
 use function array_merge;
@@ -383,6 +386,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $this->startEventTracking();
         $this->restoreLocaleBaseline();
+        $this->resetStaticCounters();
         $this->reinitializeApplication();
 
         $this->resetUploadedFilesState();
@@ -738,6 +742,24 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         }
 
         return (int) $number;
+    }
+
+    /**
+     * Resets the Yii static counters that derive automatic IDs, and the stack of widgets left open.
+     *
+     * Yii never resets them, so in a worker the first data provider of a later request would read `dp-1-page` instead
+     * of `page`, automatic widget IDs would drift from `w0`, and a widget left open by a failed render would stay on
+     * the stack. Yii marks these properties internal or private and offers no reset, hence the reflection.
+     */
+    private function resetStaticCounters(): void
+    {
+        (new ReflectionClass(BaseDataProvider::class))->setStaticPropertyValue('counter', 0);
+        (new ReflectionClass(Pjax::class))->setStaticPropertyValue('counter', 0);
+
+        $widget = new ReflectionClass(Widget::class);
+
+        $widget->setStaticPropertyValue('counter', 0);
+        $widget->setStaticPropertyValue('stack', []);
     }
 
     /**

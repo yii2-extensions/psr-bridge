@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: restore the application `language`, `sourceLanguage` and time zone before each request so per-request changes do not reach the next one.
 - fix: remove components registered during a request before the next one, keeping config, pre-request and persistent components.
 - fix: keep persistent core components such as `formatter` instead of replacing them with Yii defaults on later requests.
+- fix: reset Yii's data provider, widget and Pjax static counters and the widget stack before each request.
 
 ## 0.4.2 October 26, 2026
 

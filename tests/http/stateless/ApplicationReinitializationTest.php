@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPUnit\Framework\Attributes\Group;
+use ReflectionClass;
 use stdClass;
 use Yii;
-use yii\base\{Component, InvalidConfigException};
+use yii\base\{Component, InvalidConfigException, Widget};
+use yii\data\{ArrayDataProvider, Pagination, Sort};
+use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
@@ -310,6 +313,97 @@ final class ApplicationReinitializationTest extends TestCase
             'pt-BR',
             $app->language,
             'Worker-level language must be restored.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationResetsDataProviderCounter(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // data providers an action creates without an explicit ID for the current visitor.
+        new ArrayDataProvider();
+        new ArrayDataProvider();
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $dataProvider = new ArrayDataProvider();
+
+        self::assertNull(
+            $dataProvider->id,
+            'First data provider of a request must not get a numbered ID.',
+        );
+
+        $pagination = $dataProvider->getPagination();
+        $sort = $dataProvider->getSort();
+
+        self::assertInstanceOf(
+            Pagination::class,
+            $pagination,
+            'Pagination must be enabled.',
+        );
+        self::assertSame(
+            'page',
+            $pagination->pageParam,
+            "Page parameter must be 'page'.",
+        );
+        self::assertInstanceOf(
+            Sort::class,
+            $sort,
+            'Sorting must be enabled.',
+        );
+        self::assertSame(
+            'sort',
+            $sort->sortParam,
+            "Sort parameter must be 'sort'.",
+        );
+        self::assertSame(
+            'dp-1',
+            (new ArrayDataProvider())->id,
+            "Second data provider of a request must be 'dp-1'.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationResetsWidgetCountersAndStack(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // widgets rendered for the current visitor, the last one left open by a failed render.
+        (new Widget())->getId();
+        Widget::begin();
+
+        $pjax = new ReflectionClass(Pjax::class);
+        $widget = new ReflectionClass(Widget::class);
+
+        $pjax->setStaticPropertyValue('counter', 2);
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            [],
+            $widget->getStaticPropertyValue('stack'),
+            'Widget left open by the previous request must not survive.',
+        );
+        self::assertSame(
+            0,
+            $pjax->getStaticPropertyValue('counter'),
+            'Pjax counter must restart.',
+        );
+        self::assertSame(
+            'w0',
+            (new Widget())->getId(),
+            "First automatic widget ID must be 'w0'.",
         );
     }
 
