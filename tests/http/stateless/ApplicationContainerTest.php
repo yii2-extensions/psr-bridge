@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 use Yii;
 use yii\base\InvalidConfigException;
-use yii\di\NotInstantiableException;
+use yii\di\{Container, NotInstantiableException};
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
@@ -39,6 +39,76 @@ final class ApplicationContainerTest extends TestCase
             "Request-scoped singleton 'missingService' must be defined in 'container.singletons'",
             html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
             'Error must name the missing singleton ID.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testHandleAnswersWithServerErrorWhenRequestScopedSingletonIsPrebuiltInstance(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => ['singletons' => ['visitorContext' => new stdClass()]],
+                'requestScopedSingletons' => ['visitorContext'],
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Prebuilt instance must fail the request.',
+        );
+        self::assertStringContainsString(
+            "'visitorContext' must be defined in 'container.singletons' as a class, a configuration array or a callable",
+            html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
+            'Error must state the accepted definitions.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws NotInstantiableException if a service cannot be instantiated.
+     */
+    public function testRequestScopedSingletonAcceptsNullAndCallableDefinitions(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => [
+                    'singletons' => [
+                        stdClass::class => null,
+                        'visitorContext' => static fn(): stdClass => new stdClass(),
+                    ],
+                ],
+                'requestScopedSingletons' => [stdClass::class, 'visitorContext'],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $byClass = Yii::$container->get(stdClass::class);
+        $byCallable = Yii::$container->get('visitorContext');
+
+        $app->finalize();
+
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            200,
+            $response->getStatusCode(),
+            "A 'null' or callable definition must be accepted.",
+        );
+        self::assertNotSame(
+            $byClass,
+            Yii::$container->get(stdClass::class),
+            "Singleton with a 'null' definition must be created again.",
+        );
+        self::assertNotSame(
+            $byCallable,
+            Yii::$container->get('visitorContext'),
+            'Singleton with a callable definition must be created again.',
         );
     }
 
@@ -130,5 +200,13 @@ final class ApplicationContainerTest extends TestCase
             $visitorContext->tenant,
             'Definition from the config must be applied again.',
         );
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+
+        // singletons registered by these tests would otherwise resolve for the tests that run afterwards.
+        Yii::$container = new Container();
     }
 }

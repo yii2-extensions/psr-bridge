@@ -112,8 +112,10 @@ $config['container']['singletons'][Greeter::class] = Greeter::class;
 $config['requestScopedSingletons'] = [Greeter::class];
 ```
 
-Every listed ID must be defined in `container.singletons`; a missing one raises `InvalidConfigException`. An object that
-kept a reference to the previous instance still holds it.
+Every listed ID must be defined in `container.singletons` as a class, a configuration array or a callable; a missing ID
+or a prebuilt instance raises `InvalidConfigException`. An object that kept a reference to the previous instance still
+holds it. The reset runs after the application and its error handler are rebuilt and before bootstrap, so do not inject
+a listed singleton into the error handler's constructor.
 
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
