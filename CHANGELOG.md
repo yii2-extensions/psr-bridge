@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.4.3 Under development
 
 - docs: align `README.md` badges and Security section with the standard, add skill prompts, contracts and Codex metadata, and add Scorecard.
+- fix: omit the `SameSite` cookie attribute when its value is empty instead of emitting it without a value.
 
 ## 0.4.2 October 26, 2026
 

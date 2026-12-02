@@ -127,7 +127,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/captcha'.",
         );
         self::assertSame(
-            "{$sessionName}=user-a-session; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=user-a-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'user-a-session', ensuring correct session "
             . 'assignment.',
@@ -177,7 +177,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/captcha'.",
         );
         self::assertSame(
-            "{$sessionName}=user-b-session; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=user-b-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'user-b-session', ensuring correct session "
             . 'assignment for second user.',
@@ -245,7 +245,7 @@ final class ApplicationSessionTest extends TestCase
             "Captcha image content should not be empty for '{$url}'.",
         );
         self::assertSame(
-            "{$sessionName}=user-b-session; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=user-b-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Captcha image response Set-Cookie should contain 'user-b-session' for '{$url}'.",
         );
@@ -329,7 +329,7 @@ final class ApplicationSessionTest extends TestCase
             'Response body should be valid JSON confirming the flash message was set.',
         );
         self::assertSame(
-            "{$sessionName}=flash-user-a; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=flash-user-a; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'flash-user-a', ensuring correct session "
             . 'assignment.',
@@ -357,7 +357,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/getflash'.",
         );
         self::assertSame(
-            "{$sessionName}=flash-user-b; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=flash-user-b; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'flash-user-b', ensuring correct session "
             . 'assignment.',
@@ -409,7 +409,7 @@ final class ApplicationSessionTest extends TestCase
                 "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/setsessiondata'.",
             );
             self::assertSame(
-                "{$sessionName}={$sessionId}; Path=/; HttpOnly; SameSite",
+                "{$sessionName}={$sessionId}; Path=/; HttpOnly",
                 $response->getHeaderLine('Set-Cookie'),
                 "Response Set-Cookie header should contain session 'ID' '{$sessionId}' ensuring correct session "
                 . 'assignment in worker mode.',
@@ -439,7 +439,7 @@ final class ApplicationSessionTest extends TestCase
                 "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/getsessiondata'.",
             );
             self::assertSame(
-                "{$sessionName}={$sessionId}; Path=/; HttpOnly; SameSite",
+                "{$sessionName}={$sessionId}; Path=/; HttpOnly",
                 $response->getHeaderLine('Set-Cookie'),
                 "Response Set-Cookie header should contain session 'ID' '{$sessionId}', ensuring correct session "
                 . "assignment for session '{$sessionId}'.",
@@ -498,7 +498,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/setsession'.",
         );
         self::assertSame(
-            "{$sessionName}={$sessionId}; Path=/; HttpOnly; SameSite",
+            "{$sessionName}={$sessionId}; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain '{$sessionId}'.",
         );
@@ -523,7 +523,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/getsession'.",
         );
         self::assertSame(
-            "{$sessionName}={$sessionId}; Path=/; HttpOnly; SameSite",
+            "{$sessionName}={$sessionId}; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain '{$sessionId}'.",
         );
@@ -581,7 +581,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/setsession'.",
         );
         self::assertSame(
-            "{$sessionName}=session-user-a; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=session-user-a; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain 'session-user-a'.",
         );
@@ -606,7 +606,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/getsession'.",
         );
         self::assertSame(
-            "{$sessionName}=session-user-b; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=session-user-b; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain 'session-user-b'.",
         );
@@ -664,7 +664,7 @@ final class ApplicationSessionTest extends TestCase
         );
         self::assertMatchesRegularExpression(
             '/^' . preg_quote($sessionName, '/')
-            . '=[A-Za-z0-9,-]+; Path=\/; HttpOnly; SameSite(?:=(?:Lax|Strict|None))?$/',
+            . '=[A-Za-z0-9,-]+; Path=\/; HttpOnly$/',
             $cookieLine,
             'Response Set-Cookie should match the expected format for a new session when no cookie is sent. '
             . "Value received: '{$cookieLine}'.",
@@ -748,7 +748,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/login'.",
         );
         self::assertSame(
-            "{$sessionName}=user1-session; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=user1-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain 'user1-session'.",
         );
@@ -781,7 +781,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/checkauth'.",
         );
         self::assertSame(
-            "{$sessionName}=user2-session; Path=/; HttpOnly; SameSite",
+            "{$sessionName}=user2-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain 'user2-session'.",
         );

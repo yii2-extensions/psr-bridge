@@ -475,7 +475,7 @@ final class ResponseTest extends TestCase
                     "'HttpOnly' flag should be present by default.",
                 );
                 self::assertStringNotContainsString(
-                    '; SameSite=',
+                    '; SameSite',
                     $cookieHeader,
                     "'SameSite' should not be present when not specified.",
                 );
