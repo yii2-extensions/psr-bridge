@@ -11,6 +11,9 @@ use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
 
+use function date_default_timezone_get;
+use function date_default_timezone_set;
+
 /**
  * Unit tests for the {@see Application} class reinitialization behavior in stateless mode.
  */
@@ -170,6 +173,69 @@ final class ApplicationReinitializationTest extends TestCase
             $webrootAlias2,
             '@webroot alias should be preserved across reinitialization.',
         );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationPreservesLanguageSetBeforeFirstRequest(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->language = 'pt-BR';
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->language = 'es-ES';
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            'pt-BR',
+            $app->language,
+            'Worker-level language must be restored.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationRestoresLocaleStateChangedDuringRequest(): void
+    {
+        $timeZone = date_default_timezone_get();
+
+        $app = ApplicationFactory::stateless();
+
+        try {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            // state an action or a locale component changes for the current visitor only.
+            $app->language = 'es-ES';
+            $app->sourceLanguage = 'es-ES';
+
+            $app->setTimeZone($timeZone === 'America/Caracas' ? 'Europe/Madrid' : 'America/Caracas');
+            $app->finalize();
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            self::assertSame(
+                'en-US',
+                $app->language,
+                'Language of the previous request must not survive.',
+            );
+            self::assertSame(
+                'en-US',
+                $app->sourceLanguage,
+                'Source language of the previous request must not survive.',
+            );
+            self::assertSame(
+                $timeZone,
+                $app->getTimeZone(),
+                'Time zone of the previous request must not survive.',
+            );
+        } finally {
+            date_default_timezone_set($timeZone);
+        }
     }
 
     /**

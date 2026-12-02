@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: omit the `SameSite` cookie attribute when its value is empty instead of emitting it without a value.
 - fix: release response references and finish event cleanup in `finalize()` when event cleanup or the logger flush throws.
 - docs: document that finalization removes class-level `Event::on()` handlers and where to register them.
+- fix: restore the application `language`, `sourceLanguage` and time zone before each request so per-request changes do not reach the next one.
 
 ## 0.4.2 October 26, 2026
 
