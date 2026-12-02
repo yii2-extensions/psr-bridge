@@ -68,6 +68,9 @@ $config['syncCookieValidation'] = true;
 $config['persistentComponents'] = ['db', 'cache'];
 ```
 
+A component registered with `set()` while a request is handled is removed before the next request. Components registered
+before the first request, defined in the config, or matching a `persistentComponents` entry are kept.
+
 Only components whose loaded instances are safe to reuse belong in `persistentComponents`; its entries support shell
 wildcard patterns as well as exact IDs. Exclude `request`, `response`, `errorHandler`, `session`, and `user`. Defaults
 retain `db` and `cache`. Reinitialization uses the original constructor config for other components.

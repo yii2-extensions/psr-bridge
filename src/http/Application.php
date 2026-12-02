@@ -12,6 +12,7 @@ use yii\base\{Component, Event, InvalidConfigException};
 use yii\di\NotInstantiableException;
 use yii\web\IdentityInterface;
 
+use function array_keys;
 use function array_merge;
 use function array_reverse;
 use function fnmatch;
@@ -109,6 +110,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Indicates whether to recalculate the memory limit.
      */
     private bool $shouldRecalculateMemoryLimit = false;
+    /**
+     * Component IDs that belong to the worker: registered before the first request or defined by the config.
+     *
+     * @var array<string, true>|null
+     */
+    private array|null $workerComponentIds = null;
 
     /**
      * Initializes a new application instance.
@@ -376,6 +383,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Reinitializes the application instance for the current request.
      *
+     * Components registered while handling the previous request are removed first; components registered before the
+     * first request, defined by the config, or matching {@see persistentComponents} are kept.
+     *
      * @throws InvalidConfigException when application configuration is invalid.
      */
     protected function reinitializeApplication(): void
@@ -388,9 +398,27 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             $this->errorHandler->unregister();
         }
 
+        $registeredIds = array_keys($this->getComponents());
+
+        // remove components registered while handling the previous request, unless a persistent pattern keeps them.
+        foreach ($registeredIds as $id) {
+            if (!$this->isWorkerComponent((string) $id)) {
+                $this->clear((string) $id);
+            }
+        }
+
         // parent constructor is called because Application uses a custom initialization pattern
         // @phpstan-ignore-next-line
         parent::__construct($this->buildReinitializationConfig());
+
+        // the first request defines the worker baseline: components registered before it and those of the config.
+        if ($this->workerComponentIds === null) {
+            $this->workerComponentIds = [];
+
+            foreach ([...$registeredIds, ...array_keys($this->getComponents())] as $id) {
+                $this->workerComponentIds[(string) $id] = true;
+            }
+        }
     }
 
     /**
@@ -630,6 +658,23 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private function isValidSessionId(mixed $id): bool
     {
         return is_string($id) && preg_match('/^[A-Za-z0-9,-]{1,256}$/D', $id) === 1;
+    }
+
+    /**
+     * Checks whether a component ID belongs to the worker instead of a single request.
+     *
+     * Every ID does until the first request defines the baseline; afterwards only baseline IDs and IDs matching a
+     * persistent component pattern do.
+     *
+     * @param string $id Component ID to check.
+     *
+     * @return bool Whether the component must survive reinitialization.
+     */
+    private function isWorkerComponent(string $id): bool
+    {
+        return $this->workerComponentIds === null
+            || isset($this->workerComponentIds[$id])
+            || $this->isPersistentComponent($id);
     }
 
     /**
