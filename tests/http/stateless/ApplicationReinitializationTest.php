@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPUnit\Framework\Attributes\Group;
+use stdClass;
 use Yii;
 use yii\base\{Component, InvalidConfigException};
 use yii2\extensions\psrbridge\http\Application;
@@ -43,6 +44,69 @@ final class ApplicationReinitializationTest extends TestCase
             Application::STATE_END,
             $app->state,
             'Application state should be STATE_END after subsequent request.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testComponentRegisteredBeforeFirstRequestIsPreserved(): void
+    {
+        $service = new stdClass();
+
+        $app = ApplicationFactory::stateless();
+
+        $app->set('workerService', $service);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $service,
+            $app->get('workerService'),
+            'Worker-level component must keep its instance.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testComponentRegisteredDuringRequestIsPreservedWhenPersistent(): void
+    {
+        $service = new stdClass();
+
+        $app = ApplicationFactory::stateless(['persistentComponents' => ['db', 'cache', 'pool*']]);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->set('poolPrimary', $service);
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $service,
+            $app->get('poolPrimary'),
+            'Persistent pattern must keep the instance.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testComponentRegisteredDuringRequestIsRemovedBeforeNextRequest(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // registered by an action or a bootstrap component for the current visitor only.
+        $app->set('requestService', new stdClass());
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertFalse(
+            $app->has('requestService'),
+            'Request-level component must not survive.',
         );
     }
 
