@@ -980,8 +980,13 @@ final class WorkerBoundaryTest extends TestCase
         $this->directory = sys_get_temp_dir() . '/bridge-boundary-' . uniqid();
 
         mkdir($this->directory, 0o700);
-        ini_set('session.use_cookies', '0');
-        ini_set('session.save_path', $this->directory);
+
+        $this->setSessionIni(
+            [
+                'session.use_cookies' => '0',
+                'session.save_path' => $this->directory,
+            ],
+        );
     }
 
     protected function tearDown(): void

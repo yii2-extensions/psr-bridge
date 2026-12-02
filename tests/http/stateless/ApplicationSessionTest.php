@@ -674,6 +674,46 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testStrictModeReplacesUnknownSessionIdAndResumesIssuedSessionId(bool $useSession): void
+    {
+        // PHP 8.6 enables strict mode by default; the session handler then rejects IDs it did not issue.
+        $this->setSessionIni(['session.use_strict_mode' => '1']);
+
+        $sessionName = $this->sessionName();
+
+        $unknownId = 'unknown-session-id';
+
+        $app = ApplicationFactory::stateless(['useSession' => $useSession]);
+
+        $first = $app->handle($this->createRequest('site/setsession', [$sessionName => $unknownId]));
+
+        $issuedId = self::extractSessionId($first, $sessionName);
+
+        self::assertNotSame(
+            '',
+            $issuedId,
+            'A session cookie must be emitted.',
+        );
+        self::assertNotSame(
+            $unknownId,
+            $issuedId,
+            'Unknown session `ID` must be replaced.',
+        );
+
+        $returning = $app->handle($this->createRequest('site/getsession', [$sessionName => $issuedId]));
+
+        self::assertSame(
+            ['testValue' => 'test-value'],
+            Json::decode($returning->getBody()->getContents()),
+            'Issued session `ID` must resume the stored data.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testUserAuthenticationSessionIsolation(): void
     {
         $sessionName = session_name();

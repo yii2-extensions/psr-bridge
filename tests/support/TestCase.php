@@ -18,16 +18,23 @@ use function ini_get;
 use function ini_set;
 use function is_array;
 use function is_resource;
+use function mkdir;
 use function restore_error_handler;
+use function rmdir;
+use function scandir;
 use function set_error_handler;
 use function stream_get_meta_data;
 use function strlen;
+use function sys_get_temp_dir;
 use function tmpfile;
+use function uniqid;
+use function unlink;
 
 /**
  * Base class for package integration tests.
  *
- * Provides application bootstrap helpers, cookie-signing utilities, and temporary file cleanup for isolated tests.
+ * Provides application bootstrap helpers, cookie-signing utilities, an isolated session save path per test, and
+ * temporary file cleanup for isolated tests.
  */
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
@@ -49,6 +56,11 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      * @var array<string, string>
      */
     private array $originalSessionIni = [];
+
+    /**
+     * Session save path created for the current test and removed with its session files on teardown.
+     */
+    private string $sessionSavePath = '';
 
     /**
      * Temporary file resources used during tests.
@@ -257,6 +269,17 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $this->originalServer = $_SERVER;
 
         $_SERVER = [];
+
+        // isolate session files per test, so IDs stored by one test are unknown to the next and nothing is left behind.
+        $sessionSavePath = sys_get_temp_dir() . '/psr-bridge-session-' . uniqid('', true);
+
+        if (mkdir($sessionSavePath, 0o700) === false) {
+            throw new RuntimeException("Failed to create session save path '{$sessionSavePath}'.");
+        }
+
+        $this->sessionSavePath = $sessionSavePath;
+
+        $this->setSessionIni(['session.save_path' => $sessionSavePath]);
     }
 
     /**
@@ -286,22 +309,85 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $_POST = [];
         $_SERVER = $this->originalServer;
 
-        // detach any global event handlers left attached when a test does not call `finalize()`.
-        Event::offAll();
+        try {
+            // detach any global event handlers left attached when a test does not call `finalize()`.
+            Event::offAll();
 
-        $this->closeApplication();
+            $this->closeApplication();
+        } finally {
+            try {
+                // restore session ini values once the session is closed; PHP rejects changes while it is active.
+                $this->restoreSessionIni();
+            } finally {
+                try {
+                    $this->removeSessionSavePath();
+                } finally {
+                    parent::tearDown();
+                }
+            }
+        }
+    }
 
-        // restore session ini values after the session is closed, since PHP rejects changes while it is active.
+    /**
+     * Removes the session save path of the current test together with the session files stored in it.
+     *
+     * @throws RuntimeException if a session file or the directory cannot be removed.
+     */
+    private function removeSessionSavePath(): void
+    {
+        $sessionSavePath = $this->sessionSavePath;
+
+        $this->sessionSavePath = '';
+
+        if ($sessionSavePath === '') {
+            return;
+        }
+
+        // list the directory literally; a glob pattern would interpret special characters in the temporary path.
+        $entries = scandir($sessionSavePath);
+
+        if ($entries === false) {
+            throw new RuntimeException(
+                "Failed to list session save path '{$sessionSavePath}'.",
+            );
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            if (unlink("{$sessionSavePath}/{$entry}") === false) {
+                throw new RuntimeException(
+                    "Failed to remove session file '{$entry}'.",
+                );
+            }
+        }
+
+        if (rmdir($sessionSavePath) === false) {
+            throw new RuntimeException(
+                "Failed to remove session save path '{$sessionSavePath}'.",
+            );
+        }
+    }
+
+    /**
+     * Restores the session ini values changed through {@see setSessionIni()}.
+     *
+     * @throws RuntimeException if a directive cannot be restored.
+     */
+    private function restoreSessionIni(): void
+    {
         $originalSessionIni = $this->originalSessionIni;
 
         $this->originalSessionIni = [];
 
         foreach ($originalSessionIni as $name => $value) {
             if (ini_set($name, $value) === false) {
-                throw new RuntimeException("Failed to restore ini directive '{$name}'.");
+                throw new RuntimeException(
+                    "Failed to restore ini directive '{$name}'.",
+                );
             }
         }
-
-        parent::tearDown();
     }
 }
