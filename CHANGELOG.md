@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: reject a `handle()` call made inside another one and finalize an unfinalized cycle as a failed emission before the next request.
 - fix: restore the event handlers of the application and of persistent components in `finalize()`, removing those attached during the request.
 - chore!: remove the `resetUploadedFiles` property, which request preparation no longer read.
+- chore: set `Application::$version` to `0.5.0` and list every cleanup failure that makes `clean()` return `true` in the upgrade notes.
 
 ## 0.4.2 October 26, 2026
 

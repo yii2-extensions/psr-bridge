@@ -105,7 +105,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Defines the application version string.
      */
-    public string $version = '0.4.0';
+    public string $version = '0.5.0';
 
     /**
      * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose behaviors and
