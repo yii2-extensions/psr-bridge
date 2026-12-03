@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace yii2\extensions\psrbridge\tests\http\stateless;
+
+use PHPUnit\Framework\Attributes\Group;
+use yii\base\{Behavior, InvalidConfigException};
+use yii\caching\ArrayCache;
+use yii2\extensions\psrbridge\http\Application;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+
+/**
+ * Unit tests for {@see Application} event handler state of the application and its persistent components between
+ * requests in stateless mode.
+ */
+#[Group('http')]
+final class ApplicationEventBaselineTest extends TestCase
+{
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testApplicationConfigHandlerRunsOncePerTriggerAfterRequestsWithoutTheEvent(): void
+    {
+        $calls = 0;
+
+        $app = ApplicationFactory::stateless(
+            [
+                'on custom' => static function () use (&$calls): void {
+                    $calls++;
+                },
+            ],
+        );
+
+        for ($i = 0; $i < 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->finalize();
+        }
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->trigger('custom');
+
+        self::assertSame(
+            1,
+            $calls,
+            'Config replay must not stack the handler.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testBehaviorOnPersistentComponentKeepsHandlingEventAfterItFired(): void
+    {
+        $behavior = new class extends Behavior {
+            public int $calls = 0;
+
+            /**
+             * @return array<string, string>
+             */
+            public function events(): array
+            {
+                return ['custom' => 'onCustom'];
+            }
+
+            public function onCustom(): void
+            {
+                $this->calls++;
+            }
+        };
+
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => ['cache' => ['class' => ArrayCache::class, 'as counter' => $behavior]],
+            ],
+        );
+
+        for ($i = 0; $i < 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            $cache = $app->get('cache');
+
+            self::assertInstanceOf(
+                ArrayCache::class,
+                $cache,
+                'Precondition: cache must be the configured component.',
+            );
+
+            $cache->trigger('custom');
+            $app->finalize();
+        }
+
+        self::assertSame(
+            3,
+            $behavior->calls,
+            'Behavior must handle the event in every request.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testHandlerAttachedToPersistentComponentDuringRequestDoesNotReachNextRequest(): void
+    {
+        $calls = 0;
+
+        $app = ApplicationFactory::stateless(['components' => ['cache' => ['class' => ArrayCache::class]]]);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $cache = $app->get('cache');
+
+        self::assertInstanceOf(
+            ArrayCache::class,
+            $cache,
+            'Precondition: cache must be the configured component.',
+        );
+
+        // an action attaches a handler for the current visitor; the event does not fire in this request.
+        $cache->on(
+            'custom',
+            static function () use (&$calls): void {
+                $calls++;
+            },
+        );
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $cache->trigger('custom');
+
+        self::assertSame(
+            0,
+            $calls,
+            'Handler of the previous request must be detached.',
+        );
+    }
+}

@@ -94,9 +94,10 @@ These look like bugs and are package contracts; do not "fix" them in package or 
   sends the session cookie signed through the Yii response. A request that never opens the session starts none and sends
   no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
 - `handle()` renders an action exception through the error handler and returns its response (for example `500`) instead
-  of throwing. `finalize()` also removes every class-level `Event::on()` handler and the runtime handlers of events
-  fired during the request; persistent components get back their configured `on <event>` handlers. Register handlers in
-  configuration or bootstrap, not once before the worker loop.
+  of throwing. `finalize()` also removes every class-level `Event::on()` handler and every handler attached to the
+  application or to a persistent component after it was created, fired or not; persistent components keep the handlers
+  of their configuration, behaviors and `init()`. Register handlers in configuration or bootstrap, not once before the
+  worker loop.
 - A component registered with `Yii::$app->set()` while a request is handled is removed before the next request, and
   `language`, `sourceLanguage` and the time zone return to their worker values. Components registered before the first
   request, defined in the config, or matching a `persistentComponents` entry are kept; register worker-lifetime
