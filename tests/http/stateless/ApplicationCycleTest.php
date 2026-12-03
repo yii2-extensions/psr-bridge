@@ -14,7 +14,6 @@ use yii2\extensions\psrbridge\http\{Application, Response};
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
-use function count;
 
 /**
  * Unit tests for overlapping {@see Application::handle()} and {@see Application::finalize()} cycles in stateless mode.
@@ -107,14 +106,13 @@ final class ApplicationCycleTest extends TestCase
         $app->finalize();
         $app->handle(HelperFactory::createRequest('GET', 'site/index'));
 
-        self::assertSame(
+        self::assertCount(
             0,
-            count(
+
                 array_filter(
                     $app->getLog()->getLogger()->messages,
                     static fn(array $message): bool => $message[1] === Logger::LEVEL_WARNING,
                 ),
-            ),
             'A finalized cycle must not be reported.',
         );
     }
