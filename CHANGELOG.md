@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fix: reset Yii's data provider, widget and Pjax static counters and the widget stack before each request.
 - feat!: make `clean()` return `true` after event cleanup or the logger flush fails in `finalize()`, so runners recycle the worker.
 - feat!: roll back transactions left open on persistent `db` connections in `finalize()` and run the new `resetters` callables after each request.
+- feat: add `requestScopedSingletons` to register listed container singletons again from the config before each request.
 
 ## 0.4.2 October 26, 2026
 

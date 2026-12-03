@@ -131,6 +131,12 @@ enum Message: string
     case RANGE_STREAM_UNAVAILABLE = 'No stream available.';
 
     /**
+     * Error when a request-scoped singleton has no definition, or a prebuilt instance, in the container configuration.
+     */
+    case REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED = "Request-scoped singleton '%s' must be defined in "
+        . "'container.singletons' as a class, a configuration array or a closure.";
+
+    /**
      * Error when the response stream is not in the expected format.
      */
     case RESPONSE_STREAM_FORMAT_INVALID = "Response stream must be an 'array' with exactly '3' elements: "

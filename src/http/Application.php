@@ -14,9 +14,12 @@ use yii\base\{Component, Event, InvalidConfigException, Widget};
 use yii\data\BaseDataProvider;
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
+use yii\helpers\ArrayHelper;
 use yii\web\IdentityInterface;
 use yii\widgets\Pjax;
+use yii2\extensions\psrbridge\exception\Message;
 
+use function array_key_exists;
 use function array_keys;
 use function array_merge;
 use function array_reverse;
@@ -25,6 +28,7 @@ use function fnmatch;
 use function gc_collect_cycles;
 use function ini_get;
 use function is_array;
+use function is_callable;
 use function is_object;
 use function is_string;
 use function memory_get_usage;
@@ -61,6 +65,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var array<int, string>
      */
     public array $persistentComponents = ['db', 'cache'];
+    /**
+     * Lists `Yii::$container` singleton IDs that must not outlive a request.
+     *
+     * Before each request the bridge registers each one again from the `container.singletons` constructor config,
+     * which drops the instance built for the previous request. Use it for a singleton that captures a request-scoped
+     * component, such as `user`. Every ID must be defined in `container.singletons`.
+     *
+     * @var array<int, string>
+     */
+    public array $requestScopedSingletons = [];
     /**
      * Lists callables that {@see finalize()} runs after every request to reset worker-lifetime state.
      *
@@ -429,10 +443,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->startEventTracking();
         $this->restoreLocaleBaseline();
         $this->resetStaticCounters();
+        $this->resetRequestScopedSingletons();
         $this->reinitializeApplication();
-
+        $this->validateRequestScopedSingletons();
         $this->resetUploadedFilesState();
-
         $this->resetRequestState();
         $this->prepareErrorHandler();
         $this->attachPsrRequest($request);
@@ -657,6 +671,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Returns the `container.singletons` definitions of the constructor config.
+     *
+     * @return array<mixed> Definitions indexed by singleton ID.
+     */
+    private function configuredSingletons(): array
+    {
+        $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
+
+        return is_array($singletons) ? $singletons : [];
+    }
+
+    /**
      * Returns the current PHP memory limit value.
      *
      * @return string Value returned by `ini_get('memory_limit')`.
@@ -787,6 +813,26 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Registers the {@see requestScopedSingletons} again so the instances of the previous request are dropped.
+     *
+     * Runs before the application is rebuilt, so the error handler and the application behaviors built there receive
+     * the instances of the current request. {@see validateRequestScopedSingletons()} reports invalid entries afterwards.
+     */
+    private function resetRequestScopedSingletons(): void
+    {
+        // on the first request Yii has not applied the config yet, so the list is read from it when it is there.
+        $ids = $this->config['requestScopedSingletons'] ?? $this->requestScopedSingletons;
+
+        $singletons = $this->configuredSingletons();
+
+        foreach (is_array($ids) ? $ids : [] as $id) {
+            if (is_string($id) && array_key_exists($id, $singletons)) {
+                Yii::$container->setSingletons([$id => $singletons[$id]]);
+            }
+        }
+    }
+
+    /**
      * Resets the Yii static counters that derive automatic IDs, and the stack of widgets left open.
      *
      * Yii never resets them, so in a worker the first data provider of a later request would read `dp-1-page` instead
@@ -907,5 +953,32 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private function startEventTracking(): void
     {
         Event::on('*', '*', $this->eventHandler);
+    }
+
+    /**
+     * Checks that every entry of {@see requestScopedSingletons} can be created again for each request.
+     *
+     * Runs after the application is rebuilt, so a failure is rendered by the error handler of the current request.
+     *
+     * @throws InvalidConfigException when a listed ID is missing from the `container.singletons` config or is defined
+     * there as a prebuilt instance.
+     */
+    private function validateRequestScopedSingletons(): void
+    {
+        $singletons = $this->configuredSingletons();
+
+        $definitions = Yii::$container->getDefinitions();
+
+        foreach ($this->requestScopedSingletons as $id) {
+            // the container holds the definition as Yii registered it, whichever form the config used.
+            $definition = $definitions[$id] ?? null;
+
+            // a prebuilt instance is returned as the same object on every request, so it cannot be request-scoped.
+            if (!array_key_exists($id, $singletons) || (is_object($definition) && !is_callable($definition))) {
+                throw new InvalidConfigException(
+                    Message::REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED->getMessage($id),
+                );
+            }
+        }
     }
 }
