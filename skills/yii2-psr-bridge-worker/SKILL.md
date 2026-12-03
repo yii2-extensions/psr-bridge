@@ -51,8 +51,9 @@ Reuse the application across requests, not request-sensitive component instances
 preparation always clears upload state; `resetUploadedFiles=false` does not disable that reset.
 
 `useSession=false` skips eager session open/close around bootstrap, not session ID synchronization. On every request the
-bridge closes an active session and applies the current validated cookie ID, or clears it for missing or invalid input.
-Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the current request.
+bridge closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for
+missing or invalid input. Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the
+current request.
 
 Preserve request cookie validation, configure its secret key, and normally retain `syncCookieValidation=true` so
 response cookies are signed too. Disable native PHP session cookie emission before opening sessions. Syntax checks
@@ -74,10 +75,10 @@ success flag only after emission returns and call finalize in `finally`; let fin
 second call. A plain PSR-15 host must arrange this extra lifecycle step. Do not mix `run()` or Yii `Response::send()`
 into the cycle.
 
-Keep file streams alive through emission. `RangeStream` exposes relative, bounded reads, hides its source URI, and
-returns `null` from `detach()`. `SapiEmitter` takes a positive `int` buffer length, defaulting to 8192; `null` raises
-`TypeError` and a value below 1 throws `InvalidArgumentException`. Pass `false` as its body argument for HEAD. Avoid
-whole-body casts for large downloads.
+Keep file streams alive through emission; `finalize()` closes them. `RangeStream` exposes relative, bounded reads, hides
+its source URI, and returns `null` from `detach()`. `SapiEmitter` takes a positive `int` buffer length, defaulting to
+8192; `null` raises `TypeError` and a value below 1 throws `InvalidArgumentException`. Pass `false` as its body argument
+for HEAD. Avoid whole-body casts for large downloads.
 
 Use bridge `http\UploadedFile` for model uploads, validate content before saving, and choose server-controlled storage
 names/paths. Successful conversion can detach the PSR upload stream; do not consume it twice.

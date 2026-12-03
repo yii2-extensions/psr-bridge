@@ -91,6 +91,17 @@ class Response extends \yii\web\Response
     }
 
     /**
+     * Closes the body stream created for {@see sendFile()} or {@see sendStreamAsFile()}, releasing its file handle.
+     *
+     * {@see Application::finalize()} calls it for application-managed responses, whether emission succeeded or not.
+     * Does nothing when the response was not converted or carries no file stream.
+     */
+    public function closeStream(): void
+    {
+        $this->adapter?->closeFileStream();
+    }
+
+    /**
      * Completes the Yii response send lifecycle after the runtime emits the PSR-7 body.
      *
      * Triggers {@see EVENT_AFTER_SEND} and marks the response as sent, running the back half of {@see send()} that

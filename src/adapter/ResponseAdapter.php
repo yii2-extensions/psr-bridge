@@ -39,6 +39,11 @@ use const PHP_INT_MAX;
 final class ResponseAdapter
 {
     /**
+     * File stream created by the last conversion, kept so it can be closed after emission.
+     */
+    private RangeStream|null $fileStream = null;
+
+    /**
      * Creates a new instance of the {@see ResponseAdapter} class.
      *
      * @param Response $psrResponse Yii Response instance to adapt.
@@ -52,6 +57,14 @@ final class ResponseAdapter
         private readonly StreamFactoryInterface $streamFactory,
         private readonly Security $security,
     ) {}
+
+    /**
+     * Closes the file stream created by the last conversion, releasing its handle.
+     */
+    public function closeFileStream(): void
+    {
+        $this->fileStream?->close();
+    }
 
     /**
      * Converts the Yii Response instance to a PSR-7 ResponseInterface.
@@ -211,7 +224,7 @@ final class ResponseAdapter
             throw $e;
         }
 
-        return new RangeStream($body, $begin, $end);
+        return $this->fileStream = new RangeStream($body, $begin, $end);
     }
 
     /**

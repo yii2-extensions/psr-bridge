@@ -46,7 +46,8 @@ key fails when validated cookies are accessed or a response with validation enab
 `useSession=false` when eager opening is unnecessary, including an application that opens its session lazily. This flag
 does not disable sessions or make an application stateless. With either value, request preparation closes a previously
 active session and applies the current session cookie ID, or clears the ID if the cookie is absent, fails signature
-validation, or has an invalid value. It does not open the session itself in the lazy case.
+validation, or has an invalid value. It does not open the session itself in the lazy case. It also empties `$_SESSION`,
+so a request that opens no session does not read the previous visitor's data there.
 
 The bridge accepts IDs of 1 to 256 characters from `A-Z`, `a-z`, `0-9`, `,`, and `-`. Syntax validation is distinct from
 storage validation: a well-formed unknown ID is applied. `useStrictMode=true` asks the session handler to replace
