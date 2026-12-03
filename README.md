@@ -55,7 +55,7 @@ Requires the `filter` and `mbstring` PHP extensions. Install a PSR-7/PSR-17 impl
 example uses HttpSoft:
 
 ```bash
-composer require yii2-extensions/psr-bridge:^0.4 httpsoft/http-message
+composer require yii2-extensions/psr-bridge:^0.5 httpsoft/http-message
 ```
 
 See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/installation.md).
