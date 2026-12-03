@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: roll back transactions left open on persistent `db` connections in `finalize()` and run the new `resetters` callables after each request.
 - feat: add `requestScopedSingletons` to register listed container singletons again from the config before each request.
 - fix: empty `$_SESSION` before each request and close the `sendFile()` stream handle in `finalize()`.
+- feat!: reject a `handle()` call made inside another one and finalize an unfinalized cycle as a failed emission before the next request.
 
 ## 0.4.2 October 26, 2026
 

@@ -44,6 +44,17 @@ enum Message: string
     case FAILED_CREATE_STREAM_FROM_TMP_FILE = "Failed to create stream from temporary file '%s'.";
 
     /**
+     * Error when `handle()` is called while another `handle()` call is still running on the same application.
+     */
+    case HANDLE_ALREADY_RUNNING = "'handle()' was called while another request is being handled by this application.";
+
+    /**
+     * Warning when `handle()` starts while the previous cycle was not finalized.
+     */
+    case HANDLE_CYCLE_NOT_FINALIZED = "'handle()' was called before 'finalize()'; the previous request was finalized as "
+        . 'a failed emission.';
+
+    /**
      * Error when the fallback request parser is invalid.
      */
     case INVALID_FALLBACK_REQUEST_PARSER = "Fallback request parser is invalid. It must implement the '%s'.";

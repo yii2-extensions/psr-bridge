@@ -6,6 +6,11 @@
   `finalize()`. A custom runner must stop the worker whenever `clean()` returns `true`, not only to free memory.
 - `finalize()` rolls back a transaction left open on a loaded persistent `yii\db\Connection` component and logs an
   error. Commit inside the request that began the transaction; a transaction can no longer span two requests.
+- `handle()` throws `yii\base\InvalidCallException` when called while another `handle()` call is running on the same
+  application, for example from a Fiber or from code that runs inside the request. Use one application per concurrent
+  request.
+- `handle()` called before the previous response was finalized logs a warning and finalizes that response as a failed
+  emission first: cleanup runs, after-send handlers do not. Call `finalize()` after every emission.
 
 ## 0.4.0
 
