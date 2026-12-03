@@ -48,7 +48,8 @@ does not create a PSR request from Yii data. A runtime can create requests or us
 
 Reuse the application across requests, not request-sensitive component instances. `persistentComponents` defaults to
 `db` and `cache` and supports wildcard patterns. Keep request, response, error handler, session, and user out. Request
-preparation always clears upload state; `resetUploadedFiles=false` does not disable that reset.
+preparation always clears upload state; the `resetUploadedFiles` property no longer exists, so remove it from the
+config.
 
 `useSession=false` skips eager session open/close around bootstrap, not session ID synchronization. On every request the
 bridge closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for

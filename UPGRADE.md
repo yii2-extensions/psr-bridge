@@ -11,6 +11,8 @@
   request.
 - `handle()` called before the previous response was finalized logs a warning and finalizes that response as a failed
   emission first: cleanup runs, after-send handlers do not. Call `finalize()` after every emission.
+- The `resetUploadedFiles` property is removed; it had no effect since 0.4.0. Remove the key from the application
+  config: while it is there, every request is answered with a `500` for `yii\base\UnknownPropertyException`.
 
 ## 0.4.0
 
