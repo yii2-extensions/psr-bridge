@@ -133,8 +133,7 @@ the worker loop started, so a handler registered once in the worker script runs 
 class-level handlers in a bootstrap component, which runs for every request, or declare `on eventName` entries in the
 application config.
 
-`resetUploadedFiles` remains a public compatibility property, but upload state is reset unconditionally during request
-preparation even when it is `false`. Do not use it as a switch to retain files across requests.
+Upload state is reset unconditionally during request preparation; files cannot be retained across requests.
 `syncCookieValidation=false` skips copying both the request validation key and its enable flag to the response; it does
 not disable request cookie access. `flushLogger` controls the logger flush during finalization.
 

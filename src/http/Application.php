@@ -88,12 +88,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public array $resetters = [];
     /**
-     * Retained for configuration compatibility; request preparation always resets uploaded file state.
-     *
-     * Setting this property to `false` does not disable the reset.
-     */
-    public bool $resetUploadedFiles = true;
-    /**
      * Controls whether cookie validation settings are synchronized between request and response.
      *
      * Set to `false` to skip request-to-response cookie validation key synchronization.
