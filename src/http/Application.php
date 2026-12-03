@@ -510,6 +510,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             foreach ([...$registeredIds, ...array_keys($this->getComponents())] as $id) {
                 $this->workerComponentIds[(string) $id] = true;
             }
+
+            // the config was not applied yet when the reset ran, so instances built before the first request remain.
+            $this->resetRequestScopedSingletons();
         }
     }
 

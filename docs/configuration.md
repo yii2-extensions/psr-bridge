@@ -116,6 +116,11 @@ Every listed ID must be defined in `container.singletons` as a class, a configur
 or a prebuilt instance raises `InvalidConfigException`. An object that kept a reference to the previous instance still
 holds it.
 
+Two limits apply. Listing an ID that is an alias of another singleton does not create that other singleton again,
+because the container caches it under its own ID; list both IDs. A listed singleton can be resolved before the PSR-7
+request is attached, for example when Yii builds an error handler that depends on it, so its factory must not capture
+data of the current request at that point.
+
 Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
 these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
 cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.

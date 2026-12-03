@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
+use ArrayObject;
 use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 use Yii;
@@ -261,6 +262,63 @@ final class ApplicationContainerTest extends TestCase
             'configured',
             $visitorContext->tenant,
             'Definition from the config must be applied again.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws NotInstantiableException if a service cannot be instantiated.
+     */
+    public function testRequestScopedSingletonResolvedDuringWorkerStartupIsNotReusedByRequests(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => [
+                    'singletons' => [
+                        'visitorContext' => ArrayObject::class,
+                        'workerRegistry' => ArrayObject::class,
+                    ],
+                ],
+                'requestScopedSingletons' => ['visitorContext'],
+            ],
+        );
+
+        // resolved by the worker script before the loop starts.
+        $startupContext = Yii::$container->get('visitorContext');
+        $startupRegistry = Yii::$container->get('workerRegistry');
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $firstContext = Yii::$container->get('visitorContext');
+        $firstRegistry = Yii::$container->get('workerRegistry');
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $secondContext = Yii::$container->get('visitorContext');
+        $secondRegistry = Yii::$container->get('workerRegistry');
+
+        $app->finalize();
+
+        self::assertNotSame(
+            $startupContext,
+            $firstContext,
+            'First request must not reuse the startup instance.',
+        );
+        self::assertNotSame(
+            $firstContext,
+            $secondContext,
+            'Second request must not reuse the first request instance.',
+        );
+        self::assertNotSame(
+            $startupContext,
+            $secondContext,
+            'Second request must not reuse the startup instance.',
+        );
+        self::assertSame(
+            [$startupRegistry, $startupRegistry],
+            [$firstRegistry, $secondRegistry],
+            'Unlisted singleton must keep its identity.',
         );
     }
 
