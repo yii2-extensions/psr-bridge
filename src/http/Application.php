@@ -10,7 +10,7 @@ use ReflectionClass;
 use Throwable;
 use WeakReference;
 use Yii;
-use yii\base\{Component, Event, InvalidConfigException, Widget};
+use yii\base\{Component, Event, InvalidCallException, InvalidConfigException, Widget};
 use yii\data\BaseDataProvider;
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
@@ -117,6 +117,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var callable(Event): void
      */
     private $eventHandler;
+    /**
+     * Indicates that a {@see handle()} call is running, so an overlapping call is rejected.
+     */
+    private bool $handling = false;
     /**
      * Stores the converted Yii response awaiting after-send finalization.
      */
@@ -298,14 +302,36 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * The runtime must emit this response and call {@see finalize()}. Application and request state are
      * reinitialized before handling; bootstrap observes the current request's session state.
      *
+     * When the previous response was not finalized, logs a warning and finalizes it as a failed emission first, so
+     * its cleanup runs and its after-send handlers do not.
+     *
      * @param ServerRequestInterface $request Request to process.
      *
+     * @throws InvalidCallException when called while another call is still running on this application, for example
+     * from a Fiber or from code that runs inside the request.
      * @throws Throwable When initialization, error handling, or response conversion cannot produce a response.
      *
      * @return ResponseInterface Prepared response; after-send processing remains deferred.
      */
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        if ($this->handling) {
+            throw new InvalidCallException(
+                Message::HANDLE_ALREADY_RUNNING->getMessage(),
+            );
+        }
+
+        if ($this->lastResponse !== null) {
+            Yii::warning(
+                Message::HANDLE_CYCLE_NOT_FINALIZED->getMessage(),
+                __METHOD__,
+            );
+
+            $this->finalize(false);
+        }
+
+        $this->handling = true;
+
         try {
             $this->prepareForRequest($request);
 
@@ -333,6 +359,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
 
             return $this->terminate($this->handleError($e));
+        } finally {
+            $this->handling = false;
         }
     }
 

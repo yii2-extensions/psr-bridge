@@ -39,6 +39,10 @@ Do not call `run()` or `Response::send()` in this worker cycle. A `clean()` resu
 recycle the worker: memory usage reached 90% of the configured limit, or event cleanup or the logger flush failed in an
 earlier `finalize()` call. An exception from an after-send handler alone does not change the result.
 
+One application handles one request at a time. `handle()` throws `InvalidCallException` when called while another
+`handle()` call is still running on it, for example from a Fiber. When `handle()` starts before the previous response
+was finalized, it logs a warning and finalizes that response as a failed emission first.
+
 ## JSON from SAPI
 
 Configure the JSON parser before creating and handling the request:
