@@ -19,6 +19,8 @@ use yii\web\IdentityInterface;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\exception\Message;
 
+use function array_flip;
+use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
 use function array_merge;
@@ -443,8 +445,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->startEventTracking();
         $this->restoreLocaleBaseline();
         $this->resetStaticCounters();
-        $this->reinitializeApplication();
         $this->resetRequestScopedSingletons();
+        $this->reinitializeApplication();
+        $this->validateRequestScopedSingletons();
         $this->resetUploadedFilesState();
         $this->resetRequestState();
         $this->prepareErrorHandler();
@@ -670,6 +673,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Returns the `container.singletons` definitions of the constructor config.
+     *
+     * @return array<mixed> Definitions indexed by singleton ID.
+     */
+    private function configuredSingletons(): array
+    {
+        $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
+
+        return is_array($singletons) ? $singletons : [];
+    }
+
+    /**
      * Returns the current PHP memory limit value.
      *
      * @return string Value returned by `ini_get('memory_limit')`.
@@ -802,25 +817,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Registers the {@see requestScopedSingletons} again so the instances of the previous request are dropped.
      *
-     * @throws InvalidConfigException when a listed ID is missing from the `container.singletons` config or is defined
-     * there as a prebuilt instance.
+     * Runs before the application is rebuilt, so the error handler and the application behaviors built there receive
+     * the instances of the current request. {@see validateRequestScopedSingletons()} reports invalid entries afterwards.
      */
     private function resetRequestScopedSingletons(): void
     {
-        $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
-
-        foreach ($this->requestScopedSingletons as $id) {
-            $definition = is_array($singletons) && array_key_exists($id, $singletons) ? $singletons[$id] : false;
-
-            // a prebuilt instance would be registered again as the same object, so it cannot be request-scoped.
-            if ($definition === false || (is_object($definition) && !is_callable($definition))) {
-                throw new InvalidConfigException(
-                    Message::REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED->getMessage($id),
-                );
-            }
-
-            Yii::$container->setSingletons([$id => $definition]);
-        }
+        Yii::$container->setSingletons(
+            array_intersect_key($this->configuredSingletons(), array_flip($this->requestScopedSingletons)),
+        );
     }
 
     /**
@@ -944,5 +948,32 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private function startEventTracking(): void
     {
         Event::on('*', '*', $this->eventHandler);
+    }
+
+    /**
+     * Checks that every entry of {@see requestScopedSingletons} can be created again for each request.
+     *
+     * Runs after the application is rebuilt, so a failure is rendered by the error handler of the current request.
+     *
+     * @throws InvalidConfigException when a listed ID is missing from the `container.singletons` config or is defined
+     * there as a prebuilt instance.
+     */
+    private function validateRequestScopedSingletons(): void
+    {
+        $singletons = $this->configuredSingletons();
+
+        $definitions = Yii::$container->getDefinitions();
+
+        foreach ($this->requestScopedSingletons as $id) {
+            // the container holds the definition as Yii registered it, whichever form the config used.
+            $definition = $definitions[$id] ?? null;
+
+            // a prebuilt instance is returned as the same object on every request, so it cannot be request-scoped.
+            if (!array_key_exists($id, $singletons) || (is_object($definition) && !is_callable($definition))) {
+                throw new InvalidConfigException(
+                    Message::REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED->getMessage($id),
+                );
+            }
+        }
     }
 }

@@ -11,6 +11,7 @@ use yii\base\InvalidConfigException;
 use yii\di\{Container, NotInstantiableException};
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerWithContext;
 
 use function html_entity_decode;
 
@@ -21,6 +22,45 @@ use function html_entity_decode;
 #[Group('http')]
 final class ApplicationContainerTest extends TestCase
 {
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws NotInstantiableException if a service cannot be instantiated.
+     */
+    public function testErrorHandlerReceivesRequestScopedSingletonOfCurrentRequest(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => ['singletons' => [stdClass::class => null]],
+                'requestScopedSingletons' => [stdClass::class],
+                'components' => ['errorHandler' => ['class' => ErrorHandlerWithContext::class]],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $previous = Yii::$container->get(stdClass::class);
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $errorHandler = $app->errorHandler;
+
+        self::assertInstanceOf(
+            ErrorHandlerWithContext::class,
+            $errorHandler,
+            'Configured error handler class must be used.',
+        );
+        self::assertNotSame(
+            $previous,
+            $errorHandler->context,
+            'Error handler must not receive the previous instance.',
+        );
+        self::assertSame(
+            Yii::$container->get(stdClass::class),
+            $errorHandler->context,
+            'Error handler and later callers must share one instance.',
+        );
+    }
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -65,6 +105,27 @@ final class ApplicationContainerTest extends TestCase
             "'visitorContext' must be defined in 'container.singletons' as a class, a configuration array or a callable",
             html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
             'Error must state the accepted definitions.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testHandleAnswersWithServerErrorWhenRequestScopedSingletonWrapsPrebuiltInstance(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => ['singletons' => ['visitorContext' => [new stdClass(), []]]],
+                'requestScopedSingletons' => ['visitorContext'],
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Prebuilt instance with constructor parameters must fail the request.',
         );
     }
 
