@@ -37,9 +37,29 @@ final class ApplicationContainerTest extends TestCase
             ],
         );
 
+        // resolved by the worker script before the loop starts.
+        $startup = Yii::$container->get(stdClass::class);
+
         $app->handle(HelperFactory::createRequest('GET', 'site/index'));
 
         $previous = Yii::$container->get(stdClass::class);
+        $errorHandler = $app->errorHandler;
+
+        self::assertInstanceOf(
+            ErrorHandlerWithContext::class,
+            $errorHandler,
+            'Configured error handler class must be used.',
+        );
+        self::assertNotSame(
+            $startup,
+            $errorHandler->context,
+            'Error handler of the first request must not receive the startup instance.',
+        );
+        self::assertSame(
+            $previous,
+            $errorHandler->context,
+            'Error handler and later callers must share one instance on the first request.',
+        );
 
         $app->finalize();
         $app->handle(HelperFactory::createRequest('GET', 'site/index'));

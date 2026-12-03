@@ -19,8 +19,6 @@ use yii\web\IdentityInterface;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\exception\Message;
 
-use function array_flip;
-use function array_intersect_key;
 use function array_key_exists;
 use function array_keys;
 use function array_merge;
@@ -510,9 +508,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             foreach ([...$registeredIds, ...array_keys($this->getComponents())] as $id) {
                 $this->workerComponentIds[(string) $id] = true;
             }
-
-            // the config was not applied yet when the reset ran, so instances built before the first request remain.
-            $this->resetRequestScopedSingletons();
         }
     }
 
@@ -825,9 +820,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function resetRequestScopedSingletons(): void
     {
-        Yii::$container->setSingletons(
-            array_intersect_key($this->configuredSingletons(), array_flip($this->requestScopedSingletons)),
-        );
+        // on the first request Yii has not applied the config yet, so the list is read from it when it is there.
+        $ids = $this->config['requestScopedSingletons'] ?? $this->requestScopedSingletons;
+
+        $singletons = $this->configuredSingletons();
+
+        foreach (is_array($ids) ? $ids : [] as $id) {
+            if (is_string($id) && array_key_exists($id, $singletons)) {
+                Yii::$container->setSingletons([$id => $singletons[$id]]);
+            }
+        }
     }
 
     /**
