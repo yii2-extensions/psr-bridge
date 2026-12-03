@@ -7,7 +7,9 @@ namespace yii2\extensions\psrbridge\http;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
 use ReflectionClass;
+use ReflectionProperty;
 use Throwable;
+use WeakMap;
 use WeakReference;
 use Yii;
 use yii\base\{Component, Event, InvalidCallException, InvalidConfigException, Widget};
@@ -111,6 +113,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public string $version = '0.4.0';
 
+    /**
+     * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose behaviors and
+     * configured handlers are attached again for each request, and those each persistent component had when it was
+     * created.
+     *
+     * @var WeakMap<Component, array{array<mixed>, array<mixed>}>
+     */
+    private WeakMap $eventBaselines;
     /**
      * Stores the event handler used for global lifecycle tracking.
      *
@@ -278,6 +288,33 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                 throw $e;
             }
         }
+    }
+
+    /**
+     * Returns the component and records the event handlers a persistent component has when it is created.
+     *
+     * @param string $id Component ID.
+     * @param bool $throwException Whether to throw when `$id` is not registered.
+     *
+     * @throws InvalidConfigException when `$id` refers to a nonexistent component ID.
+     *
+     * @return object|null Component, or `null` when it is not registered and `$throwException` is `false`.
+     *
+     * @phpstan-return ($throwException is true ? object : object|null)
+     */
+    public function get($id, $throwException = true)
+    {
+        $component = parent::get($id, $throwException);
+
+        if (
+            $component instanceof Component
+            && !isset($this->eventBaselines[$component])
+            && $this->isPersistentComponent($id)
+        ) {
+            $this->eventBaselines[$component] = $this->eventTables($component);
+        }
+
+        return $component;
     }
 
     /**
@@ -676,7 +713,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Detaches tracked event handlers and clears lifecycle event state.
+     * Detaches tracked event handlers, restores the handlers of the application and of persistent components, and
+     * clears lifecycle event state.
      */
     private function cleanupEvents(): void
     {
@@ -690,14 +728,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
                 if ($sender !== null && method_exists($sender, 'off')) {
                     $sender->off($event['name']);
-
-                    if ($sender instanceof Component) {
-                        $this->restorePersistentEventHandler($sender, $event['name']);
-                    }
                 }
             }
         } finally {
             $this->registeredEvents = [];
+
+            $this->restoreEventBaselines();
 
             Event::offAll();
         }
@@ -713,6 +749,27 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
 
         return is_array($singletons) ? $singletons : [];
+    }
+
+    /**
+     * Reads the event handler tables of a component.
+     *
+     * Attaches the behaviors the component declares first, which Yii otherwise does on first use, so their handlers
+     * are part of the result. Yii keeps the tables in private properties and offers no way to list or replace them,
+     * hence the reflection.
+     *
+     * @return array{array<mixed>, array<mixed>} Handlers by event name, then handlers by wildcard pattern.
+     */
+    private function eventTables(Component $component): array
+    {
+        $component->ensureBehaviors();
+
+        /** @var array<mixed> $events */
+        $events = (new ReflectionProperty(Component::class, '_events'))->getValue($component);
+        /** @var array<mixed> $wildcards */
+        $wildcards = (new ReflectionProperty(Component::class, '_eventWildcards'))->getValue($component);
+
+        return [$events, $wildcards];
     }
 
     /**
@@ -747,6 +804,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function initEventTracking(): void
     {
+        $this->eventBaselines = new WeakMap();
+
+        // the application starts every request without handlers; the config replay attaches the configured ones.
+        $this->eventBaselines[$this] = [[], []];
+
         $this->eventHandler = function (Event $event): void {
             if (is_object($event->sender)) {
                 $key = spl_object_id($event->sender) . ':' . $event->name;
@@ -884,6 +946,24 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Restores the event handlers the application and its persistent components had before request code ran.
+     *
+     * Removes handlers attached during the request even when their event never fired, and brings back the handlers
+     * of behaviors and of the `on eventName` configuration that {@see cleanupEvents()} detached. The application also
+     * drops its behaviors, as it does when a classic request ends.
+     */
+    private function restoreEventBaselines(): void
+    {
+        foreach ($this->eventBaselines as $component => [$events, $wildcards]) {
+            (new ReflectionProperty(Component::class, '_events'))->setValue($component, $events);
+            (new ReflectionProperty(Component::class, '_eventWildcards'))->setValue($component, $wildcards);
+        }
+
+        // Yii then attaches the application's declared behaviors again on first use, with the config of that request.
+        (new ReflectionProperty(Component::class, '_behaviors'))->setValue($this, null);
+    }
+
+    /**
      * Restores the language, source language, and time zone the worker had before its first request.
      *
      * Yii reapplies only the keys present in the constructor config, so a value changed during a request would
@@ -906,29 +986,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->sourceLanguage = $this->localeBaseline['sourceLanguage'];
 
         $this->setTimeZone($this->localeBaseline['timeZone']);
-    }
-
-    /**
-     * Restores a configured worker handler after removing handlers added during the request.
-     */
-    private function restorePersistentEventHandler(Component $sender, string $name): void
-    {
-        $definitions = $this->config['components'] ?? [];
-
-        foreach ($this->getComponents(false) as $id => $component) {
-            if (is_string($id) && $component === $sender && $this->isPersistentComponent($id)) {
-                $definition = is_array($definitions) ? ($definitions[$id] ?? []) : [];
-                $key = 'on ' . $name;
-
-                if (is_array($definition) && isset($definition[$key])) {
-                    /** @var callable $handler */
-                    $handler = $definition[$key];
-                    $sender->on($name, $handler);
-                }
-
-                return;
-            }
-        }
     }
 
     /**

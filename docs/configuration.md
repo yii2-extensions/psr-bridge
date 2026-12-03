@@ -122,9 +122,11 @@ because the container caches it under its own ID; list both IDs. A listed single
 request is attached, for example when Yii builds an error handler that depends on it, so its factory must not capture
 data of the current request at that point.
 
-Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration. Cleanup restores
-these configured listeners after their events run. Avoid attaching request-capturing closures to persistent components:
-cleanup tracks triggered events and cannot enumerate handlers that never ran through Yii's public API.
+Declare worker-lifetime event listeners in the persistent component's `on eventName` configuration or in a behavior.
+Finalization restores the handlers a persistent component had when it was created (those of its configuration, its
+behaviors and its own `init()`), and removes every handler attached to it or to the application afterwards, whether its
+event fired or not. The application's behaviors and `on eventName` configuration are attached again for each request, so
+its behaviors start each request without state.
 
 Finalization also removes every class-level handler registered with `Event::on()`, including handlers attached before
 the worker loop started, so a handler registered once in the worker script runs only for the first request. Register
