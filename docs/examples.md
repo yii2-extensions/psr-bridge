@@ -36,8 +36,9 @@ misreported as an emission failure.
 
 `handle()` prepares the response and triggers before-send/after-prepare; it does not emit bytes or trigger after-send.
 Do not call `run()` or `Response::send()` in this worker cycle. A `clean()` result of `true` tells the runtime to
-recycle the worker: memory usage reached 90% of the configured limit, or event cleanup or the logger flush failed in an
-earlier `finalize()` call. An exception from an after-send handler alone does not change the result.
+recycle the worker: memory usage reached 90% of the configured limit, or a cleanup step (the stream close, the
+transaction rollback, a resetter, event cleanup or the logger flush) failed in an earlier `finalize()` call. An
+exception from an after-send handler alone does not change the result.
 
 One application handles one request at a time. `handle()` throws `InvalidCallException` when called while another
 `handle()` call is still running on it, for example from a Fiber. When `handle()` starts before the previous response
