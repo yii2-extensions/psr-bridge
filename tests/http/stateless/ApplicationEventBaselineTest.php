@@ -54,10 +54,13 @@ final class ApplicationEventBaselineTest extends TestCase
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws ReflectionException if the property does not exist or is inaccessible.
      */
-    public function testBehaviorDeclaredByApplicationKeepsHandlingEventAfterItFired(): void
+    public function testBehaviorDeclaredByApplicationFromConfigHandlesEventInEveryRequest(): void
     {
         /** @var array<string, mixed> $config */
-        $config = ReflectionHelper::inaccessibleProperty(ApplicationFactory::stateless(), 'config');
+        $config = ReflectionHelper::inaccessibleProperty(
+            ApplicationFactory::stateless(['params' => ['withCounter' => true]]),
+            'config',
+        );
 
         $app = new class ($config) extends Application {
             /**
@@ -65,28 +68,29 @@ final class ApplicationEventBaselineTest extends TestCase
              */
             public function behaviors(): array
             {
-                return ['counter' => CounterBehavior::class];
+                return ($this->params['withCounter'] ?? false) === true ? ['counter' => CounterBehavior::class] : [];
             }
         };
 
         for ($i = 0; $i < 3; $i++) {
             $app->handle(HelperFactory::createRequest('GET', 'site/index'));
             $app->trigger('custom');
+
+            $behavior = $app->getBehavior('counter');
+
+            self::assertInstanceOf(
+                CounterBehavior::class,
+                $behavior,
+                'Behavior must be declared from the configured application.',
+            );
+            self::assertSame(
+                1,
+                $behavior->calls,
+                'Behavior must start each request without state and handle its event.',
+            );
+
             $app->finalize();
         }
-
-        $behavior = $app->getBehavior('counter');
-
-        self::assertInstanceOf(
-            CounterBehavior::class,
-            $behavior,
-            'Precondition: declared behavior must be attached.',
-        );
-        self::assertSame(
-            3,
-            $behavior->calls,
-            'Behavior must handle the event in every request.',
-        );
     }
 
     /**

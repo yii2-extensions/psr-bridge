@@ -114,9 +114,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     public string $version = '0.4.0';
 
     /**
-     * Event handler tables that {@see cleanupEvents()} restores: those the application had when it was constructed,
-     * since its configured handlers are attached again for each request, and those each persistent component had
-     * when it was created.
+     * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose behaviors and
+     * configured handlers are attached again for each request, and those each persistent component had when it was
+     * created.
      *
      * @var WeakMap<Component, array{array<mixed>, array<mixed>}>
      */
@@ -806,8 +806,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $this->eventBaselines = new WeakMap();
 
-        // the application keeps only the handlers of its declared behaviors; the config replay attaches the rest.
-        $this->eventBaselines[$this] = $this->eventTables($this);
+        // the application starts every request without handlers; the config replay attaches the configured ones.
+        $this->eventBaselines[$this] = [[], []];
 
         $this->eventHandler = function (Event $event): void {
             if (is_object($event->sender)) {
@@ -949,7 +949,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Restores the event handlers the application and its persistent components had before request code ran.
      *
      * Removes handlers attached during the request even when their event never fired, and brings back the handlers
-     * of behaviors and of the `on eventName` configuration that {@see cleanupEvents()} detached.
+     * of behaviors and of the `on eventName` configuration that {@see cleanupEvents()} detached. The application also
+     * drops its behaviors, as it does when a classic request ends.
      */
     private function restoreEventBaselines(): void
     {
@@ -957,6 +958,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             (new ReflectionProperty(Component::class, '_events'))->setValue($component, $events);
             (new ReflectionProperty(Component::class, '_eventWildcards'))->setValue($component, $wildcards);
         }
+
+        // Yii then attaches the application's declared behaviors again on first use, with the config of that request.
+        (new ReflectionProperty(Component::class, '_behaviors'))->setValue($this, null);
     }
 
     /**
