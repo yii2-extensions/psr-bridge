@@ -51,6 +51,12 @@ Reuse the application across requests, not request-sensitive component instances
 preparation always clears upload state; the `resetUploadedFiles` property no longer exists, so remove it from the
 config.
 
+`finalize()` rolls back a transaction left open on a persistent database connection and then runs the `resetters`
+callables, each receiving the application; use them for worker-lifetime state the bridge cannot know. List in
+`requestScopedSingletons` the `container.singletons` IDs that capture a request-scoped component such as `user`, so each
+request builds its own instance. After `finalize()`, call `clean()` and stop the worker when it returns `true`: memory
+reached 90% of the limit or a cleanup step failed.
+
 `useSession=false` skips eager session open/close around bootstrap, not session ID synchronization. On every request the
 bridge closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for
 missing or invalid input. Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the

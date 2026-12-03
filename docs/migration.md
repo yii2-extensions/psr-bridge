@@ -1,6 +1,7 @@
 # Migration checks
 
-The [upgrade guide](../UPGRADE.md) lists the required actions for each release, including the 0.4 runtime requirements,
+The [upgrade guide](../UPGRADE.md) lists the required actions for each release, including the 0.5 worker-state changes
+(recycling after a failed cleanup, transaction rollback, overlapping `handle()` calls), the 0.4 runtime requirements,
 session isolation (#288), response finalization, range emission, emitter buffers and the 0.2 class renames.
 
 Start with the installed version and the application's runner, then use [configuration](configuration.md) for session
