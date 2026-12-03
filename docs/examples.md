@@ -86,10 +86,11 @@ In an existing controller action, return the bridge response from `sendFile()` o
 return Yii::$app->response->sendFile($authorizedAbsolutePath, 'report.pdf');
 ```
 
-Emit the returned PSR response before finalization or temporary-file cleanup. Ranged bodies use a bounded, read-only
-`RangeStream`; its offsets are relative to the selected range, `detach()` returns `null`, and metadata omits the
-underlying URI. Read through that stream instead of reopening its source. Avoid casting large bodies to strings:
-`getContents()` and a cast still allocate the returned content even though transport uses chunked reads.
+Emit the returned PSR response before finalization or temporary-file cleanup: `Application::finalize()` closes the file
+stream whether emission succeeded or not. Ranged bodies use a bounded, read-only `RangeStream`; its offsets are relative
+to the selected range, `detach()` returns `null`, and metadata omits the underlying URI. Read through that stream
+instead of reopening its source. Avoid casting large bodies to strings: `getContents()` and a cast still allocate the
+returned content even though transport uses chunked reads.
 
 `SapiEmitter` reads at most its positive buffer length per chunk (8192 bytes by default). For HEAD, pass `false` as its
 second argument; it sees a response rather than the originating request. It also suppresses bodies for its listed

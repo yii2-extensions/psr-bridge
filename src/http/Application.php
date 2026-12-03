@@ -222,9 +222,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * when emission failed to skip after-send. Even if an after-send handler throws, a transaction left open on a
      * persistent database connection is rolled back and logged as an error, then the {@see resetters} run, then
      * tracked event cleanup runs, so handlers those steps trigger are cleaned up too; logger flushing runs when
-     * enabled and a converted response is available. Each step runs even if an earlier one throws, and the stored
-     * response references are always released; the last exception thrown propagates with the earlier one as its
-     * previous exception.
+     * enabled and a converted response is available. Each step runs even if an earlier one throws, and the file
+     * stream of the response is always closed and the stored response references released; the last exception thrown
+     * propagates with the earlier one as its previous exception.
      *
      * A failure in event cleanup, the rollback, a resetter or the logger flush makes {@see clean()} return `true` from
      * then on; a failure in an after-send handler alone does not.
@@ -258,6 +258,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                             $this->getLog()->getLogger()->flush(true);
                         }
                     } finally {
+                        $this->lastResponse?->closeStream();
+
                         $this->lastResponse = null;
 
                         if ($this->has('errorHandler', true)) {
@@ -542,8 +544,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Isolates PHP session state for the current request without opening the session.
      *
-     * Runs for every request, regardless of {@see useSession}: closes a session left active by a previous request and
-     * applies the session `ID` from the request cookie, or an empty `ID` when the request carries no session cookie, so
+     * Runs for every request, regardless of {@see useSession}: closes a session left active by a previous request,
+     * empties `$_SESSION` and applies the session `ID` from the request cookie, or an empty `ID` when the request carries no session cookie, so
      * a later `session_start()` resumes the current visitor's session or creates a new one. Request cookies are read
      * only when the session cookie is present. A malformed cookie value (not a `string`, or not accepted by PHP as a
      * session `ID`) is discarded and an empty `ID` is applied instead, so the session starts with a new `ID`.
@@ -551,6 +553,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     protected function syncSessionIdFromRequestCookies(): void
     {
         $this->session->close();
+
+        // the closed session leaves its data in the superglobal; a request that opens no session must not read it.
+        $_SESSION = [];
 
         $sessionName = $this->session->getName();
         $sessionId = '';

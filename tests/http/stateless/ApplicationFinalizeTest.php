@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPForge\Support\ReflectionHelper;
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{Group, TestWith};
 use ReflectionException;
 use RuntimeException;
 use yii\base\{Component, Event, InvalidConfigException};
 use yii\log\Logger;
 use yii2\extensions\psrbridge\http\Response;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+
+use function get_resource_type;
 
 /**
  * Unit tests for {@see \yii2\extensions\psrbridge\http\Application::finalize()} after-send finalization in stateless
@@ -61,6 +63,45 @@ final class ApplicationFinalizeTest extends TestCase
         self::assertFalse(
             $app->clean(),
             'Completed cleanup must keep the worker reusable.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testFinalizeClosesFileStreamHandle(bool $success): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/stream'));
+
+        $stream = $app->response->stream;
+
+        self::assertIsArray(
+            $stream,
+            'Precondition: action must set a file stream.',
+        );
+
+        $handle = $stream[0] ?? null;
+
+        self::assertIsResource(
+            $handle,
+            'Handle must stay open until finalization.',
+        );
+
+        $app->finalize($success);
+
+        self::assertSame(
+            'Unknown',
+            get_resource_type($handle),
+            'Handle must not outlive the request.',
+        );
+        self::assertSame(
+            '',
+            $response->getBody()->getContents(),
+            'Closed body must yield no bytes.',
         );
     }
 

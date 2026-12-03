@@ -814,6 +814,7 @@ final class ApplicationSessionTest extends TestCase
         $response = $app->handle($this->createRequest('site/index', [$sessionName => 'cookie-only-session']));
 
         $this->assertSiteIndexJsonResponse($response);
+
         self::assertFalse(
             SessionBootstrap::$active,
             'Session must stay closed during bootstrap.',
@@ -851,6 +852,7 @@ final class ApplicationSessionTest extends TestCase
         $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
 
         $this->assertSiteIndexJsonResponse($response);
+
         self::assertFalse(
             SessionBootstrap::$active,
             'Session must stay closed during bootstrap.',
@@ -859,6 +861,29 @@ final class ApplicationSessionTest extends TestCase
             $sessionId,
             SessionBootstrap::$id,
             'Session `ID` must come from the request cookie.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testUseSessionDisabledClearsSessionArrayOfPreviousVisitor(): void
+    {
+        $app = ApplicationFactory::stateless(['useSession' => false]);
+
+        $app->handle($this->createRequest('site/setsession'));
+
+        self::assertNotEmpty(
+            $_SESSION,
+            'Precondition: previous visitor must leave session data.',
+        );
+
+        $this->assertSiteIndexJsonResponse($app->handle($this->createRequest('site/index')));
+
+        self::assertSame(
+            [],
+            $_SESSION,
+            'Raw session array must be empty when no session is opened.',
         );
     }
 
@@ -923,6 +948,7 @@ final class ApplicationSessionTest extends TestCase
         $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
 
         $this->assertSiteIndexJsonResponse($response);
+
         self::assertFalse(
             SessionBootstrap::$active,
             'Session must stay closed during bootstrap.',
@@ -985,6 +1011,7 @@ final class ApplicationSessionTest extends TestCase
         $second = $app->handle($this->createRequest('site/index'));
 
         $this->assertSiteIndexJsonResponse($second);
+
         self::assertFalse(
             SessionBootstrap::$active,
             'Session must stay closed during bootstrap.',
