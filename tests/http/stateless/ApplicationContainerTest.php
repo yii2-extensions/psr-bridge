@@ -61,6 +61,7 @@ final class ApplicationContainerTest extends TestCase
             'Error handler and later callers must share one instance.',
         );
     }
+
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
