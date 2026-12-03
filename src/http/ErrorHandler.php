@@ -49,6 +49,10 @@ class ErrorHandler extends \yii\web\ErrorHandler
      */
     private Response|null $response = null;
     /**
+     * Reserve bytes shared by every registration of the same size, so they are allocated once per worker.
+     */
+    private static string $sharedMemoryReserve = '';
+    /**
      * @var WeakReference<self> Current handler without retaining completed request state.
      */
     private static WeakReference $shutdownHandler;
@@ -115,6 +119,8 @@ class ErrorHandler extends \yii\web\ErrorHandler
     {
         if ($this->memoryReserve !== null) {
             $this->memoryReserve = null;
+            // the instances share the bytes, so the memory is only freed once this reference is dropped too.
+            self::$sharedMemoryReserve = '';
         }
 
         if ($this->workingDirectory !== null && $this->workingDirectory !== false) {
@@ -143,8 +149,14 @@ class ErrorHandler extends \yii\web\ErrorHandler
         );
         set_error_handler([$this, 'handleError']);
 
-        // `str_repeat()` fills the reserve about 150 times faster than `str_pad()`; this runs for every request.
-        $this->memoryReserve = str_repeat('x', max(0, $this->memoryReserveSize));
+        $size = max(0, $this->memoryReserveSize);
+
+        // filling the reserve for every request is measurable, so registrations share one `string` per size.
+        if (strlen(self::$sharedMemoryReserve) !== $size) {
+            self::$sharedMemoryReserve = str_repeat('x', $size);
+        }
+
+        $this->memoryReserve = self::$sharedMemoryReserve;
         $this->workingDirectory = PHP_SAPI !== 'cli' ? getcwd() : null;
         self::$shutdownHandler = WeakReference::create($this);
 

@@ -126,7 +126,8 @@ Declare worker-lifetime event listeners in the persistent component's `on eventN
 Finalization restores the handlers a persistent component had when it was created (those of its configuration, its
 behaviors and its own `init()`), and removes every handler attached to it or to the application afterwards, whether its
 event fired or not. The application's behaviors and `on eventName` configuration are attached again for each request, so
-its behaviors start each request without state.
+its behaviors start each request without state. Handlers attached to any other object, such as a container singleton,
+are not touched: detach them in a resetter when they must not outlive the request.
 
 Finalization also removes every class-level handler registered with `Event::on()`, including handlers attached before
 the worker loop started, so a handler registered once in the worker script runs only for the first request. Register

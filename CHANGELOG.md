@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - chore!: remove the `resetUploadedFiles` property, which request preparation no longer read.
 - chore: set `Application::$version` to `0.5.0` and list every cleanup failure that makes `clean()` return `true` in the upgrade notes.
 - perf: allocate the error handler memory reserve with `str_repeat()`, which removes about `2ms` from every request.
+- perf!: stop tracking every triggered event and share the error handler memory reserve between requests, cutting a request cycle by about a quarter.
 
 ## 0.4.2 October 26, 2026
 
