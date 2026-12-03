@@ -114,8 +114,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     public string $version = '0.4.0';
 
     /**
-     * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose configured
-     * handlers are attached again for each request, and those each persistent component had when it was created.
+     * Event handler tables that {@see cleanupEvents()} restores: those the application had when it was constructed,
+     * since its configured handlers are attached again for each request, and those each persistent component had
+     * when it was created.
      *
      * @var WeakMap<Component, array{array<mixed>, array<mixed>}>
      */
@@ -753,12 +754,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Reads the event handler tables of a component.
      *
-     * Yii keeps them in private properties and offers no way to list or replace them, hence the reflection.
+     * Attaches the behaviors the component declares first, which Yii otherwise does on first use, so their handlers
+     * are part of the result. Yii keeps the tables in private properties and offers no way to list or replace them,
+     * hence the reflection.
      *
      * @return array{array<mixed>, array<mixed>} Handlers by event name, then handlers by wildcard pattern.
      */
     private function eventTables(Component $component): array
     {
+        $component->ensureBehaviors();
+
         /** @var array<mixed> $events */
         $events = (new ReflectionProperty(Component::class, '_events'))->getValue($component);
         /** @var array<mixed> $wildcards */
@@ -800,8 +805,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private function initEventTracking(): void
     {
         $this->eventBaselines = new WeakMap();
-        // the application starts every request without handlers; the config replay attaches the configured ones.
-        $this->eventBaselines[$this] = [[], []];
+
+        // the application keeps only the handlers of its declared behaviors; the config replay attaches the rest.
+        $this->eventBaselines[$this] = $this->eventTables($this);
 
         $this->eventHandler = function (Event $event): void {
             if (is_object($event->sender)) {

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
+use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\Group;
+use ReflectionException;
 use yii\base\{Behavior, InvalidConfigException};
 use yii\caching\ArrayCache;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+use yii2\extensions\psrbridge\tests\support\stub\{BehaviorComponent, CounterBehavior};
 
 /**
  * Unit tests for {@see Application} event handler state of the application and its persistent components between
@@ -44,6 +47,88 @@ final class ApplicationEventBaselineTest extends TestCase
             1,
             $calls,
             'Config replay must not stack the handler.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
+     */
+    public function testBehaviorDeclaredByApplicationKeepsHandlingEventAfterItFired(): void
+    {
+        /** @var array<string, mixed> $config */
+        $config = ReflectionHelper::inaccessibleProperty(ApplicationFactory::stateless(), 'config');
+
+        $app = new class ($config) extends Application {
+            /**
+             * @return array<string, class-string>
+             */
+            public function behaviors(): array
+            {
+                return ['counter' => CounterBehavior::class];
+            }
+        };
+
+        for ($i = 0; $i < 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->trigger('custom');
+            $app->finalize();
+        }
+
+        $behavior = $app->getBehavior('counter');
+
+        self::assertInstanceOf(
+            CounterBehavior::class,
+            $behavior,
+            'Precondition: declared behavior must be attached.',
+        );
+        self::assertSame(
+            3,
+            $behavior->calls,
+            'Behavior must handle the event in every request.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testBehaviorDeclaredByPersistentComponentKeepsHandlingEventAfterItFired(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => ['tracker' => ['class' => BehaviorComponent::class]],
+                'persistentComponents' => ['tracker'],
+            ],
+        );
+
+        $tracker = null;
+
+        for ($i = 0; $i < 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            $tracker = $app->get('tracker');
+
+            self::assertInstanceOf(
+                BehaviorComponent::class,
+                $tracker,
+                'Precondition: tracker must be the configured component.',
+            );
+
+            $tracker->trigger('custom');
+            $app->finalize();
+        }
+
+        $behavior = $tracker?->getBehavior('counter');
+
+        self::assertInstanceOf(
+            CounterBehavior::class,
+            $behavior,
+            'Precondition: declared behavior must be attached.',
+        );
+        self::assertSame(
+            3,
+            $behavior->calls,
+            'Behavior must handle the event in every request.',
         );
     }
 
