@@ -343,6 +343,53 @@ final class ApplicationFinalizeTest extends TestCase
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws ReflectionException if the property does not exist or is inaccessible.
      */
+    public function testFinalizeReleasesReferencesWhenStreamCloseThrows(): void
+    {
+        $response = new class extends Response {
+            public function closeStream(): void
+            {
+                throw new RuntimeException(
+                    'stream close failure',
+                );
+            }
+        };
+
+        $app = ApplicationFactory::stateless(['components' => ['response' => ['class' => $response::class]]]);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        try {
+            $app->finalize();
+
+            self::fail(
+                'Stream close exception must propagate.',
+            );
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                'stream close failure',
+                $e->getMessage(),
+                'Original close exception must propagate.',
+            );
+        }
+
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
+            'Stored response must be released.',
+        );
+        self::assertNull(
+            ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
+            'Error handler response must be released.',
+        );
+        self::assertTrue(
+            $app->clean(),
+            'Failed stream close must request a worker recycle.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
+     */
     public function testFinalizeRunsAfterSendOnceLazyStreamBodyIsConsumed(): void
     {
         $afterSend = 0;

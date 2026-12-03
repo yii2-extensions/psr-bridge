@@ -226,15 +226,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * stream of the response is always closed and the stored response references released; the last exception thrown
      * propagates with the earlier one as its previous exception.
      *
-     * A failure in event cleanup, the rollback, a resetter or the logger flush makes {@see clean()} return `true` from
-     * then on; a failure in an after-send handler alone does not.
+     * A failure in the stream close, the rollback, a resetter, event cleanup or the logger flush makes {@see clean()}
+     * return `true` from then on; a failure in an after-send handler alone does not.
      *
      * Call exactly once per emission attempt. Keep this call outside an emitter catch block so an after-send
      * exception is not treated as an emission failure and does not cause a second call.
      *
      * @param bool $success Whether emission completed successfully.
      *
-     * @throws Throwable when an after-send handler, event cleanup, the rollback, a resetter, or logger flush fails.
+     * @throws Throwable when an after-send handler, the stream close, the rollback, a resetter, event cleanup, or
+     * logger flush fails.
      */
     public function finalize(bool $success = true): void
     {
@@ -247,6 +248,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                 try {
                     $this->runCleanupSteps(
                         [
+                            fn(): null => $this->lastResponse?->closeStream(),
                             $this->rollBackOpenTransactions(...),
                             ...$this->resetters,
                             $this->cleanupEvents(...),
@@ -258,8 +260,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                             $this->getLog()->getLogger()->flush(true);
                         }
                     } finally {
-                        $this->lastResponse?->closeStream();
-
                         $this->lastResponse = null;
 
                         if ($this->has('errorHandler', true)) {
