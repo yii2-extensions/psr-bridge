@@ -108,11 +108,10 @@ final class ApplicationCycleTest extends TestCase
 
         self::assertCount(
             0,
-
-                array_filter(
-                    $app->getLog()->getLogger()->messages,
-                    static fn(array $message): bool => $message[1] === Logger::LEVEL_WARNING,
-                ),
+            array_filter(
+                $app->getLog()->getLogger()->messages,
+                static fn(array $message): bool => $message[1] === Logger::LEVEL_WARNING,
+            ),
             'A finalized cycle must not be reported.',
         );
     }
