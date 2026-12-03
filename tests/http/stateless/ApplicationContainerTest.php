@@ -124,7 +124,7 @@ final class ApplicationContainerTest extends TestCase
             'Prebuilt instance must fail the request.',
         );
         self::assertStringContainsString(
-            "'visitorContext' must be defined in 'container.singletons' as a class, a configuration array or a callable",
+            "'visitorContext' must be defined in 'container.singletons' as a class, a configuration array or a closure",
             html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
             'Error must state the accepted definitions.',
         );
@@ -155,7 +155,7 @@ final class ApplicationContainerTest extends TestCase
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
-    public function testRequestScopedSingletonAcceptsNullAndCallableDefinitions(): void
+    public function testRequestScopedSingletonAcceptsNullAndClosureDefinitions(): void
     {
         $app = ApplicationFactory::stateless(
             [
@@ -172,7 +172,7 @@ final class ApplicationContainerTest extends TestCase
         $app->handle(HelperFactory::createRequest('GET', 'site/index'));
 
         $byClass = Yii::$container->get(stdClass::class);
-        $byCallable = Yii::$container->get('visitorContext');
+        $byClosure = Yii::$container->get('visitorContext');
 
         $app->finalize();
 
@@ -181,7 +181,7 @@ final class ApplicationContainerTest extends TestCase
         self::assertSame(
             200,
             $response->getStatusCode(),
-            "A 'null' or callable definition must be accepted.",
+            "A 'null' or closure definition must be accepted.",
         );
         self::assertNotSame(
             $byClass,
@@ -189,9 +189,9 @@ final class ApplicationContainerTest extends TestCase
             "Singleton with a 'null' definition must be created again.",
         );
         self::assertNotSame(
-            $byCallable,
+            $byClosure,
             Yii::$container->get('visitorContext'),
-            'Singleton with a callable definition must be created again.',
+            'Singleton with a closure definition must be created again.',
         );
     }
 

@@ -112,7 +112,7 @@ $config['container']['singletons'][Greeter::class] = Greeter::class;
 $config['requestScopedSingletons'] = [Greeter::class];
 ```
 
-Every listed ID must be defined in `container.singletons` as a class, a configuration array or a callable; a missing ID
+Every listed ID must be defined in `container.singletons` as a class, a configuration array or a closure; a missing ID
 or a prebuilt instance raises `InvalidConfigException`. An object that kept a reference to the previous instance still
 holds it.
 
