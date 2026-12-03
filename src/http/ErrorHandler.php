@@ -34,10 +34,6 @@ class ErrorHandler extends \yii\web\ErrorHandler
     public $memoryReserveSize = 1024 * 1024; // 1 MB
 
     /**
-     * Memory reserve for handling fatal errors.
-     */
-    private string|null $memoryReserve = null;
-    /**
      * Indicates whether this handler has been registered.
      */
     private bool $registered = false;
@@ -49,7 +45,8 @@ class ErrorHandler extends \yii\web\ErrorHandler
      */
     private Response|null $response = null;
     /**
-     * Reserve bytes shared by every registration of the same size, so they are allocated once per worker.
+     * Memory reserve for handling errors, shared by every registration of the same size so that it is allocated
+     * once per worker instead of once per request.
      */
     private static string $sharedMemoryReserve = '';
     /**
@@ -93,6 +90,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
         $this->exception = $exception;
 
         $this->unregister();
+        $this->releaseMemoryReserve();
 
         try {
             $this->logException($exception);
@@ -117,11 +115,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
     // @phpstan-ignore missingType.return (Keep Yii's untyped extension point compatible with existing subclasses.)
     public function handleFatalError()
     {
-        if ($this->memoryReserve !== null) {
-            $this->memoryReserve = null;
-            // the instances share the bytes, so the memory is only freed once this reference is dropped too.
-            self::$sharedMemoryReserve = '';
-        }
+        $this->releaseMemoryReserve();
 
         if ($this->workingDirectory !== null && $this->workingDirectory !== false) {
             chdir($this->workingDirectory);
@@ -156,7 +150,6 @@ class ErrorHandler extends \yii\web\ErrorHandler
             self::$sharedMemoryReserve = str_repeat('x', $size);
         }
 
-        $this->memoryReserve = self::$sharedMemoryReserve;
         $this->workingDirectory = PHP_SAPI !== 'cli' ? getcwd() : null;
         self::$shutdownHandler = WeakReference::create($this);
 
@@ -196,7 +189,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
     }
 
     /**
-     * Restores PHP handlers and releases the current registration's reserve.
+     * Restores PHP handlers; the reserve stays allocated for the next registration.
      */
     // @phpstan-ignore missingType.return (Keep Yii's untyped extension point compatible with existing subclasses.)
     public function unregister()
@@ -205,7 +198,6 @@ class ErrorHandler extends \yii\web\ErrorHandler
             return;
         }
 
-        $this->memoryReserve = null;
         $this->workingDirectory = null;
 
         restore_error_handler();
@@ -379,5 +371,15 @@ class ErrorHandler extends \yii\web\ErrorHandler
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;
+    }
+
+    /**
+     * Frees the reserve so that error handling has memory to work with.
+     *
+     * The next registration allocates it again.
+     */
+    private function releaseMemoryReserve(): void
+    {
+        self::$sharedMemoryReserve = '';
     }
 }
