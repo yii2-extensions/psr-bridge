@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
-use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\{Group, TestWith};
-use ReflectionException;
-use WeakReference;
-use yii\base\{Event, InvalidConfigException};
-use yii\web\IdentityInterface;
+use yii\base\{Component, Event, InvalidConfigException};
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\EventComponent;
-
-use function count;
 
 /**
  * Unit tests for {@see Application} event handling in stateless mode.
@@ -24,133 +18,6 @@ final class ApplicationEventTest extends TestCase
 {
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
-     */
-    public function testEventCleanupOrderMattersForProperMemoryManagement(): void
-    {
-        $app = ApplicationFactory::stateless();
-
-        // capture the global 'off()' call sequence to validate reverse cleanup order (LIFO)
-        $offSequence = [];
-
-        $mockComponent1 = new class ($offSequence) {
-            /**
-             * @var mixed[]
-             */
-            public array $offCalls = [];
-
-            /**
-             * @var array<int,string>
-             */
-            public array $seq = [];
-
-            /**
-             * @param array<int,string> $seq
-             */
-            public function __construct(array &$seq)
-            {
-                $this->seq = &$seq;
-            }
-
-            /**
-             * @phpstan-ignore-next-line
-             */
-            public function on(string $name, callable $handler): void {}
-
-            public function off(string $name): void
-            {
-                $this->offCalls[] = $name;
-                $this->seq[] = $name;
-            }
-        };
-
-        $mockComponent2 = new class ($offSequence) {
-            /**
-             * @var mixed[]
-             */
-            public array $offCalls = [];
-
-            /**
-             * @var array<int,string>
-             */
-            public array $seq = [];
-
-            /**
-             * @param array<int,string> $seq
-             */
-            public function __construct(array &$seq)
-            {
-                $this->seq = &$seq;
-            }
-
-            /**
-             * @phpstan-ignore-next-line
-             */
-            public function on(string $name, callable $handler): void {}
-
-            public function off(string $name): void
-            {
-                $this->offCalls[] = $name;
-                $this->seq[] = $name;
-            }
-        };
-
-        $registeredEvents = [
-            'first' => [
-                'sender' => WeakReference::create($mockComponent1),
-                'name' => 'test.event1',
-            ],
-            'second' => [
-                'sender' => WeakReference::create($mockComponent2),
-                'name' => 'test.event2',
-            ],
-        ];
-
-        ReflectionHelper::setInaccessibleProperty($app, 'registeredEvents', $registeredEvents);
-
-        $response = $app->handle(HelperFactory::createRequest('GET', '/site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response,
-        );
-
-        // cleanup is deferred to `finalize()`, called by the runtime after emission.
-        $app->finalize();
-
-        self::assertCount(
-            1,
-            $mockComponent1->offCalls,
-            'Expected only one event to be unregistered.',
-        );
-        self::assertCount(
-            1,
-            $mockComponent2->offCalls,
-            'Expected only one event to be unregistered.',
-        );
-        self::assertContains(
-            'test.event1',
-            $mockComponent1->offCalls,
-            "Expected event 'test.event1' to be unregistered.",
-        );
-        self::assertContains(
-            'test.event2',
-            $mockComponent2->offCalls,
-            "Expected event 'test.event2' to be unregistered.",
-        );
-        self::assertSame(
-            ['test.event2', 'test.event1'],
-            $offSequence,
-            'Events should be unregistered in reverse registration order (LIFO).',
-        );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testEventRegistrationAndCleanupBetweenRequests(): void
     {
@@ -172,13 +39,7 @@ final class ApplicationEventTest extends TestCase
                 $version = $event->sender instanceof Application ? $event->sender->version : 'unknown';
                 $eventsCaptured[] = "after_request_{$version}";
 
-                /** @var Application<IdentityInterface> $sender */
-                $sender = $event->sender;
-
-                /** @var mixed[] $registeredEvents */
-                $registeredEvents = ReflectionHelper::inaccessibleProperty($sender, 'registeredEvents');
-
-                $trackedCounts[] = count($registeredEvents);
+                $trackedCounts[] = $event->name;
             },
         );
 
@@ -190,11 +51,6 @@ final class ApplicationEventTest extends TestCase
 
         $app->finalize();
 
-        self::assertGreaterThanOrEqual(
-            2,
-            $trackedCounts[0] ?? 0,
-            'At least BEFORE/AFTER events should be tracked during the first request.',
-        );
         self::assertCount(
             2,
             $eventsCaptured,
@@ -209,10 +65,6 @@ final class ApplicationEventTest extends TestCase
             "after_request_{$app->version}",
             $eventsCaptured,
             "Expected new after event 'after_request_{$app->version}' to be triggered.",
-        );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
         );
 
         $response = $app->handle(HelperFactory::createRequest('GET', '/site/statuscode'));
@@ -244,15 +96,10 @@ final class ApplicationEventTest extends TestCase
             $trackedCounts,
             'AFTER_REQUEST probe must not run again on the second request (handlers were cleaned).',
         );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
-        );
     }
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testGlobalEventCleanupWithoutSystemInterference(): void
     {
@@ -296,10 +143,6 @@ final class ApplicationEventTest extends TestCase
             $eventsTriggered,
             "Expected new after event 'app_after' to be triggered.",
         );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
-        );
 
         $eventsTriggered = [];
 
@@ -338,10 +181,6 @@ final class ApplicationEventTest extends TestCase
             'app_before_2',
             $eventsTriggered,
             "Expected new before event 'app_before_2' to be triggered.",
-        );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
         );
     }
 
@@ -382,7 +221,6 @@ final class ApplicationEventTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testInternalComponentEventListenerFiresOutsideRequest(): void
     {
@@ -390,10 +228,6 @@ final class ApplicationEventTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Should start with empty registered events.',
-        );
 
         $eventComponent = new EventComponent();
 
@@ -429,10 +263,31 @@ final class ApplicationEventTest extends TestCase
             $internalEventCaptured,
             'Internal event should be captured.',
         );
-        $this->assertEmptyRegisteredEvents(
-            $app,
-            'Events should be cleaned after request.',
+    }
+
+    public function testRemovesClassLevelHandlersWhenHandleFailsBeforeErrorHandlerExists(): void
+    {
+        Event::on(
+            Component::class,
+            'custom',
+            static function (): void {},
         );
+
+        // a config without `id` fails while Yii validates it, before the error handler is registered.
+        $app = new Application([]);
+
+        try {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            self::fail(
+                'Invalid configuration must propagate.',
+            );
+        } catch (InvalidConfigException) {
+            self::assertFalse(
+                Event::hasHandlers(Component::class, 'custom'),
+                'Class-level handlers must be removed.',
+            );
+        }
     }
 
     /**
@@ -476,20 +331,6 @@ final class ApplicationEventTest extends TestCase
             $app,
             $sender,
             'Expected event sender to be the application instance.',
-        );
-    }
-
-    /**
-     * Asserts that the internal {@see Application::registeredEvents} list is empty.
-     *
-     * @param Application<IdentityInterface> $app
-     * @throws ReflectionException if the property does not exist or is inaccessible.
-     */
-    private function assertEmptyRegisteredEvents(Application $app, string $message): void
-    {
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            "{$message} 'registeredEvents' array property should be empty.",
         );
     }
 }

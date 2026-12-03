@@ -10,7 +10,6 @@ use ReflectionClass;
 use ReflectionProperty;
 use Throwable;
 use WeakMap;
-use WeakReference;
 use Yii;
 use yii\base\{Component, Event, InvalidCallException, InvalidConfigException, Widget};
 use yii\data\BaseDataProvider;
@@ -24,7 +23,6 @@ use yii2\extensions\psrbridge\exception\Message;
 use function array_key_exists;
 use function array_keys;
 use function array_merge;
-use function array_reverse;
 use function array_shift;
 use function fnmatch;
 use function gc_collect_cycles;
@@ -34,7 +32,6 @@ use function is_callable;
 use function is_object;
 use function is_string;
 use function memory_get_usage;
-use function method_exists;
 use function preg_match;
 use function sscanf;
 use function strtoupper;
@@ -116,12 +113,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private WeakMap $eventBaselines;
     /**
-     * Stores the event handler used for global lifecycle tracking.
-     *
-     * @var callable(Event): void
-     */
-    private $eventHandler;
-    /**
      * Indicates that a {@see handle()} call is running, so an overlapping call is rejected.
      */
     private bool $handling = false;
@@ -139,12 +130,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Caches the memory limit in bytes.
      */
     private int|null $memoryLimit = null;
-    /**
-     * Tracks event names without retaining their senders.
-     *
-     * @var array<string, array{sender: WeakReference<object>, name: string}>
-     */
-    private array $registeredEvents = [];
     /**
      * Indicates whether to recalculate the memory limit.
      */
@@ -169,7 +154,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function __construct(private readonly array $config = [])
     {
-        $this->initEventTracking();
+        $this->eventBaselines = new WeakMap();
+
+        // the application starts every request without handlers; the config replay attaches the configured ones.
+        $this->eventBaselines[$this] = [[], []];
+
         $this->bootstrapContainer();
     }
 
@@ -229,7 +218,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * On success, calls {@see Response::completeSend()} on the response returned by {@see handle()}. Pass `false`
      * when emission failed to skip after-send. Even if an after-send handler throws, a transaction left open on a
      * persistent database connection is rolled back and logged as an error, then the {@see resetters} run, then
-     * tracked event cleanup runs, so handlers those steps trigger are cleaned up too; logger flushing runs when
+     * event cleanup runs, so handlers those steps attach are removed too; logger flushing runs when
      * enabled and a converted response is available. Each step runs even if an earlier one throws, and the file
      * stream of the response is always closed and the stored response references released; the last exception thrown
      * propagates with the earlier one as its previous exception.
@@ -501,7 +490,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function prepareForRequest(ServerRequestInterface $request): void
     {
-        $this->startEventTracking();
         $this->restoreLocaleBaseline();
         $this->resetStaticCounters();
         $this->resetRequestScopedSingletons();
@@ -707,30 +695,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Detaches tracked event handlers, restores the handlers of the application and of persistent components, and
-     * clears lifecycle event state.
+     * Restores the event handlers of the application and of persistent components, and removes every class-level
+     * handler.
      */
     private function cleanupEvents(): void
     {
-        // @codeCoverageIgnoreStart
-        Event::off('*', '*', $this->eventHandler);
-        // @codeCoverageIgnoreEnd
+        $this->restoreEventBaselines();
 
-        try {
-            foreach (array_reverse($this->registeredEvents) as $event) {
-                $sender = $event['sender']->get();
-
-                if ($sender !== null && method_exists($sender, 'off')) {
-                    $sender->off($event['name']);
-                }
-            }
-        } finally {
-            $this->registeredEvents = [];
-
-            $this->restoreEventBaselines();
-
-            Event::offAll();
-        }
+        Event::offAll();
     }
 
     /**
@@ -791,31 +763,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->state = self::STATE_END;
 
         return $response;
-    }
-
-    /**
-     * Initializes the handler that records triggered events.
-     */
-    private function initEventTracking(): void
-    {
-        $this->eventBaselines = new WeakMap();
-
-        // the application starts every request without handlers; the config replay attaches the configured ones.
-        $this->eventBaselines[$this] = [[], []];
-
-        $this->eventHandler = function (Event $event): void {
-            if (is_object($event->sender)) {
-                $key = spl_object_id($event->sender) . ':' . $event->name;
-
-                if (($this->registeredEvents[$key]['sender'] ?? null)?->get() !== $event->sender) {
-                    unset($this->registeredEvents[$key]);
-                    $this->registeredEvents[$key] = [
-                        'sender' => WeakReference::create($event->sender),
-                        'name' => $event->name,
-                    ];
-                }
-            }
-        };
     }
 
     /**
@@ -1029,14 +976,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         } finally {
             $this->runCleanupSteps($steps);
         }
-    }
-
-    /**
-     * Registers global lifecycle event tracking.
-     */
-    private function startEventTracking(): void
-    {
-        Event::on('*', '*', $this->eventHandler);
     }
 
     /**

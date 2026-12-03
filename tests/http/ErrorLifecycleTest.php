@@ -55,6 +55,34 @@ final class ErrorLifecycleTest extends TestCase
         }
     }
 
+    public function testConfiguredReserveIsReleasedBeforeExceptionRendering(): void
+    {
+        $handler = new class (['memoryReserveSize' => 2097152]) extends ErrorHandler {
+            public int $usageWhileRendering = 0;
+
+            public function logException($exception): void {}
+
+            protected function renderException($exception): Response
+            {
+                $this->usageWhileRendering = memory_get_usage();
+
+                return new Response(['charset' => 'UTF-8']);
+            }
+        };
+
+        $handler->register();
+
+        $reserved = memory_get_usage();
+
+        $handler->handleException(new RuntimeException('Rendered failure.'));
+
+        self::assertGreaterThan(
+            1048576,
+            $reserved - $handler->usageWhileRendering,
+            'The reserve must be free while the exception is rendered.',
+        );
+    }
+
     public function testConfiguredReserveIsReleasedBeforeFatalProcessing(): void
     {
         $handler = new ErrorHandler(['memoryReserveSize' => 2097152]);
@@ -83,6 +111,27 @@ final class ErrorLifecycleTest extends TestCase
         } finally {
             $handler->unregister();
         }
+    }
+
+    public function testConfiguredReserveIsReleasedWhenFatalProcessingFollowsUnregistration(): void
+    {
+        $handler = new ErrorHandler(['memoryReserveSize' => 2097152]);
+
+        $handler->register();
+
+        $reserved = memory_get_usage();
+
+        $handler->unregister();
+
+        error_clear_last();
+
+        $handler->handleFatalError();
+
+        self::assertGreaterThan(
+            1048576,
+            $reserved - memory_get_usage(),
+            'The reserve must be free after fatal processing.',
+        );
     }
 
     public function testFatalProcessingDispatchesTheInheritedShutdownEvent(): void

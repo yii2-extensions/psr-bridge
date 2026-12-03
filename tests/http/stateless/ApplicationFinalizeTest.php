@@ -8,7 +8,7 @@ use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\{Group, TestWith};
 use ReflectionException;
 use RuntimeException;
-use yii\base\{Component, Event, InvalidConfigException};
+use yii\base\{Event, InvalidConfigException};
 use yii\log\Logger;
 use yii2\extensions\psrbridge\http\Response;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
@@ -52,10 +52,6 @@ final class ApplicationFinalizeTest extends TestCase
             );
         }
 
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Worker events must be cleaned even when after-send throws.',
-        );
         self::assertNull(
             ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
             'Stored reference must be cleared even when after-send throws.',
@@ -149,10 +145,6 @@ final class ApplicationFinalizeTest extends TestCase
             $app->response->isSent,
             'Response must be marked sent after finalization.',
         );
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Worker events must be cleaned on finalization.',
-        );
         self::assertNull(
             ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
             'Stored response reference must be cleared.',
@@ -187,10 +179,6 @@ final class ApplicationFinalizeTest extends TestCase
             $afterSend,
             "'EVENT_AFTER_SEND' must fire exactly once.",
         );
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Events must remain clean after repeated calls.',
-        );
     }
 
     /**
@@ -222,66 +210,6 @@ final class ApplicationFinalizeTest extends TestCase
             0,
             $afterSend,
             'No stored response means no after-send.',
-        );
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Cleanup must remain a safe no-op.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
-     */
-    public function testFinalizeReleasesReferencesWhenEventCleanupThrows(): void
-    {
-        $sender = new class extends Component {
-            /**
-             * @param string $name Event name.
-             * @param (callable(): mixed)|null $handler Handler to detach.
-             */
-            public function off($name, $handler = null): bool
-            {
-                throw new RuntimeException('event cleanup failure');
-            }
-        };
-
-        $app = ApplicationFactory::stateless();
-
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        // triggered while the request is still tracked, so cleanup detaches its handlers through `off()`.
-        $sender->trigger('tracked');
-
-        try {
-            $app->finalize();
-
-            self::fail(
-                'Event cleanup exception must propagate.',
-            );
-        } catch (RuntimeException $e) {
-            self::assertSame(
-                'event cleanup failure',
-                $e->getMessage(),
-                'Original cleanup exception must propagate.',
-            );
-        }
-
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Tracked events must be cleared.',
-        );
-        self::assertNull(
-            ReflectionHelper::inaccessibleProperty($app, 'lastResponse'),
-            'Stored response must be released.',
-        );
-        self::assertNull(
-            ReflectionHelper::inaccessibleProperty($app->errorHandler, 'response'),
-            'Error handler response must be released.',
-        );
-        self::assertTrue(
-            $app->clean(),
-            'Failed event cleanup must request a worker recycle.',
         );
     }
 
@@ -460,10 +388,6 @@ final class ApplicationFinalizeTest extends TestCase
         self::assertFalse(
             $app->response->isSent,
             'Undelivered response must stay unsent.',
-        );
-        self::assertEmpty(
-            ReflectionHelper::inaccessibleProperty($app, 'registeredEvents'),
-            'Worker events must be cleaned even on failure.',
         );
     }
 

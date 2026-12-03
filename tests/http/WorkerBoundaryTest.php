@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\{Group, PreserveGlobalState, RunTestsInSeparate
 use RuntimeException;
 use WeakReference;
 use Yii;
-use yii\base\Component;
 use yii\log\Logger;
 use yii\web\{Cookie, ForbiddenHttpException};
 use yii2\extensions\psrbridge\http\{Application, ErrorHandler, Response, Session};
@@ -885,70 +884,6 @@ final class WorkerBoundaryTest extends TestCase
             0,
             $created,
             'Unused session must not be instantiated.',
-        );
-    }
-
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testTemporaryEventCleanupKeepsDistinctSenders(bool $collidingSuffix): void
-    {
-        $app = application(static fn(): array => [], ['useSession' => false]);
-
-        $app->handle(request());
-
-        $pool = [];
-        $first = new Component();
-        $prefix = (string) spl_object_id($first);
-        $second = null;
-
-        for ($i = 0; $i < 100000; ++$i) {
-            $candidate = new Component();
-            $id = (string) spl_object_id($candidate);
-            $pool[] = $candidate;
-
-            if (strlen($id) > strlen($prefix) && str_starts_with($id, $prefix)) {
-                $second = $candidate;
-
-                break;
-            }
-        }
-
-        self::assertNotEmpty(
-            $pool,
-            'Candidate pool must not be empty.',
-        );
-        self::assertInstanceOf(
-            Component::class,
-            $second,
-            'The bounded pool must provide prefix-related live IDs.',
-        );
-
-        $a = $collidingSuffix ? substr((string) spl_object_id($second), strlen($prefix)) . 'probe' : 'probe';
-        $b = 'probe';
-        $counts = [0, 0];
-
-        $first->on(
-            $a,
-            static function () use (&$counts): void {
-                ++$counts[0];
-            }
-        );
-        $second->on(
-            $b,
-            static function () use (&$counts): void {
-                ++$counts[1];
-            }
-        );
-        $first->trigger($a);
-        $second->trigger($b);
-        $app->finalize();
-        $first->trigger($a);
-        $second->trigger($b);
-
-        self::assertSame(
-            [1, 1],
-            $counts,
-            'Cleanup must remove only temporary listeners.',
         );
     }
 

@@ -29,7 +29,7 @@ function serve(Application $app, ServerRequestInterface $request, callable $emit
 }
 ```
 
-Successful finalization triggers `EVENT_AFTER_SEND` and marks the Yii response sent, then cleans up tracked events and
+Successful finalization triggers `EVENT_AFTER_SEND` and marks the Yii response sent, then restores event handlers and
 optionally flushes the logger. On emission failure, `finalize(false)` skips after-send and still performs cleanup. Keep
 finalization outside the emitter's catch path: an after-send exception must not cause a second finalize call or be
 misreported as an emission failure.
