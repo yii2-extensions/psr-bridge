@@ -85,10 +85,6 @@ final class ShutdownDispatchTest extends TestCase
 
         (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
 
-        self::assertNotNull(
-            $handler,
-            'Current error handler must remain available.',
-        );
         self::assertSame(
             1,
             $handler->fatalCalls,
@@ -131,10 +127,6 @@ final class ShutdownDispatchTest extends TestCase
 
         (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
 
-        self::assertNotNull(
-            $session,
-            'Current session must remain available.',
-        );
         self::assertSame(
             1,
             $session->closed,

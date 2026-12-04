@@ -7,7 +7,7 @@ namespace yii2\extensions\psrbridge\http;
 use Throwable;
 use WeakReference;
 use Yii;
-use yii\base\{Exception, InvalidRouteException, UserException};
+use yii\base\{Exception, ExitException, InvalidRouteException, UserException};
 use yii\helpers\VarDumper;
 
 use function array_diff_key;
@@ -82,11 +82,22 @@ class ErrorHandler extends \yii\web\ErrorHandler
      * Unregisters the current error handler while rendering. If logging or rendering fails, returns a fallback
      * response. PSR conversion remains the caller's responsibility.
      *
+     * As in Yii, an `ExitException` ends the request normally: it is neither logged nor rendered, and the response
+     * is returned unchanged. An `ExitException` thrown while rendering, for example by an error action that calls
+     * `Yii::$app->end()`, propagates to the caller, which returns the response `end()` selected.
+     *
      * @param Throwable $exception Exception to render.
+     *
+     * @throws ExitException when rendering ends the request.
+     *
      * @return Response Yii response containing the rendered error.
      */
     public function handleException($exception): Response
     {
+        if ($exception instanceof ExitException) {
+            return $this->response ?? new Response($this->defaultResponseConfig);
+        }
+
         $this->exception = $exception;
 
         $this->unregister();
@@ -100,6 +111,8 @@ class ErrorHandler extends \yii\web\ErrorHandler
             }
 
             $response = $this->renderException($exception);
+        } catch (ExitException $e) {
+            throw $e;
         } catch (Throwable $e) {
             return $this->handleFallbackExceptionMessage($e, $exception);
         }

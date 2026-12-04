@@ -11,7 +11,15 @@ use ReflectionProperty;
 use Throwable;
 use WeakMap;
 use Yii;
-use yii\base\{Component, Event, InvalidCallException, InvalidConfigException, Widget};
+use yii\base\{
+    Component,
+    Event,
+    ExitException,
+    InvalidArgumentException,
+    InvalidCallException,
+    InvalidConfigException,
+    Widget,
+};
 use yii\data\BaseDataProvider;
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
@@ -26,6 +34,7 @@ use function array_merge;
 use function array_shift;
 use function fnmatch;
 use function gc_collect_cycles;
+use function get_debug_type;
 use function ini_get;
 use function is_array;
 use function is_callable;
@@ -104,6 +113,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public string $version = '0.5.0';
 
+    /**
+     * Response selected by {@see end()} for the request being handled; `null` selects the `response` component.
+     */
+    private Response|null $endResponse = null;
     /**
      * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose behaviors and
      * configured handlers are attached again for each request, and those each persistent component had when it was
@@ -213,6 +226,40 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Ends the request without sending the response or exiting the worker.
+     *
+     * Runs the steps Yii's `end()` takes before sending: triggers {@see EVENT_AFTER_REQUEST} when the request has not
+     * reached it, then, unless the request already ended, selects `$response`, or the `response` component when it is
+     * `null`. It then throws `ExitException`, which {@see handle()} catches to return the selected response, as
+     * `yii\base\Application::run()` does to send it. The exit status has no effect: a worker has no process exit code
+     * to report for one request, so the response keeps its own status code.
+     *
+     * In an after-send handler, {@see finalize()} catches the exception and skips the remaining after-send handlers.
+     * While the response is converted, for example in a before-send handler, the exception propagates from
+     * {@see handle()} because no response can be returned. Code that catches `ExitException` keeps the request running.
+     *
+     * @param int $status Exit status, kept in the exception.
+     * @param \yii\base\Response|null $response Response to return instead of the `response` component.
+     *
+     * @throws ExitException always, to unwind the request code.
+     * @throws InvalidArgumentException when `$response` is neither `null` nor a bridge {@see Response}.
+     *
+     * @return never
+     */
+    public function end($status = 0, $response = null)
+    {
+        if ($response !== null && !$response instanceof Response) {
+            throw new InvalidArgumentException(
+                Message::END_RESPONSE_INVALID->getMessage(Response::class, get_debug_type($response)),
+            );
+        }
+
+        $this->endRequest($response);
+
+        throw new ExitException($status);
+    }
+
+    /**
      * Completes after-send processing and worker cleanup following the runtime's emission attempt.
      *
      * On success, calls {@see Response::completeSend()} on the response returned by {@see handle()}. Pass `false`
@@ -229,6 +276,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Call exactly once per emission attempt. Keep this call outside an emitter catch block so an after-send
      * exception is not treated as an emission failure and does not cause a second call.
      *
+     * An after-send handler that calls {@see end()} skips the remaining after-send handlers without an error.
+     *
      * @param bool $success Whether emission completed successfully.
      *
      * @throws Throwable when an after-send handler, the stream close, the rollback, a resetter, event cleanup, or
@@ -240,6 +289,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             if ($success) {
                 $this->lastResponse?->completeSend();
             }
+        } catch (ExitException) {
+            // the response is already emitted; `end()` only stops the after-send handlers, as `exit` does in Yii.
+            $this->lastResponse->isSent = true;
         } finally {
             try {
                 try {
@@ -325,8 +377,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * When the previous response was not finalized, logs a warning and finalizes it as a failed emission first, so
      * its cleanup runs and its after-send handlers do not.
      *
+     * A request that calls {@see end()} or throws `ExitException`, including from bootstrap, an event handler or the
+     * error action, returns the response selected by {@see end()} or the `response` component.
+     *
      * @param ServerRequestInterface $request Request to process.
      *
+     * @throws ExitException when {@see end()} is called while the response is converted, for example from a
+     * before-send handler.
      * @throws InvalidCallException when called while another call is still running on this application, for example
      * from a Fiber or from code that runs inside the request.
      * @throws Throwable When initialization, error handling, or response conversion cannot produce a response.
@@ -353,24 +410,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->handling = true;
 
         try {
-            $this->prepareForRequest($request);
-
-            $this->state = self::STATE_BEFORE_REQUEST;
-
-            $this->trigger(self::EVENT_BEFORE_REQUEST);
-
-            $this->state = self::STATE_HANDLING_REQUEST;
-
-            /** @var Response $response */
-            $response = $this->handleRequest($this->request);
-
-            $this->state = self::STATE_AFTER_REQUEST;
-
-            $this->trigger(self::EVENT_AFTER_REQUEST);
-
-            $this->state = self::STATE_END;
-
-            return $this->terminate($response);
+            return $this->terminate($this->runRequest($request));
+        } catch (ExitException $e) {
+            // the conversion was interrupted after the request ended, so no response is left to return.
+            throw $e;
         } catch (Throwable $e) {
             if (!$this->has('errorHandler')) {
                 $this->cleanupEvents();
@@ -380,6 +423,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
             return $this->terminate($this->handleError($e));
         } finally {
+            $this->endResponse = null;
             $this->handling = false;
         }
     }
@@ -627,6 +671,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @param Response $response Yii response to convert.
      *
+     * @throws ExitException when a before-send or after-prepare handler calls {@see end()}.
      * @throws InvalidConfigException when configuration is invalid.
      * @throws NotInstantiableException when a service cannot be instantiated.
      *
@@ -718,6 +763,39 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Ends the request as Yii's `end()` does before sending, and returns the response to convert.
+     *
+     * Triggers {@see EVENT_AFTER_REQUEST} when the request has not reached it, then, unless the request already ended,
+     * selects `$response`. Returns the selected response, or the `response` component when none was selected. An
+     * `ExitException` from an after-request handler skips the remaining handlers; the response its `end()` call
+     * selected is kept.
+     *
+     * @param Response|null $response Response to select, or `null` for the `response` component.
+     *
+     * @return Response Response to convert.
+     */
+    private function endRequest(Response|null $response): Response
+    {
+        if ($this->state === self::STATE_BEFORE_REQUEST || $this->state === self::STATE_HANDLING_REQUEST) {
+            $this->state = self::STATE_AFTER_REQUEST;
+
+            try {
+                $this->trigger(self::EVENT_AFTER_REQUEST);
+            } catch (ExitException) {
+                // a handler ended the request; when it called `end()`, its response is already selected.
+            }
+        }
+
+        // the bridge never enters `STATE_SENDING_RESPONSE`: `STATE_END` covers conversion and after-send.
+        if ($this->state !== self::STATE_END) {
+            $this->state = self::STATE_END;
+            $this->endResponse = $response;
+        }
+
+        return $this->endResponse ?? $this->response;
+    }
+
+    /**
      * Reads the event handler tables of a component.
      *
      * Attaches the behaviors the component declares first, which Yii otherwise does on first use, so their handlers
@@ -751,14 +829,29 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Handles an exception and returns the generated Yii response.
      *
+     * Triggers {@see EVENT_AFTER_REQUEST} once in `STATE_AFTER_REQUEST`, whichever stage failed. An `ExitException`
+     * from a handler keeps the rendered response unless {@see end()} selected another one.
+     *
      * @param Throwable $exception Exception to process.
      * @return Response Response generated by the error handler.
      */
     private function handleError(Throwable $exception): Response
     {
-        $response = $this->errorHandler->handleException($exception);
+        try {
+            $response = $this->errorHandler->handleException($exception);
+        } catch (ExitException) {
+            // the error action ended the request, for example through a Pjax widget in the error view.
+            return $this->endRequest(null);
+        }
 
-        $this->trigger(self::EVENT_AFTER_REQUEST);
+        // `end()` in a handler must find the after-request stage already reached, or it triggers the event again.
+        $this->state = self::STATE_AFTER_REQUEST;
+
+        try {
+            $this->trigger(self::EVENT_AFTER_REQUEST);
+        } catch (ExitException) {
+            return $this->endRequest($response);
+        }
 
         $this->state = self::STATE_END;
 
@@ -975,6 +1068,46 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             array_shift($steps)($this);
         } finally {
             $this->runCleanupSteps($steps);
+        }
+    }
+
+    /**
+     * Runs the request from its preparation to the after-request event and returns the response to convert.
+     *
+     * An `ExitException`, thrown by {@see end()} or by request code, ends the request as
+     * `yii\base\Application::run()` does, with the response handled so far when the action already returned one.
+     *
+     * @param ServerRequestInterface $request Request to process.
+     *
+     * @throws InvalidConfigException when application configuration is invalid.
+     *
+     * @return Response Response to convert.
+     */
+    private function runRequest(ServerRequestInterface $request): Response
+    {
+        $response = null;
+
+        try {
+            $this->prepareForRequest($request);
+
+            $this->state = self::STATE_BEFORE_REQUEST;
+
+            $this->trigger(self::EVENT_BEFORE_REQUEST);
+
+            $this->state = self::STATE_HANDLING_REQUEST;
+
+            /** @var Response $response */
+            $response = $this->handleRequest($this->request);
+
+            $this->state = self::STATE_AFTER_REQUEST;
+
+            $this->trigger(self::EVENT_AFTER_REQUEST);
+
+            $this->state = self::STATE_END;
+
+            return $response;
+        } catch (ExitException) {
+            return $this->endRequest($response);
         }
     }
 
