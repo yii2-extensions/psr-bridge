@@ -111,6 +111,104 @@ final class EndBoundaryTest extends TestCase
         );
     }
 
+    public function testEndInAfterRequestHandlerAfterTheActionThrowsExitExceptionReturnsTheResponseComponent(): void
+    {
+        $afterRequest = 0;
+
+        $app = application(
+            static function (): never {
+                Yii::$app->response->data = ['stage' => 'thrown'];
+
+                throw new ExitException();
+            },
+            [
+                'on afterRequest' => static function () use (&$afterRequest): void {
+                    $afterRequest++;
+
+                    Yii::$app->end();
+                },
+            ],
+        );
+
+        $psr = $app->handle(request());
+
+        self::assertSame(
+            200,
+            $psr->getStatusCode(),
+            'Exception must not be rendered as an error.',
+        );
+        self::assertSame(
+            ['stage' => 'thrown'],
+            decode((string) $psr->getBody()),
+            'Response component must carry the action data.',
+        );
+        self::assertSame(
+            1,
+            $afterRequest,
+            'After-request must fire once.',
+        );
+        self::assertSame(
+            [],
+            self::loggedErrors(),
+            'A normal end must not be logged as an error.',
+        );
+
+        $app->finalize();
+
+        self::assertFalse(
+            $app->clean(),
+            'Worker must stay reusable.',
+        );
+    }
+
+    public function testEndInAfterRequestHandlerAfterTheErrorActionThrowsExitExceptionReturnsTheResponseComponent(): void
+    {
+        $afterRequest = 0;
+
+        $app = application(
+            static function (): string {
+                if (Yii::$app->errorHandler->exception === null) {
+                    throw new NotFoundHttpException('missing');
+                }
+
+                Yii::$app->response->data = 'error-fragment';
+
+                throw new ExitException();
+            },
+            [
+                'components' => [
+                    'errorHandler' => ['errorAction' => 'probe/index'],
+                    'response' => ['format' => Response::FORMAT_HTML],
+                ],
+                'on afterRequest' => static function () use (&$afterRequest): void {
+                    $afterRequest++;
+
+                    Yii::$app->end();
+                },
+            ],
+        );
+
+        $psr = $app->handle(request());
+
+        self::assertSame(
+            404,
+            $psr->getStatusCode(),
+            'Status code must come from the rendered exception.',
+        );
+        self::assertSame(
+            'error-fragment',
+            (string) $psr->getBody(),
+            'Body must come from the error action before the exception.',
+        );
+        self::assertSame(
+            1,
+            $afterRequest,
+            'After-request must fire once.',
+        );
+
+        $app->finalize();
+    }
+
     public function testEndInAfterRequestHandlerDoesNotTriggerItAgain(): void
     {
         $afterRequest = 0;
@@ -292,10 +390,12 @@ final class EndBoundaryTest extends TestCase
     public function testEndInAfterSendHandlerSkipsTheRemainingHandlers(): void
     {
         $later = 0;
+        $emitted = null;
 
         $app = application(
-            static function () use (&$later): array {
+            static function () use (&$later, &$emitted): array {
                 $response = Yii::$app->response;
+                $emitted = $response;
 
                 $response->on(
                     Response::EVENT_AFTER_SEND,
@@ -321,6 +421,15 @@ final class EndBoundaryTest extends TestCase
             0,
             $later,
             'Handlers after the call must be skipped.',
+        );
+        self::assertInstanceOf(
+            Response::class,
+            $emitted,
+            'Action must have captured the response.',
+        );
+        self::assertTrue(
+            $emitted->isSent,
+            'Emitted response must be marked as sent.',
         );
         self::assertFalse(
             $app->clean(),
@@ -558,6 +667,41 @@ final class EndBoundaryTest extends TestCase
             1,
             $afterRequest,
             'After-request must fire once.',
+        );
+
+        $app->finalize();
+    }
+
+    public function testEndWithResponseInAfterRequestHandlerAfterTheActionThrowsExitExceptionReturnsThatResponse(): void
+    {
+        $app = application(
+            static function (): never {
+                Yii::$app->response->data = ['stage' => 'thrown'];
+
+                throw new ExitException();
+            },
+            [
+                'on afterRequest' => static function (): void {
+                    $response = new Response(['format' => Response::FORMAT_JSON, 'data' => ['stage' => 'selected']]);
+
+                    $response->setStatusCode(409);
+
+                    Yii::$app->end(0, $response);
+                },
+            ],
+        );
+
+        $psr = $app->handle(request());
+
+        self::assertSame(
+            409,
+            $psr->getStatusCode(),
+            'Status code must come from the response the handler selected.',
+        );
+        self::assertSame(
+            ['stage' => 'selected'],
+            decode((string) $psr->getBody()),
+            'Body must come from the response the handler selected.',
         );
 
         $app->finalize();

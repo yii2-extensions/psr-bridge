@@ -291,6 +291,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
         } catch (ExitException) {
             // the response is already emitted; `end()` only stops the after-send handlers, as `exit` does in Yii.
+            $this->lastResponse->isSent = true;
         } finally {
             try {
                 try {
@@ -765,7 +766,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Ends the request as Yii's `end()` does before sending, and returns the response to convert.
      *
      * Triggers {@see EVENT_AFTER_REQUEST} when the request has not reached it, then, unless the request already ended,
-     * selects `$response`. Returns the selected response, or the `response` component when none was selected.
+     * selects `$response`. Returns the selected response, or the `response` component when none was selected. An
+     * `ExitException` from an after-request handler skips the remaining handlers; the response its `end()` call
+     * selected is kept.
      *
      * @param Response|null $response Response to select, or `null` for the `response` component.
      *
@@ -776,7 +779,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         if ($this->state === self::STATE_BEFORE_REQUEST || $this->state === self::STATE_HANDLING_REQUEST) {
             $this->state = self::STATE_AFTER_REQUEST;
 
-            $this->trigger(self::EVENT_AFTER_REQUEST);
+            try {
+                $this->trigger(self::EVENT_AFTER_REQUEST);
+            } catch (ExitException) {
+                // a handler ended the request; when it called `end()`, its response is already selected.
+            }
         }
 
         // the bridge never enters `STATE_SENDING_RESPONSE`: `STATE_END` covers conversion and after-send.
