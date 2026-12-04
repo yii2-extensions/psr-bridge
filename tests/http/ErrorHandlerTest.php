@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\{Group, RequiresPhpExtension};
 use ReflectionException;
 use RuntimeException;
 use Throwable;
-use yii\base\{Exception, UserException};
+use Yii;
+use yii\base\{Exception, ExitException, UserException};
 use yii\web\HttpException;
 use yii2\extensions\psrbridge\http\{ErrorHandler, Response};
 use yii2\extensions\psrbridge\tests\support\TestCase;
 
+use function count;
 use function ob_get_level;
 use function ob_start;
 use function str_repeat;
@@ -201,6 +204,79 @@ final class ErrorHandlerTest extends TestCase
             500,
             $response->getStatusCode(),
             "Should set correct status code after 'handlingException()'.",
+        );
+    }
+
+    public function testHandleExceptionReturnsDefaultResponseForExitExceptionWithoutResponse(): void
+    {
+        $errorHandler = new ErrorHandler(['defaultResponseConfig' => ['charset' => 'ISO-8859-1']]);
+
+        $response = $errorHandler->handleException(new ExitException());
+
+        self::assertSame(
+            'ISO-8859-1',
+            $response->charset,
+            'Default response configuration must apply.',
+        );
+        self::assertSame(
+            200,
+            $response->getStatusCode(),
+            'Normal end must not set an error status code.',
+        );
+        self::assertNull(
+            $response->data,
+            'Normal end must not render content.',
+        );
+    }
+
+    public function testHandleExceptionReturnsResponseUnchangedForExitException(): void
+    {
+        $response = new Response(['charset' => 'UTF-8']);
+
+        $response->data = 'kept';
+
+        $response->setStatusCode(202);
+
+        $errorHandler = new ErrorHandler();
+
+        $errorHandler->setResponse($response);
+        $errorHandler->register();
+
+        $logger = Yii::getLogger();
+
+        $messages = count($logger->messages);
+
+        try {
+            $result = $errorHandler->handleException(new ExitException(1));
+
+            $registered = ReflectionHelper::inaccessibleProperty($errorHandler, 'registered');
+        } finally {
+            $errorHandler->unregister();
+        }
+
+        self::assertSame(
+            $response,
+            $result,
+            'Configured response must be returned.',
+        );
+        self::assertSame(
+            'kept',
+            $result->data,
+            'Response data must stay unchanged.',
+        );
+        self::assertSame(
+            202,
+            $result->getStatusCode(),
+            'Status code must stay unchanged.',
+        );
+        self::assertCount(
+            $messages,
+            $logger->messages,
+            'Normal end must not be logged.',
+        );
+        self::assertTrue(
+            $registered,
+            'Handler must stay registered.',
         );
     }
 
@@ -560,5 +636,21 @@ final class ErrorHandlerTest extends TestCase
             $response->format,
             'Should default to HTML format.',
         );
+    }
+
+    public function testThrowExitExceptionWhenRenderingEndsTheRequest(): void
+    {
+        $errorHandler = new class extends ErrorHandler {
+            protected function renderException($exception): Response
+            {
+                throw new ExitException(3);
+            }
+        };
+
+        $errorHandler->discardExistingOutput = false;
+
+        $this->expectException(ExitException::class);
+
+        $errorHandler->handleException(new Exception('Rendered by an ending error action'));
     }
 }

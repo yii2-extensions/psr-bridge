@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.5.1 Under development
 
+- fix: return the response selected by `Yii::$app->end()` from `handle()` instead of sending it and exiting the worker, as Pjax requests do.
+
 ## 0.5.0 December 3, 2026
 
 - docs: align `README.md` badges and Security section with the standard, add skill prompts, contracts and Codex metadata, and add Scorecard.

@@ -44,6 +44,12 @@ One application handles one request at a time. `handle()` throws `InvalidCallExc
 `handle()` call is still running on it, for example from a Fiber. When `handle()` starts before the previous response
 was finalized, it logs a warning and finalizes that response as a failed emission first.
 
+`Yii::$app->end()` works in this cycle, including the call core Pjax makes for a Pjax request. It triggers
+`EVENT_AFTER_REQUEST` when the request has not reached it, writes nothing and does not exit; `handle()` returns the
+response passed to `end()`, or the `response` component. The exit status has no effect. A thrown `ExitException` ends
+the request the same way. In an after-send handler, `end()` skips the remaining handlers; in a before-send or
+after-prepare handler, it makes `handle()` throw `ExitException`, because the response is already being converted.
+
 ## JSON from SAPI
 
 Configure the JSON parser before creating and handling the request:

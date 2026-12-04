@@ -80,8 +80,11 @@ The cycle is `handle(request)` -> runtime emission -> `finalize(success)`. `hand
 before after-send. Run finalization exactly once after the emission attempt, passing `false` if emission throws. Set a
 success flag only after emission returns and call finalize in `finally`; let finalization errors propagate without a
 second call. A plain PSR-15 host must arrange this extra lifecycle step. Do not mix `run()` or Yii `Response::send()`
-into the cycle. A `handle()` call nested in another one throws `InvalidCallException`; a `handle()` call before the
-previous `finalize()` logs a warning and finalizes that cycle as a failed emission.
+into the cycle. `Yii::$app->end()`, which core Pjax calls, and a thrown `ExitException` end the request without output
+or exit: `handle()` returns the response `end()` selected, or the `response` component, and ignores the exit status.
+Only `end()` in a before-send or after-prepare handler makes `handle()` throw `ExitException`. A `handle()` call
+nested in another one throws `InvalidCallException`; a `handle()` call before the previous `finalize()` logs a warning
+and finalizes that cycle as a failed emission.
 
 Keep file streams alive through emission; `finalize()` closes them. `RangeStream` exposes relative, bounded reads, hides
 its source URI, and returns `null` from `detach()`. `SapiEmitter` takes a positive `int` buffer length, defaulting to

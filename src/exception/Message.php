@@ -29,6 +29,11 @@ enum Message: string
     case COOKIE_VALIDATION_KEY_REQUIRED = 'Cookie validation key must be provided.';
 
     /**
+     * Error when `end()` receives a response the bridge cannot convert.
+     */
+    case END_RESPONSE_INVALID = "'end()' accepts only a '%s' response or 'null'; received '%s'.";
+
+    /**
      * Error when 'error' is not an integer in file specification.
      */
     case ERROR_MUST_BE_INTEGER = "'error' must be an 'integer' in file specification.";
