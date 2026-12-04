@@ -1197,10 +1197,7 @@ final class UploadedFileCreatorTest extends TestCase
      * @param string $tmpPath Path to temporary file.
      * @param int $depth Desired nesting depth.
      *
-     * @return array<
-     *   string,
-     *   array<string, array<string, array<string, array<string, int|string>|int|string>|string>|int|string>|int|string
-     * >
+     * @return array<string, array<string, mixed>|int|string> File specification nested `$depth` levels under each key.
      */
     private function createSingleDeeplyNestedFileSpec(string $tmpPath, int $depth): array
     {
