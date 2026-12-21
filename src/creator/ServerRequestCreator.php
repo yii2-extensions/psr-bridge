@@ -13,15 +13,13 @@ use Psr\Http\Message\{
 };
 use Throwable;
 
-use function array_map;
-use function explode;
 use function fopen;
-use function implode;
 use function is_string;
-use function str_replace;
 use function str_starts_with;
 use function strtolower;
+use function strtr;
 use function substr;
+use function ucwords;
 
 /**
  * Creates PSR-7 server requests from PHP globals.
@@ -148,9 +146,7 @@ final class ServerRequestCreator
      */
     private function normalizeHeaderName(string $name): string
     {
-        $name = str_replace('_', '-', strtolower($name));
-
-        return implode('-', array_map(ucfirst(...), explode('-', $name)));
+        return ucwords(strtr(strtolower($name), '_', '-'), '-');
     }
 
     /**

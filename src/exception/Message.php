@@ -19,6 +19,11 @@ enum Message: string
     case BUFFER_LENGTH_INVALID = "Buffer length for '%s' must be greater than zero; received '%d'.";
 
     /**
+     * Error when a seek target lies outside the contents of a content stream.
+     */
+    case CONTENT_STREAM_SEEK_POSITION_INVALID = 'Cannot seek outside the stream contents.';
+
+    /**
      * Error when the cookie validation key is not configured for a specific class.
      */
     case COOKIE_VALIDATION_KEY_NOT_CONFIGURED = "'%s::cookieValidationKey' must be configured with a secret key.";

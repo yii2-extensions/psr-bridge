@@ -48,7 +48,7 @@ final class ResponseAdapter
      *
      * @param Response $psrResponse Yii Response instance to adapt.
      * @param ResponseFactoryInterface $responseFactory PSR-7 ResponseFactoryInterface instance for response creation.
-     * @param StreamFactoryInterface $streamFactory PSR-7 StreamFactoryInterface instance for body stream creation.
+     * @param StreamFactoryInterface $streamFactory PSR-7 StreamFactoryInterface instance for file stream creation.
      * @param Security $security Security component used to sign outgoing cookie values.
      */
     public function __construct(
@@ -74,7 +74,8 @@ final class ResponseAdapter
      * - All headers are transferred to the PSR-7 ResponseInterface, with multiple values preserved.
      * - Cookies are formatted and added as separate 'Set-Cookie' headers.
      * - File streaming is supported with HTTP range handling for efficient large file downloads.
-     * - Response body is created from the Yii Response content or stream using the PSR-7 StreamFactoryInterface.
+     * - Response body is a {@see ContentStream} over the Yii Response content, or a stream the PSR-7
+     *   StreamFactoryInterface creates from the Yii Response file handle.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      *
@@ -139,7 +140,7 @@ final class ResponseAdapter
      * Handles both regular content and file streaming scenarios.
      * - If Yii Response component contains a file stream, this method delegates to {@see createStreamFromFileHandle()}
      *   to generate a stream for the specified file range.
-     * - Otherwise, it creates a stream from the response content using the configured PSR-7 StreamFactoryInterface.
+     * - Otherwise, it wraps the response content in a {@see ContentStream}, without copying it into a resource.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      *
@@ -153,7 +154,7 @@ final class ResponseAdapter
         }
 
         // handle regular content case
-        return $this->streamFactory->createStream($this->psrResponse->content ?? '');
+        return new ContentStream($this->psrResponse->content ?? '');
     }
 
     /**

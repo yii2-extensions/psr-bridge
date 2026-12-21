@@ -37,11 +37,13 @@
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
-        "yiisoft/yii2": "~2.0.55 || ^22.0@dev"
+        "yiisoft/yii2": "~2.0.56 || ^22.0@dev"
     },
     "require-dev": {
+        "buggregator/trap": "^1.29",
         "httpsoft/http-message": "^1.1",
         "infection/infection": "^0.35",
+        "llm/skills": "^1.23",
         "maglnet/composer-require-checker": "^4.1",
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
@@ -50,7 +52,7 @@
         "phpstan/phpstan-strict-rules": "^2.0.3",
         "phpunit/phpunit": "^10.5",
         "xepozz/internal-mocker": "^1.4",
-        "yii2-extensions/phpstan": "^0.6"
+        "yii2-extensions/phpstan": "^0.7"
     },
     "suggest": {
         "yii2-extensions/worker-debug": "Provides Yii debug integration for PSR requests"
@@ -77,6 +79,7 @@
         "sort-packages": true,
         "allow-plugins": {
             "infection/extension-installer": true,
+            "llm/skills": true,
             "phpstan/extension-installer": true,
             "yiisoft/yii2-composer": true
         }
