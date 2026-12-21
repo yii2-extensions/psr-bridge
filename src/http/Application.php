@@ -43,6 +43,7 @@ use function is_string;
 use function memory_get_usage;
 use function preg_match;
 use function sscanf;
+use function strpbrk;
 use function strtoupper;
 
 /**
@@ -870,7 +871,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private function isPersistentComponent(string $id): bool
     {
         foreach ($this->persistentComponents as $pattern) {
-            if (fnmatch($pattern, $id, FNM_NOESCAPE)) {
+            if ($pattern === $id) {
+                return true;
+            }
+
+            // most entries are plain IDs, which need no pattern matching.
+            if (strpbrk($pattern, '*?[') !== false && fnmatch($pattern, $id, FNM_NOESCAPE)) {
                 return true;
             }
         }

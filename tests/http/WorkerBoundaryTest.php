@@ -35,16 +35,23 @@ final class WorkerBoundaryTest extends TestCase
         $nativeSession->open();
         $nativeSession->setFlash('message', 'already active');
 
-        $logger = Yii::getLogger();
+        // a logger of its own keeps the messages of this test apart and leaves the shared logger untouched.
+        $originalLogger = Yii::getLogger();
 
-        $originalMessages = $logger->messages;
-        $messageOffset = count($originalMessages);
+        $logger = new Logger();
+
+        Yii::setLogger($logger);
 
         $session = new Session(['useCookies' => false]);
 
         try {
-            $messages = array_slice($logger->messages, $messageOffset);
-            $warning = array_search('Session is already started', array_column($messages, 0), true);
+            $messages = $logger->messages;
+
+            $warning = array_search(
+                'Session is already started',
+                array_column($messages, 0),
+                true,
+            );
 
             self::assertIsInt(
                 $warning,
@@ -55,7 +62,10 @@ final class WorkerBoundaryTest extends TestCase
                 $messages[$warning][1] ?? null,
                 'An already-active session must be logged as a warning.',
             );
-            self::assertTrue($session->getIsActive(), 'Bridge session must adopt the active native session.');
+            self::assertTrue(
+                $session->getIsActive(),
+                'Bridge session must adopt the active native session.',
+            );
 
             $session->close();
             $session->open();
@@ -76,7 +86,7 @@ final class WorkerBoundaryTest extends TestCase
             $session->close();
             $nativeSession->close();
 
-            $logger->messages = $originalMessages;
+            Yii::setLogger($originalLogger);
         }
     }
 

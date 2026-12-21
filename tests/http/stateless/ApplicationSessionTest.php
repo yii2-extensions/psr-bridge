@@ -747,10 +747,24 @@ final class ApplicationSessionTest extends TestCase
             $response->getHeaderLine('Content-Type'),
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/login'.",
         );
+
+        // Yii regenerates the session `ID` on login, so the pre-login `ID` a visitor supplied is never kept.
+        $issuedId = self::extractSessionId($response, $sessionName);
+
+        self::assertNotSame(
+            '',
+            $issuedId,
+            'A session cookie must be emitted.',
+        );
+        self::assertNotSame(
+            'user1-session',
+            $issuedId,
+            'Login must replace the pre-login session ID.',
+        );
         self::assertSame(
-            "{$sessionName}=user1-session; Path=/; HttpOnly",
+            "{$sessionName}={$issuedId}; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
-            "Response Set-Cookie header should contain 'user1-session'.",
+            'Only the regenerated session cookie must be emitted.',
         );
         self::assertJsonStringEqualsJsonString(
             <<<JSON
