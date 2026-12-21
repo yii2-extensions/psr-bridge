@@ -250,7 +250,12 @@ final class ContentStream implements StreamInterface
     {
         $length = strlen($string);
 
-        $this->content = substr_replace($this->content(), $string, $this->position, $length);
+        if ($this->position === strlen($this->content())) {
+            // appending in place avoids copying the accumulated contents on every write.
+            $this->content .= $string;
+        } else {
+            $this->content = substr_replace($this->content(), $string, $this->position, $length);
+        }
 
         $this->position += $length;
 
