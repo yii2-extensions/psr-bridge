@@ -138,7 +138,9 @@ Upload state is reset unconditionally during request preparation; files cannot b
 `syncCookieValidation=false` skips copying both the request validation key and its enable flag to the response; it does
 not disable request cookie access. `flushLogger` controls the logger flush during finalization.
 
-`clean()` collects unreachable reference cycles after every request. `gcInterval` spaces those collections out:
+The runtime must call `clean()` after `finalize()` for each request and stop the worker when it returns `true`; a worker
+loop that skips the call never forces a collection of reference cycles and never learns that the worker must be
+recycled. `clean()` collects unreachable reference cycles on every call. `gcInterval` spaces those collections out:
 
 ```php
 $config['gcInterval'] = 10;
