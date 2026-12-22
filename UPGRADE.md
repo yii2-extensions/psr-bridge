@@ -8,8 +8,8 @@
 - `http\UploadedFile` no longer reads `$_FILES`: the `getInstance*()` lookups throw `yii\base\InvalidConfigException`
   until a PSR-7 request is attached. `createFromGlobals()` wraps a file that has a `full_path` in
   `creator\FullPathUploadedFile`; do not compare the class of the files it returns.
-- Call `Request::setRawBody()` and `Request::setBodyParams()` after the request is attached; a value set before is not
-  used.
+- `Request::setRawBody()` has no effect: put the body in the PSR-7 request before attaching it. Call
+  `Request::setBodyParams()` after the request is attached; a value set before is discarded.
 - `Request::setPsr7Request()` keeps the request attached when a body parser throws. The exception still propagates.
 - `Response::$cookieValidationKey`, `Response::$enableCookieValidation`, `Application::$syncCookieValidation` and
   `Application::syncCookieValidationState()` are removed: the response signs cookies with the settings of the `request`
