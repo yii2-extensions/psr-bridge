@@ -164,7 +164,7 @@ composer tests -- tests/http/stateless/ApplicationFinalizeTest.php
 
 Validate the application's actual worker integration too: alternate two visitors, omit cookies on the next request, send
 malformed session cookie values, exercise an upload followed by no upload, and force emission failure. Confirm
-after-send runs only after successful emission. Repeat with `useSession=false` when using lazy sessions.
+after-send runs only after successful emission.
 
 Report the PHP version, resolved dependencies, passed checks, and unavailable coverage/runtime tests rather than
 treating a skipped check as passed.

@@ -154,9 +154,9 @@ final class WorkerBoundaryTest extends TestCase
 
         $first = $app->handle(request());
 
-        self::assertFalse(
+        self::assertTrue(
             self::decode((string) $first->getBody())['active'] ?? null,
-            'Session must be inactive when handling starts.',
+            'Session opened during bootstrap must stay open for the action.',
         );
 
         $jar = cookies($first);
@@ -232,7 +232,6 @@ final class WorkerBoundaryTest extends TestCase
             static fn(): array => [
                 'visitor' => Yii::$app->session->get('visitor')],
             [
-                'useSession' => false,
                 'components' => [
                     'request' => ['enableCookieValidation' => false],
                     'session' => ['class' => $custom::class],
@@ -276,7 +275,11 @@ final class WorkerBoundaryTest extends TestCase
         };
 
         $app = application(
-            static fn(): array => [],
+            static function (): array {
+                Yii::$app->session->open();
+
+                return [];
+            },
             [
                 'components' => [
                     'session' => [
@@ -351,7 +354,6 @@ final class WorkerBoundaryTest extends TestCase
                 return [];
             },
             [
-                'useSession' => false,
                 'persistentComponents' => ['alpha', 'beta'],
                 'components' => [
                     'alpha' => [
@@ -448,7 +450,6 @@ final class WorkerBoundaryTest extends TestCase
                 throw new ForbiddenHttpException('Access denied');
             },
             [
-                'useSession' => false,
                 'components' => [
                     'errorHandler' => [
                         'class' => $handler::class,
@@ -560,7 +561,7 @@ final class WorkerBoundaryTest extends TestCase
 
     public function testFinalizeReleasesAResponseFromARetainedHandler(): void
     {
-        $app = application(static fn(): array => [], ['useSession' => false]);
+        $app = application(static fn(): array => []);
 
         $app->handle(request());
 
@@ -587,7 +588,6 @@ final class WorkerBoundaryTest extends TestCase
         $app = application(
             static fn(): array => [],
             [
-                'useSession' => false,
                 'components' => [
                     'session' => static function () use (&$created): Session {
                         ++$created;
@@ -672,7 +672,6 @@ final class WorkerBoundaryTest extends TestCase
                 return [];
             },
             [
-                'useSession' => false,
                 'persistentComponents' => ['probe'],
                 'components' => ['probe' => ['class' => $class]],
             ]
@@ -748,13 +747,11 @@ final class WorkerBoundaryTest extends TestCase
         $app->finalize();
     }
 
-    #[TestWith([true, true, Session::class])]
-    #[TestWith([true, false, Session::class])]
-    #[TestWith([false, true, Session::class])]
-    #[TestWith([false, false, Session::class])]
-    #[TestWith([true, true, \yii\web\Session::class])]
-    #[TestWith([true, false, \yii\web\Session::class])]
-    public function testRotatedIdentitySurvivesExplicitClose(bool $eager, bool $close, string $sessionClass): void
+    #[TestWith([true, Session::class])]
+    #[TestWith([false, Session::class])]
+    #[TestWith([true, \yii\web\Session::class])]
+    #[TestWith([false, \yii\web\Session::class])]
+    public function testRotatedIdentitySurvivesExplicitClose(bool $close, string $sessionClass): void
     {
         $app = application(
             static function () use ($close): array {
@@ -770,10 +767,7 @@ final class WorkerBoundaryTest extends TestCase
 
                 return ['guest' => Yii::$app->user->getIsGuest(), 'id' => Yii::$app->session->getId()];
             },
-            [
-                'useSession' => $eager,
-                'components' => ['session' => ['class' => $sessionClass]],
-            ],
+            ['components' => ['session' => ['class' => $sessionClass]]],
         );
 
         $login = $app->handle(request()->withHeader('X-Login', '1'));
@@ -829,7 +823,6 @@ final class WorkerBoundaryTest extends TestCase
                 return [];
             },
             [
-                'useSession' => false,
                 'container' => ['singletons' => [$class => $class]],
                 'persistentComponents' => ['alpha', 'beta'],
                 'components' => [
@@ -872,7 +865,7 @@ final class WorkerBoundaryTest extends TestCase
 
     public function testStandaloneConversionDoesNotInstantiateUnusedSession(): void
     {
-        $app = application(static fn(): array => [], ['useSession' => false]);
+        $app = application(static fn(): array => []);
 
         $app->handle(request());
         $app->finalize();
@@ -899,7 +892,7 @@ final class WorkerBoundaryTest extends TestCase
 
     public function testUnusedLazySessionDoesNotRefreshAnIncomingCookie(): void
     {
-        $app = application(static fn(): array => [], ['useSession' => false]);
+        $app = application(static fn(): array => []);
 
         $cookie = (new \yii\base\Security())
             ->hashData(serialize(['PHPSESSID', 'valid-but-unused']), 'worker-regression-key');

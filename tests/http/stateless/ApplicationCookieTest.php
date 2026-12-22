@@ -89,7 +89,6 @@ final class ApplicationCookieTest extends TestCase
                         'enableCookieValidation' => false,
                     ],
                 ],
-                'useSession' => false,
             ],
         );
 
@@ -117,7 +116,7 @@ final class ApplicationCookieTest extends TestCase
             'REQUEST_URI' => 'site/deletecookie',
         ];
 
-        $app = ApplicationFactory::stateless(['useSession' => false]);
+        $app = ApplicationFactory::stateless();
 
         $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
 
@@ -210,7 +209,6 @@ final class ApplicationCookieTest extends TestCase
                         'enableCookieValidation' => true,
                     ],
                 ],
-                'useSession' => false,
             ],
         );
 
@@ -252,7 +250,6 @@ final class ApplicationCookieTest extends TestCase
                         'enableCookieValidation' => true,
                     ],
                 ],
-                'useSession' => false,
             ],
         );
 

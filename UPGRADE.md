@@ -15,6 +15,10 @@
   `Application::syncCookieValidationState()` are removed: the response signs cookies with the settings of the `request`
   component. Remove them from the configuration and from subclasses, and configure both settings on `request` only.
   `ResponseAdapter::toPsr7()` takes both settings as arguments.
+- `Application::$useSession` and the hooks `openSessionFromRequestCookies()` and `finalizeSessionState()` are removed:
+  the bridge no longer opens the session before bootstrap, it starts when the application first uses it. Remove the key
+  from the configuration and the overrides from subclasses. Code that reads `$_SESSION` or `session_id()` directly must
+  call `Yii::$app->session->open()` first.
 - `Application::$gcInterval` defaults to `10`: `clean()` collects reference cycles on every tenth request, so the
   destructor of an object in a cycle can run up to ten requests later. Set it to `1` for the previous behavior.
 - Three `exception\Message` cases are renamed, with the same text: `RANGE_STREAM_READ_LENGTH_INVALID` to

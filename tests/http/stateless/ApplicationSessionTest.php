@@ -33,15 +33,80 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith(['short', true])]
-    #[TestWith(['short', false])]
-    #[TestWith(['0123456789abcdefABCDEF-ghijklmno', true])]
-    #[TestWith(['0123456789abcdefABCDEF-ghijklmno', false])]
-    public function testAppliesWellFormedSessionIdFromRequestCookie(string $sessionId, bool $useSession): void
+    public function testAppliesRequestCookieSessionIdWithoutStartingSession(): void
+    {
+        SessionBootstrap::$active = false;
+        SessionBootstrap::$id = '';
+
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [SessionBootstrap::class],
+            ],
+        );
+
+        $response = $app->handle($this->createRequest('site/index', [$sessionName => 'cookie-only-session']));
+
+        $this->assertSiteIndexJsonResponse($response);
+
+        self::assertFalse(
+            SessionBootstrap::$active,
+            'Session must stay closed during bootstrap.',
+        );
+        self::assertSame(
+            'cookie-only-session',
+            SessionBootstrap::$id,
+            'Session `ID` must come from the request cookie.',
+        );
+        self::assertSame(
+            '',
+            self::extractSessionId($response, $sessionName),
+            'No session cookie must be emitted.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testAppliesSessionIdOfPhpMaximumLengthWithoutStartingSession(): void
+    {
+        SessionBootstrap::$active = true;
+        SessionBootstrap::$id = '';
+
+        // 256 characters from PHP's whole alphabet; the `files` handler cannot store such an `ID`, so it stays closed.
+        $sessionId = str_repeat('Az09,-', 42) . 'abcd';
+
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [SessionBootstrap::class],
+            ],
+        );
+
+        $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
+
+        $this->assertSiteIndexJsonResponse($response);
+
+        self::assertFalse(
+            SessionBootstrap::$active,
+            'Session must stay closed during bootstrap.',
+        );
+        self::assertSame(
+            $sessionId,
+            SessionBootstrap::$id,
+            'Session `ID` must come from the request cookie.',
+        );
+    }
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[TestWith(['short'])]
+    #[TestWith(['0123456789abcdefABCDEF-ghijklmno'])]
+    public function testAppliesWellFormedSessionIdFromRequestCookie(string $sessionId): void
     {
         $sessionName = $this->sessionName();
 
-        $app = ApplicationFactory::stateless(['useSession' => $useSession]);
+        $app = ApplicationFactory::stateless();
 
         $response = $app->handle($this->createRequest('site/setsession', [$sessionName => $sessionId]));
 
@@ -54,43 +119,6 @@ final class ApplicationSessionTest extends TestCase
             $sessionId,
             self::extractSessionId($response, $sessionName),
             'Session `ID` must come from the request cookie.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testBootstrapObservesSessionOpenedFromRequestCookie(): void
-    {
-        SessionBootstrap::$active = false;
-        SessionBootstrap::$id = '';
-
-        $sessionName = session_name();
-
-        if ($sessionName === false) {
-            self::fail("Failed to retrieve session name using 'session_name()'.");
-        }
-
-        $sessionId = 'probe-session-id';
-
-        $_COOKIE = [$sessionName => $sessionId];
-        $_SERVER = [
-            'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' => 'site/index',
-        ];
-
-        $app = ApplicationFactory::stateless(['bootstrap' => [SessionBootstrap::class]]);
-
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
-
-        self::assertTrue(
-            SessionBootstrap::$active,
-            'Session must be active during bootstrap.',
-        );
-        self::assertSame(
-            $sessionId,
-            SessionBootstrap::$id,
-            'Observed session `ID` must match the cookie.',
         );
     }
 
@@ -261,33 +289,197 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith(['../../etc/passwd', true])]
-    #[TestWith(['../../etc/passwd', false])]
-    #[TestWith(['abc$%^', true])]
-    #[TestWith(['abc$%^', false])]
-    public function testDiscardsMalformedSessionIdFromRequestCookie(string $sessionId, bool $useSession): void
+    public function testClearsSessionArrayOfPreviousVisitor(): void
     {
-        $this->assertCookieSessionIdIsDiscarded($sessionId, $useSession);
+        $app = ApplicationFactory::stateless();
+
+        $app->handle($this->createRequest('site/setsession'));
+
+        self::assertNotEmpty(
+            $_SESSION,
+            'Precondition: previous visitor must leave session data.',
+        );
+
+        $this->assertSiteIndexJsonResponse($app->handle($this->createRequest('site/index')));
+
+        self::assertSame(
+            [],
+            $_SESSION,
+            'Raw session array must be empty when no session is opened.',
+        );
     }
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testDiscardsNonStringSessionIdFromRequestCookie(bool $useSession): void
+    public function testClosesSessionLeftActiveByPreviousRequest(): void
     {
-        $this->assertCookieSessionIdIsDiscarded(['injected'], $useSession);
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless();
+
+        $first = $app->handle($this->createRequest('site/setsession'));
+
+        $firstId = self::extractSessionId($first, $sessionName);
+
+        // a session opened after the response was converted (for example, by an after-send handler) stays active.
+        $app->session->open();
+
+        self::assertTrue(
+            $app->session->getIsActive(),
+            'Precondition: session must be active between requests.',
+        );
+
+        $second = $app->handle($this->createRequest('site/getsession'));
+
+        self::assertSame(
+            200,
+            $second->getStatusCode(),
+            "Expected HTTP '200' for route 'site/getsession'.",
+        );
+        self::assertNotSame(
+            $firstId,
+            self::extractSessionId($second, $sessionName),
+            'Session `ID` of the previous visitor must not be reused.',
+        );
+        self::assertSame(
+            ['testValue' => null],
+            Json::decode($second->getBody()->getContents()),
+            'Session data of the previous visitor must not be visible.',
+        );
     }
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testDiscardsSessionIdLongerThanPhpLimitFromRequestCookie(bool $useSession): void
+    #[TestWith(['../../etc/passwd'])]
+    #[TestWith(['abc$%^'])]
+    #[TestWith(["trailing-newline\n"])]
+    public function testDiscardsMalformedSessionIdBeforeBootstrap(string $sessionId): void
     {
-        $this->assertCookieSessionIdIsDiscarded(str_repeat('a', 257), $useSession);
+        SessionBootstrap::$active = true;
+        SessionBootstrap::$id = 'not-observed';
+
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [SessionBootstrap::class],
+            ],
+        );
+
+        $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
+
+        $this->assertSiteIndexJsonResponse($response);
+
+        self::assertFalse(
+            SessionBootstrap::$active,
+            'Session must stay closed during bootstrap.',
+        );
+        self::assertSame(
+            '',
+            SessionBootstrap::$id,
+            'Empty session `ID` must be applied instead.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[TestWith(['../../etc/passwd'])]
+    #[TestWith(['abc$%^'])]
+    public function testDiscardsMalformedSessionIdFromRequestCookie(string $sessionId): void
+    {
+        $this->assertCookieSessionIdIsDiscarded($sessionId);
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testDiscardsNonStringSessionIdFromRequestCookie(): void
+    {
+        $this->assertCookieSessionIdIsDiscarded(['injected']);
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testDiscardsSessionIdLongerThanPhpLimitFromRequestCookie(): void
+    {
+        $this->assertCookieSessionIdIsDiscarded(str_repeat('a', 257));
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testDoesNotRequireCookieValidationKeyWithoutSessionCookie(): void
+    {
+        // the key is missing while the session `ID` is synchronized; bootstrap runs after that and sets it, so the
+        // response can be converted.
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [
+                    static function (): void {
+                        Yii::$app->getRequest()->cookieValidationKey = self::COOKIE_VALIDATION_KEY;
+                    },
+                ],
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => '',
+                        'enableCookieValidation' => true,
+                    ],
+                ],
+            ],
+        );
+
+        $this->assertSiteIndexJsonResponse($app->handle($this->createRequest('site/index')));
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testDoesNotStartSessionWithoutSessionConsumer(): void
+    {
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [SessionBootstrap::class],
+            ],
+        );
+
+        // a previous visitor leaves a session `ID` behind in PHP's session module.
+        $first = $app->handle($this->createRequest('site/setsession'));
+
+        self::assertNotSame(
+            '',
+            self::extractSessionId($first, $sessionName),
+            'Precondition: previous visitor must receive a session.',
+        );
+
+        SessionBootstrap::$active = true;
+        SessionBootstrap::$id = 'not-observed';
+
+        $second = $app->handle($this->createRequest('site/index'));
+
+        $this->assertSiteIndexJsonResponse($second);
+
+        self::assertFalse(
+            SessionBootstrap::$active,
+            'Session must stay closed during bootstrap.',
+        );
+        self::assertSame(
+            '',
+            SessionBootstrap::$id,
+            'Session `ID` of the previous visitor must be cleared.',
+        );
+        self::assertFalse(
+            $app->session->getIsActive(),
+            'Session must stay closed after the request.',
+        );
+        self::assertSame(
+            '',
+            self::extractSessionId($second, $sessionName),
+            'No session cookie must be emitted.',
+        );
     }
 
     /**
@@ -424,6 +616,46 @@ final class ApplicationSessionTest extends TestCase
         self::assertEmpty(
             $flashData['flash'] ?? [],
             "Flash message array should be empty for new session 'flash-user-b', confirming session isolation.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testIsolatesLazySessionsBetweenRequestsWithoutCookie(): void
+    {
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless();
+
+        $first = $app->handle($this->createRequest('site/setsession'));
+
+        $firstId = self::extractSessionId($first, $sessionName);
+
+        self::assertNotSame(
+            '',
+            $firstId,
+            'First visitor must receive a session cookie.',
+        );
+
+        $second = $app->handle($this->createRequest('site/getsession'));
+
+        $secondId = self::extractSessionId($second, $sessionName);
+
+        self::assertNotSame(
+            '',
+            $secondId,
+            'Second visitor must receive a session cookie.',
+        );
+        self::assertNotSame(
+            $firstId,
+            $secondId,
+            'Second visitor must receive a new session `ID`.',
+        );
+        self::assertSame(
+            ['testValue' => null],
+            Json::decode($second->getBody()->getContents()),
+            'Session data of the first visitor must not be visible.',
         );
     }
 
@@ -603,6 +835,48 @@ final class ApplicationSessionTest extends TestCase
             'visitor-a',
             $response->getHeaderLine('Set-Cookie'),
             'Error response must not carry the session cookie of the previous visitor.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testResumesLazySessionFromRequestCookie(): void
+    {
+        $sessionName = $this->sessionName();
+
+        $sessionId = 'lazy-session-' . uniqid();
+
+        $app = ApplicationFactory::stateless();
+
+        $first = $app->handle($this->createRequest('site/setsession', [$sessionName => $sessionId]));
+
+        self::assertSame(
+            $sessionId,
+            self::extractSessionId($first, $sessionName),
+            'Lazy session must use the `ID` from the request cookie.',
+        );
+
+        // an unrelated visitor without a cookie in between must not affect the first visitor.
+        $other = $app->handle($this->createRequest('site/getsession'));
+
+        self::assertNotSame(
+            $sessionId,
+            self::extractSessionId($other, $sessionName),
+            'Visitor without a cookie must not reuse the `ID`.',
+        );
+
+        $returning = $app->handle($this->createRequest('site/getsession', [$sessionName => $sessionId]));
+
+        self::assertSame(
+            $sessionId,
+            self::extractSessionId($returning, $sessionName),
+            'Returning visitor must keep the session `ID`.',
+        );
+        self::assertSame(
+            ['testValue' => 'test-value'],
+            Json::decode($returning->getBody()->getContents()),
+            'Returning visitor must see the stored session data.',
         );
     }
 
@@ -817,9 +1091,7 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testStrictModeReplacesUnknownSessionIdAndResumesIssuedSessionId(bool $useSession): void
+    public function testStrictModeReplacesUnknownSessionIdAndResumesIssuedSessionId(): void
     {
         // PHP 8.6 enables strict mode by default; the session handler then rejects IDs it did not issue.
         $this->setSessionIni(['session.use_strict_mode' => '1']);
@@ -828,7 +1100,7 @@ final class ApplicationSessionTest extends TestCase
 
         $unknownId = 'unknown-session-id';
 
-        $app = ApplicationFactory::stateless(['useSession' => $useSession]);
+        $app = ApplicationFactory::stateless();
 
         $first = $app->handle($this->createRequest('site/setsession', [$sessionName => $unknownId]));
 
@@ -951,331 +1223,6 @@ final class ApplicationSessionTest extends TestCase
         );
     }
 
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledAppliesRequestCookieSessionIdWithoutStartingSession(): void
-    {
-        SessionBootstrap::$active = false;
-        SessionBootstrap::$id = '';
-
-        $sessionName = $this->sessionName();
-
-        $app = ApplicationFactory::stateless(
-            [
-                'bootstrap' => [SessionBootstrap::class],
-                'useSession' => false,
-            ],
-        );
-
-        $response = $app->handle($this->createRequest('site/index', [$sessionName => 'cookie-only-session']));
-
-        $this->assertSiteIndexJsonResponse($response);
-
-        self::assertFalse(
-            SessionBootstrap::$active,
-            'Session must stay closed during bootstrap.',
-        );
-        self::assertSame(
-            'cookie-only-session',
-            SessionBootstrap::$id,
-            'Session `ID` must come from the request cookie.',
-        );
-        self::assertSame(
-            '',
-            self::extractSessionId($response, $sessionName),
-            'No session cookie must be emitted.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledAppliesSessionIdOfPhpMaximumLengthWithoutStartingSession(): void
-    {
-        SessionBootstrap::$active = true;
-        SessionBootstrap::$id = '';
-
-        // 256 characters from PHP's whole alphabet; the `files` handler cannot store such an `ID`, so it stays closed.
-        $sessionId = str_repeat('Az09,-', 42) . 'abcd';
-
-        $app = ApplicationFactory::stateless(
-            [
-                'bootstrap' => [SessionBootstrap::class],
-                'useSession' => false,
-            ],
-        );
-
-        $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
-
-        $this->assertSiteIndexJsonResponse($response);
-
-        self::assertFalse(
-            SessionBootstrap::$active,
-            'Session must stay closed during bootstrap.',
-        );
-        self::assertSame(
-            $sessionId,
-            SessionBootstrap::$id,
-            'Session `ID` must come from the request cookie.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledClearsSessionArrayOfPreviousVisitor(): void
-    {
-        $app = ApplicationFactory::stateless(['useSession' => false]);
-
-        $app->handle($this->createRequest('site/setsession'));
-
-        self::assertNotEmpty(
-            $_SESSION,
-            'Precondition: previous visitor must leave session data.',
-        );
-
-        $this->assertSiteIndexJsonResponse($app->handle($this->createRequest('site/index')));
-
-        self::assertSame(
-            [],
-            $_SESSION,
-            'Raw session array must be empty when no session is opened.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledClosesSessionLeftActiveByPreviousRequest(): void
-    {
-        $sessionName = $this->sessionName();
-
-        $app = ApplicationFactory::stateless(['useSession' => false]);
-
-        $first = $app->handle($this->createRequest('site/setsession'));
-
-        $firstId = self::extractSessionId($first, $sessionName);
-
-        // a session opened after the response was converted (for example, by an after-send handler) stays active.
-        $app->session->open();
-
-        self::assertTrue(
-            $app->session->getIsActive(),
-            'Precondition: session must be active between requests.',
-        );
-
-        $second = $app->handle($this->createRequest('site/getsession'));
-
-        self::assertSame(
-            200,
-            $second->getStatusCode(),
-            "Expected HTTP '200' for route 'site/getsession'.",
-        );
-        self::assertNotSame(
-            $firstId,
-            self::extractSessionId($second, $sessionName),
-            'Session `ID` of the previous visitor must not be reused.',
-        );
-        self::assertSame(
-            ['testValue' => null],
-            Json::decode($second->getBody()->getContents()),
-            'Session data of the previous visitor must not be visible.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    #[TestWith(['../../etc/passwd'])]
-    #[TestWith(['abc$%^'])]
-    #[TestWith(["trailing-newline\n"])]
-    public function testUseSessionDisabledDiscardsMalformedSessionIdBeforeBootstrap(string $sessionId): void
-    {
-        SessionBootstrap::$active = true;
-        SessionBootstrap::$id = 'not-observed';
-
-        $app = ApplicationFactory::stateless(
-            [
-                'bootstrap' => [SessionBootstrap::class],
-                'useSession' => false,
-            ],
-        );
-
-        $response = $app->handle($this->createRequest('site/index', [$this->sessionName() => $sessionId]));
-
-        $this->assertSiteIndexJsonResponse($response);
-
-        self::assertFalse(
-            SessionBootstrap::$active,
-            'Session must stay closed during bootstrap.',
-        );
-        self::assertSame(
-            '',
-            SessionBootstrap::$id,
-            'Empty session `ID` must be applied instead.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledDoesNotRequireCookieValidationKeyWithoutSessionCookie(): void
-    {
-        // the key is missing while the session `ID` is synchronized; bootstrap runs after that and sets it, so the
-        // response can be converted.
-        $app = ApplicationFactory::stateless(
-            [
-                'bootstrap' => [
-                    static function (): void {
-                        Yii::$app->getRequest()->cookieValidationKey = self::COOKIE_VALIDATION_KEY;
-                    },
-                ],
-                'components' => [
-                    'request' => [
-                        'cookieValidationKey' => '',
-                        'enableCookieValidation' => true,
-                    ],
-                ],
-                'useSession' => false,
-            ],
-        );
-
-        $this->assertSiteIndexJsonResponse($app->handle($this->createRequest('site/index')));
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledDoesNotStartSessionWithoutSessionConsumer(): void
-    {
-        $sessionName = $this->sessionName();
-
-        $app = ApplicationFactory::stateless(
-            [
-                'bootstrap' => [SessionBootstrap::class],
-                'useSession' => false,
-            ],
-        );
-
-        // a previous visitor leaves a session `ID` behind in PHP's session module.
-        $first = $app->handle($this->createRequest('site/setsession'));
-
-        self::assertNotSame(
-            '',
-            self::extractSessionId($first, $sessionName),
-            'Precondition: previous visitor must receive a session.',
-        );
-
-        SessionBootstrap::$active = true;
-        SessionBootstrap::$id = 'not-observed';
-
-        $second = $app->handle($this->createRequest('site/index'));
-
-        $this->assertSiteIndexJsonResponse($second);
-
-        self::assertFalse(
-            SessionBootstrap::$active,
-            'Session must stay closed during bootstrap.',
-        );
-        self::assertSame(
-            '',
-            SessionBootstrap::$id,
-            'Session `ID` of the previous visitor must be cleared.',
-        );
-        self::assertFalse(
-            $app->session->getIsActive(),
-            'Session must stay closed after the request.',
-        );
-        self::assertSame(
-            '',
-            self::extractSessionId($second, $sessionName),
-            'No session cookie must be emitted.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledIsolatesLazySessionsBetweenRequestsWithoutCookie(): void
-    {
-        $sessionName = $this->sessionName();
-
-        $app = ApplicationFactory::stateless(['useSession' => false]);
-
-        $first = $app->handle($this->createRequest('site/setsession'));
-
-        $firstId = self::extractSessionId($first, $sessionName);
-
-        self::assertNotSame(
-            '',
-            $firstId,
-            'First visitor must receive a session cookie.',
-        );
-
-        $second = $app->handle($this->createRequest('site/getsession'));
-
-        $secondId = self::extractSessionId($second, $sessionName);
-
-        self::assertNotSame(
-            '',
-            $secondId,
-            'Second visitor must receive a session cookie.',
-        );
-        self::assertNotSame(
-            $firstId,
-            $secondId,
-            'Second visitor must receive a new session `ID`.',
-        );
-        self::assertSame(
-            ['testValue' => null],
-            Json::decode($second->getBody()->getContents()),
-            'Session data of the first visitor must not be visible.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testUseSessionDisabledResumesLazySessionFromRequestCookie(): void
-    {
-        $sessionName = $this->sessionName();
-
-        $sessionId = 'lazy-session-' . uniqid();
-
-        $app = ApplicationFactory::stateless(['useSession' => false]);
-
-        $first = $app->handle($this->createRequest('site/setsession', [$sessionName => $sessionId]));
-
-        self::assertSame(
-            $sessionId,
-            self::extractSessionId($first, $sessionName),
-            'Lazy session must use the `ID` from the request cookie.',
-        );
-
-        // an unrelated visitor without a cookie in between must not affect the first visitor.
-        $other = $app->handle($this->createRequest('site/getsession'));
-
-        self::assertNotSame(
-            $sessionId,
-            self::extractSessionId($other, $sessionName),
-            'Visitor without a cookie must not reuse the `ID`.',
-        );
-
-        $returning = $app->handle($this->createRequest('site/getsession', [$sessionName => $sessionId]));
-
-        self::assertSame(
-            $sessionId,
-            self::extractSessionId($returning, $sessionName),
-            'Returning visitor must keep the session `ID`.',
-        );
-        self::assertSame(
-            ['testValue' => 'test-value'],
-            Json::decode($returning->getBody()->getContents()),
-            'Returning visitor must see the stored session data.',
-        );
-    }
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -1294,15 +1241,14 @@ final class ApplicationSessionTest extends TestCase
      * Asserts that a request carrying the session cookie value receives a new, well-formed session `ID` instead.
      *
      * @param mixed $sessionId Session cookie value sent with the request.
-     * @param bool $useSession Whether the bridge opens the session before bootstrap.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    private function assertCookieSessionIdIsDiscarded(mixed $sessionId, bool $useSession): void
+    private function assertCookieSessionIdIsDiscarded(mixed $sessionId): void
     {
         $sessionName = $this->sessionName();
 
-        $app = ApplicationFactory::stateless(['useSession' => $useSession]);
+        $app = ApplicationFactory::stateless();
 
         $response = $app->handle($this->createRequest('site/setsession', [$sessionName => $sessionId]));
 

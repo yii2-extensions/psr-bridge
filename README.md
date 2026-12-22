@@ -111,8 +111,8 @@ completes. A PSR-15 host must arrange these extra finalization steps.
 
 ### Worker lifecycle defaults
 
-`useSession=false` skips eager session opening around bootstrap; session IDs are still isolated on every request. Keep
-request-scoped components out of `persistentComponents`.
+The bridge opens no session by itself: the session starts when the application first uses it, and session IDs are
+isolated on every request. Keep request-scoped components out of `persistentComponents`.
 
 ### Smart Body Parsing
 

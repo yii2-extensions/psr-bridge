@@ -59,15 +59,15 @@ callables, each receiving the application; use them for worker-lifetime state th
 request builds its own instance. After `finalize()`, call `clean()` and stop the worker when it returns `true`: memory
 reached 90% of the limit or a cleanup step failed.
 
-`useSession=false` skips eager session open/close around bootstrap, not session ID synchronization. On every request the
-bridge closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for
-missing or invalid input. Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the
-current request.
+The bridge never opens the session itself; the application does when it first uses it. On every request the bridge
+closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for missing or
+invalid input. Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the current
+request.
 
 Preserve request cookie validation and configure its secret key; the response signs its cookies with the request's
 settings, read when it is converted. Disable native PHP session cookie emission before opening sessions. Syntax checks
 reject malformed IDs; `useStrictMode` handles well-formed unknown IDs through the chosen session handler. Lazy sessions
-can serve browser applications; do not disable CSRF or cookie validation just because eager opening is off.
+can serve browser applications; do not disable CSRF or cookie validation for them.
 
 For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`; a non-`null` parsed body,
 including `[]`, is kept as supplied. `ServerRequestCreator` leaves it `null` for a non-form request with an empty
@@ -102,9 +102,9 @@ These look like bugs and are package contracts; do not "fix" them in package or 
 
 - With cookie validation enabled, the session ID comes only from a session cookie signed with the request's
   `cookieValidationKey`. An unsigned cookie (such as one PHP emitted natively), a tampered one or an ID outside
-  `[A-Za-z0-9,-]{1,256}` is not adopted: once the session is opened, eagerly or lazily, it gets a new ID and the bridge
-  sends the session cookie signed through the Yii response. A request that never opens the session starts none and sends
-  no session cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
+  `[A-Za-z0-9,-]{1,256}` is not adopted: once the session is opened, it gets a new ID and the bridge sends the session
+  cookie signed through the Yii response. A request that never opens the session starts none and sends no session
+  cookie. An empty `cookieValidationKey` with validation enabled throws `InvalidConfigException`.
 - `handle()` renders an action exception through the error handler and returns its response (for example `500`) instead
   of throwing. `finalize()` also removes every class-level `Event::on()` handler and every handler attached to the
   application or to a persistent component after it was created, fired or not; persistent components keep the handlers

@@ -92,15 +92,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public array $resetters = [];
     /**
-     * Controls whether the session is opened before bootstrap and closed after it for each request.
-     *
-     * The bridge always isolates PHP session state between requests through {@see syncSessionIdFromRequestCookies()}:
-     * it closes a session left active and applies the session `ID` from the request cookie (or an empty `ID` when the
-     * cookie is missing or malformed), so a lazily opened session belongs to the current visitor. Set to `false` to
-     * skip only the eager {@see openSessionFromRequestCookies()} and {@see finalizeSessionState()} hooks.
-     */
-    public bool $useSession = true;
-    /**
      * Defines the application version string.
      */
     public string $version = '0.6.0';
@@ -488,31 +479,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Closes the session after bootstrap completes.
-     */
-    protected function finalizeSessionState(): void
-    {
-        $this->response->captureSessionCookie();
-
-        // @codeCoverageIgnoreStart
-        $this->session->close();
-        // @codeCoverageIgnoreEnd
-    }
-
-    /**
-     * Opens the session before bootstrap when {@see useSession} is `true`.
-     *
-     * Runs after {@see syncSessionIdFromRequestCookies()}, so the session resumes the `ID` from the request cookie or
-     * starts with a new one.
-     */
-    protected function openSessionFromRequestCookies(): void
-    {
-        // @codeCoverageIgnoreStart
-        $this->session->open();
-        // @codeCoverageIgnoreEnd
-    }
-
-    /**
      * Resets the error handler response target for the current request.
      */
     protected function prepareErrorHandler(): void
@@ -554,21 +520,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
         $this->attachPsrRequest($request);
 
-        try {
-            $this->syncSessionIdFromRequestCookies();
+        $this->syncSessionIdFromRequestCookies();
 
-            $this->sessionIsolated = true;
+        $this->sessionIsolated = true;
 
-            if ($this->useSession) {
-                $this->openSessionFromRequestCookies();
-            }
-
-            $this->bootstrap();
-        } finally {
-            if ($this->useSession) {
-                $this->finalizeSessionState();
-            }
-        }
+        $this->bootstrap();
     }
 
     /**
@@ -639,7 +595,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Isolates PHP session state for the current request without opening the session.
      *
-     * Runs for every request, regardless of {@see useSession}: closes a session left active by a previous request,
+     * Runs for every request and opens no session: closes a session left active by a previous request,
      * empties `$_SESSION` and applies the session `ID` from the request cookie, or an empty `ID` when the request
      * carries no session cookie, so a later `session_start()` resumes the current visitor's session or creates a new
      * one. Request cookies are read only when the session cookie is present. A malformed cookie value (not a `string`,

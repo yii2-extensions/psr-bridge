@@ -38,16 +38,14 @@ $config['components']['session']['useStrictMode'] = true;
 ```
 
 Disable PHP's automatic session cookie handling before sessions start (`session.use_cookies=0`, or the Yii session
-setting above). The bridge queues an active session cookie before closing it after bootstrap or during response
-conversion. Preserve request cookie validation so those cookies are signed: the response uses the
-`enableCookieValidation` and `cookieValidationKey` of the `request` component. An empty key fails when validated cookies
-are accessed or a response is converted with validation enabled.
+setting above). The bridge queues an active session cookie before closing it during response conversion. Preserve
+request cookie validation so those cookies are signed: the response uses the `enableCookieValidation` and
+`cookieValidationKey` of the `request` component. An empty key fails when validated cookies are accessed or a response
+is converted with validation enabled.
 
-`useSession=true` opens the session before bootstrap and closes it afterward, including when bootstrap throws. Set
-`useSession=false` when eager opening is unnecessary, including an application that opens its session lazily. This flag
-does not disable sessions or make an application stateless. With either value, request preparation closes a previously
-active session and applies the current session cookie ID, or clears the ID if the cookie is absent, fails signature
-validation, or has an invalid value. It does not open the session itself in the lazy case. It also empties `$_SESSION`,
+The bridge does not open the session: it starts when the application first uses it, and a request that never does gets
+no session cookie. Request preparation closes a previously active session and applies the current session cookie ID, or
+clears the ID if the cookie is absent, fails signature validation, or has an invalid value. It also empties `$_SESSION`,
 so a request that opens no session does not read the previous visitor's data there.
 
 The bridge accepts IDs of 1 to 256 characters from `A-Z`, `a-z`, `0-9`, `,`, and `-`. Syntax validation is distinct from
@@ -55,17 +53,16 @@ storage validation: a well-formed unknown ID is applied. `useStrictMode=true` as
 unknown IDs; keep Yii's normal login-time ID regeneration. Do not bypass cookie validation to pass a raw session ID from
 the client.
 
-The default `http\Session` ages flash messages once per request even when bootstrap and an action reopen the session. It
-and the bridge error handler use process-level shutdown dispatchers without retaining completed request instances.
-Custom session classes keep their configured storage behavior; verify their shutdown and close/reopen behavior
-separately. A positive session-cookie `lifetime` is carried into its PSR expiration.
+The default `http\Session` ages flash messages once per request even when the session is closed and reopened. It and the
+bridge error handler use process-level shutdown dispatchers without retaining completed request instances. Custom
+session classes keep their configured storage behavior; verify their shutdown and close/reopen behavior separately. A
+positive session-cookie `lifetime` is carried into its PSR expiration.
 
 ## Worker state
 
 Configure lifecycle settings in the constructor config or before handling requests:
 
 ```php
-$config['useSession'] = false;
 $config['persistentComponents'] = ['db', 'cache'];
 ```
 

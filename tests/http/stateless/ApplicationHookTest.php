@@ -8,7 +8,6 @@ use PHPUnit\Framework\Attributes\Group;
 use yii\base\{Action, InvalidConfigException};
 use yii2\extensions\psrbridge\http\UploadedFile;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
-use yii2\extensions\psrbridge\tests\support\stub\ThrowingBootstrap;
 
 /**
  * Unit tests for the lifecycle hook overrides in {@see \yii2\extensions\psrbridge\tests\support\stub\ApplicationRest}.
@@ -16,26 +15,6 @@ use yii2\extensions\psrbridge\tests\support\stub\ThrowingBootstrap;
 #[Group('http')]
 final class ApplicationHookTest extends TestCase
 {
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testHandleFinalizesSessionStateWhenBootstrapThrows(): void
-    {
-        $app = ApplicationFactory::rest(['bootstrap' => [ThrowingBootstrap::class]]);
-
-        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        self::assertSame(
-            500,
-            $response->getStatusCode(),
-            "Status must be '500'.",
-        );
-        self::assertTrue(
-            $app->finalizeSessionStateCalled,
-            'Session must be finalized.',
-        );
-    }
-
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -57,9 +36,7 @@ final class ApplicationHookTest extends TestCase
                 'prepareErrorHandler',
                 'attachPsrRequest',
                 'syncSessionIdFromRequestCookies',
-                'openSessionFromRequestCookies',
                 'bootstrap',
-                'finalizeSessionState',
                 'terminate',
             ],
             $app->hookCallLog,
@@ -90,56 +67,8 @@ final class ApplicationHookTest extends TestCase
             "Overridden 'syncSessionIdFromRequestCookies()' hook should be invoked by 'prepareForRequest()'.",
         );
         self::assertTrue(
-            $app->openSessionFromRequestCookiesCalled,
-            "Overridden 'openSessionFromRequestCookies()' hook should be invoked by 'prepareForRequest()'.",
-        );
-        self::assertTrue(
-            $app->finalizeSessionStateCalled,
-            "Overridden 'finalizeSessionState()' hook should be invoked by 'prepareForRequest()'.",
-        );
-        self::assertTrue(
             $app->terminateCalled,
             "Overridden 'terminate()' hook should be invoked by 'handle()'.",
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testHandleSkipsSessionHooksWhenUseSessionIsDisabled(): void
-    {
-        $app = ApplicationFactory::rest(['useSession' => false]);
-
-        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response,
-        );
-        self::assertFalse(
-            $app->openSessionFromRequestCookiesCalled,
-            "'openSessionFromRequestCookies()' should not be invoked when 'useSession' is disabled.",
-        );
-        self::assertFalse(
-            $app->finalizeSessionStateCalled,
-            "'finalizeSessionState()' should not be invoked when 'useSession' is disabled.",
-        );
-        self::assertTrue(
-            $app->syncSessionIdFromRequestCookiesCalled,
-            'Session state must be isolated regardless of the flag.',
-        );
-        self::assertSame(
-            [
-                'reinitializeApplication',
-                'resetUploadedFilesState',
-                'resetRequestState',
-                'prepareErrorHandler',
-                'attachPsrRequest',
-                'syncSessionIdFromRequestCookies',
-                'bootstrap',
-                'terminate',
-            ],
-            $app->hookCallLog,
-            'Remaining lifecycle hooks must still fire in order when useSession is disabled.',
         );
     }
 

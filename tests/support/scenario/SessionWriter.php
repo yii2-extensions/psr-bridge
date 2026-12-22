@@ -8,7 +8,7 @@ use RuntimeException;
 use yii\base\BootstrapInterface;
 
 /**
- * Writes a session value during eager bootstrap.
+ * Writes a session value during bootstrap.
  */
 final class SessionWriter implements BootstrapInterface
 {

@@ -23,11 +23,6 @@ final class ApplicationRest extends Application
     public bool $attachPsrRequestCalled = false;
 
     /**
-     * Indicates whether `finalizeSessionState()` was invoked.
-     */
-    public bool $finalizeSessionStateCalled = false;
-
-    /**
      * Log of lifecycle hook calls for testing purposes.
      *
      * Each entry is a string representing the name of the lifecycle hook that was called.
@@ -35,11 +30,6 @@ final class ApplicationRest extends Application
      * @var list<string>
      */
     public array $hookCallLog = [];
-
-    /**
-     * Indicates whether `openSessionFromRequestCookies()` was invoked.
-     */
-    public bool $openSessionFromRequestCookiesCalled = false;
 
     /**
      * Indicates whether `prepareErrorHandler()` was invoked.
@@ -97,22 +87,6 @@ final class ApplicationRest extends Application
         $this->hookCallLog[] = 'bootstrap';
 
         parent::bootstrap();
-    }
-
-    protected function finalizeSessionState(): void
-    {
-        $this->hookCallLog[] = 'finalizeSessionState';
-        $this->finalizeSessionStateCalled = true;
-
-        parent::finalizeSessionState();
-    }
-
-    protected function openSessionFromRequestCookies(): void
-    {
-        $this->hookCallLog[] = 'openSessionFromRequestCookies';
-        $this->openSessionFromRequestCookiesCalled = true;
-
-        parent::openSessionFromRequestCookies();
     }
 
     protected function prepareErrorHandler(): void
