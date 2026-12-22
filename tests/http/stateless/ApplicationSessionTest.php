@@ -97,6 +97,7 @@ final class ApplicationSessionTest extends TestCase
             'Session `ID` must come from the request cookie.',
         );
     }
+
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
