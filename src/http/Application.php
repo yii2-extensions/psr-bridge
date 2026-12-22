@@ -115,6 +115,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     public string $version = '0.5.0';
 
     /**
+     * `container.singletons` definitions of the constructor config, indexed by singleton ID.
+     *
+     * @var array<mixed>
+     */
+    private readonly array $configuredSingletons;
+    /**
      * Response selected by {@see end()} for the request being handled; `null` selects the `response` component.
      */
     private Response|null $endResponse = null;
@@ -131,6 +137,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private bool $handling = false;
     /**
+     * Value of {@see persistentComponents} that {@see persistentIds} and {@see persistentPatterns} were built from.
+     *
+     * @var array<int, string>
+     */
+    private array $indexedComponents = [];
+    /**
      * Stores the converted Yii response awaiting after-send finalization.
      */
     private Response|null $lastResponse = null;
@@ -144,6 +156,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Caches the memory limit in bytes.
      */
     private int|null $memoryLimit = null;
+    /**
+     * Entries of {@see persistentComponents} as keys, to match an exact component ID without walking the list.
+     *
+     * @var array<array-key, true>
+     */
+    private array $persistentIds = [];
+    /**
+     * Entries of {@see persistentComponents} that hold a shell wildcard.
+     *
+     * @var array<int, string>
+     */
+    private array $persistentPatterns = [];
     /**
      * Indicates whether to recalculate the memory limit.
      */
@@ -172,6 +196,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
         // the application starts every request without handlers; the config replay attaches the configured ones.
         $this->eventBaselines[$this] = [[], []];
+
+        $singletons = ArrayHelper::getValue($config, 'container.singletons', []);
+
+        $this->configuredSingletons = is_array($singletons) ? $singletons : [];
 
         $this->bootstrapContainer();
     }
@@ -629,8 +657,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function syncCookieValidationState(): void
     {
-        $this->response->cookieValidationKey = $this->request->cookieValidationKey;
-        $this->response->enableCookieValidation = $this->request->enableCookieValidation;
+        $request = $this->request;
+        $response = $this->response;
+
+        $response->cookieValidationKey = $request->cookieValidationKey;
+        $response->enableCookieValidation = $request->enableCookieValidation;
     }
 
     /**
@@ -644,12 +675,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function syncSessionIdFromRequestCookies(): void
     {
-        $this->session->close();
+        $session = $this->session;
+
+        $session->close();
 
         // the closed session leaves its data in the superglobal; a request that opens no session must not read it.
         $_SESSION = [];
 
-        $sessionName = $this->session->getName();
+        $sessionName = $session->getName();
         $sessionId = '';
 
         if (isset($this->request->getPsr7Request()->getCookieParams()[$sessionName])) {
@@ -660,8 +693,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
         }
 
-        $this->session->setId($sessionId);
-        $this->session->setHasSessionId($sessionId !== '');
+        $session->setId($sessionId);
+        $session->setHasSessionId($sessionId !== '');
     }
 
     /**
@@ -749,18 +782,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->restoreEventBaselines();
 
         Event::offAll();
-    }
-
-    /**
-     * Returns the `container.singletons` definitions of the constructor config.
-     *
-     * @return array<mixed> Definitions indexed by singleton ID.
-     */
-    private function configuredSingletons(): array
-    {
-        $singletons = ArrayHelper::getValue($this->config, 'container.singletons', []);
-
-        return is_array($singletons) ? $singletons : [];
     }
 
     /**
@@ -870,13 +891,27 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function isPersistentComponent(string $id): bool
     {
-        foreach ($this->persistentComponents as $pattern) {
-            if ($pattern === $id) {
-                return true;
+        // the list is public, so it can change at any time; comparing an unchanged list does not walk it.
+        if ($this->indexedComponents !== $this->persistentComponents) {
+            $this->persistentIds = $this->persistentPatterns = [];
+
+            foreach ($this->persistentComponents as $entry) {
+                $this->persistentIds[$entry] = true;
+
+                if (strpbrk($entry, '*?[') !== false) {
+                    $this->persistentPatterns[] = $entry;
+                }
             }
 
-            // most entries are plain IDs, which need no pattern matching.
-            if (strpbrk($pattern, '*?[') !== false && fnmatch($pattern, $id, FNM_NOESCAPE)) {
+            $this->indexedComponents = $this->persistentComponents;
+        }
+
+        if ($this->persistentIds[$id] ?? false) {
+            return true;
+        }
+
+        foreach ($this->persistentPatterns as $pattern) {
+            if (fnmatch($pattern, $id, FNM_NOESCAPE)) {
                 return true;
             }
         }
@@ -958,7 +993,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         // on the first request Yii has not applied the config yet, so the list is read from it when it is there.
         $ids = $this->config['requestScopedSingletons'] ?? $this->requestScopedSingletons;
 
-        $singletons = $this->configuredSingletons();
+        $singletons = $this->configuredSingletons;
 
         foreach (is_array($ids) ? $ids : [] as $id) {
             if (is_string($id) && array_key_exists($id, $singletons)) {
@@ -1127,7 +1162,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function validateRequestScopedSingletons(): void
     {
-        $singletons = $this->configuredSingletons();
+        $singletons = $this->configuredSingletons;
 
         $definitions = Yii::$container->getDefinitions();
 

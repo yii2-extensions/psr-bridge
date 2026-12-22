@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
+use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\Group;
 use ReflectionClass;
+use ReflectionException;
 use stdClass;
 use Yii;
 use yii\base\{Component, InvalidConfigException, Widget};
 use yii\data\{ArrayDataProvider, Pagination, Sort};
+use yii\helpers\ArrayHelper;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
 
+use function array_slice;
+use function array_unique;
+use function count;
 use function date_default_timezone_get;
 use function date_default_timezone_set;
+use function dirname;
+use function is_countable;
 
 /**
  * Unit tests for the {@see Application} class reinitialization behavior in stateless mode.
@@ -169,12 +177,68 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentComponentsChangedAtRuntimeApplyToNextRequest(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'mailer' => ['class' => Component::class],
+                    'queueMain' => ['class' => Component::class],
+                ],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $mailer = $app->get('mailer');
+        $queue = $app->get('queueMain');
+
+        $app->persistentComponents = ['mailer', 'queue*'];
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $mailer,
+            $app->get('mailer'),
+            'Added ID must keep the loaded instance.',
+        );
+        self::assertSame(
+            $queue,
+            $app->get('queueMain'),
+            'Added pattern must keep the loaded instance.',
+        );
+
+        $app->persistentComponents = [];
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertNotSame(
+            $mailer,
+            $app->get('mailer'),
+            'Removed ID must stop keeping the instance.',
+        );
+        self::assertNotSame(
+            $queue,
+            $app->get('queueMain'),
+            'Removed pattern must stop keeping the instance.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testPersistentCoreComponentKeepsInstanceAndConfigurationAcrossReinitialization(): void
     {
         $app = ApplicationFactory::stateless(
             [
                 'components' => ['formatter' => ['nullDisplay' => 'not set']],
-                'persistentComponents' => ['db', 'cache', 'formatter'],
+                'persistentComponents' => [
+                    'db',
+                    'cache',
+                    'formatter',
+                ],
             ],
         );
 
@@ -220,6 +284,36 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testReinitializationAppliesConfiguredTimeZoneToEveryRequest(): void
+    {
+        $timeZone = date_default_timezone_get();
+
+        $configured = $timeZone === 'America/Caracas' ? 'Europe/Madrid' : 'America/Caracas';
+
+        $app = ApplicationFactory::stateless(['timeZone' => $configured]);
+
+        try {
+            for ($i = 0; $i < 3; $i++) {
+                $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+                self::assertSame(
+                    $configured,
+                    $app->getTimeZone(),
+                    "Request #{$i} must run in the configured time zone.",
+                );
+
+                // zone an action changes for the current visitor only.
+                $app->setTimeZone('Asia/Tokyo');
+                $app->finalize();
+            }
+        } finally {
+            date_default_timezone_set($timeZone);
+        }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testReinitializationHandlesErrorsCorrectly(): void
     {
         $app = ApplicationFactory::stateless(
@@ -251,6 +345,124 @@ final class ApplicationReinitializationTest extends TestCase
 
         $this->assertSiteIndexJsonResponse(
             $response3,
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
+     */
+    public function testReinitializationKeepsConfigAdjustedAfterParentPreInit(): void
+    {
+        /** @var array<string, mixed> $config */
+        $config = ReflectionHelper::inaccessibleProperty(
+            ApplicationFactory::stateless(
+                [
+                    'name' => 'Configured',
+                    'persistentComponents' => ['db', 'cache', 'mailer'],
+                    'components' => ['mailer' => ['class' => Component::class]],
+                ],
+            ),
+            'config',
+        );
+
+        $app = new class ($config) extends Application {
+            public int $preparations = 0;
+
+            /**
+             * @param array<mixed> $config
+             */
+            public function preInit(&$config): void
+            {
+                parent::preInit($config);
+
+                $this->preparations++;
+
+                $config = ArrayHelper::merge(
+                    $config,
+                    [
+                        'name' => "Adjusted {$this->preparations}",
+                        'components' => [
+                            'extra' => ['class' => Component::class],
+                            'formatter' => ['nullDisplay' => "adjusted {$this->preparations}"],
+                        ],
+                    ],
+                );
+            }
+        };
+
+        for ($i = 1; $i <= 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            self::assertSame(
+                "Adjusted {$i}",
+                $app->name,
+                "Adjusted property must apply to request #{$i}.",
+            );
+            self::assertSame(
+                "adjusted {$i}",
+                $app->formatter->nullDisplay,
+                "Adjusted core component must apply to request #{$i}.",
+            );
+            self::assertFalse(
+                $app->has('extra', true),
+                "Added component must be defined again for request #{$i}.",
+            );
+            self::assertInstanceOf(
+                Component::class,
+                $app->get('extra'),
+                "Added component must be available in request #{$i}.",
+            );
+
+            $app->get('mailer');
+            $app->name = 'Changed';
+            $app->finalize();
+        }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationKeepsNoStateOfComponentIdsRegisteredDuringRequests(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'persistentComponents' => [
+                    'db',
+                    'cache',
+                    'pool*',
+                ],
+            ],
+        );
+
+        $sizes = [];
+
+        for ($i = 0; $i < 5; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            // one new ID per request, as an action that names a component after the current visitor.
+            $app->set("visitor{$i}", ['class' => Component::class]);
+            $app->get("visitor{$i}");
+            $app->finalize();
+
+            $size = 0;
+
+            foreach ((new ReflectionClass(Application::class))->getProperties() as $property) {
+                if ($property->getDeclaringClass()->getName() === Application::class) {
+                    $value = $property->getValue($app);
+
+                    $size += is_countable($value) ? count($value, COUNT_RECURSIVE) : 0;
+                }
+            }
+
+            $sizes[] = $size;
+        }
+
+        // the first request builds the worker state; every later one must leave it at the same size.
+        self::assertCount(
+            1,
+            array_unique(array_slice($sizes, 1)),
+            'Bridge state must not grow with the number of requests.',
         );
     }
 
@@ -405,6 +617,58 @@ final class ApplicationReinitializationTest extends TestCase
             (new Widget())->getId(),
             "First automatic widget ID must be 'w0'.",
         );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationRestoresConfiguredPathsAndAliases(): void
+    {
+        $basePath = dirname(__DIR__, 3);
+
+        $app = ApplicationFactory::stateless(
+            [
+                'vendorPath' => "{$basePath}/vendor",
+                'runtimePath' => "{$basePath}/runtime",
+            ],
+        );
+
+        $configured = [
+            'basePath' => $basePath,
+            'vendorPath' => "{$basePath}/vendor",
+            'runtimePath' => "{$basePath}/runtime",
+            '@app' => $basePath,
+            '@vendor' => "{$basePath}/vendor",
+            '@runtime' => "{$basePath}/runtime",
+        ];
+
+        for ($i = 0; $i < 3; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            self::assertSame(
+                $configured,
+                [
+                    'basePath' => $app->getBasePath(),
+                    'vendorPath' => $app->getVendorPath(),
+                    'runtimePath' => $app->getRuntimePath(),
+                    '@app' => Yii::getAlias('@app'),
+                    '@vendor' => Yii::getAlias('@vendor'),
+                    '@runtime' => Yii::getAlias('@runtime'),
+                ],
+                "Configured paths must apply to request #{$i}.",
+            );
+
+            // paths and aliases an action changes for the current visitor only.
+            $app->setBasePath(__DIR__);
+            $app->setVendorPath(__DIR__);
+            $app->setRuntimePath(__DIR__);
+
+            Yii::setAlias('@app', '/changed');
+            Yii::setAlias('@vendor', '/changed');
+            Yii::setAlias('@runtime', '/changed');
+
+            $app->finalize();
+        }
     }
 
     /**
