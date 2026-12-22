@@ -743,16 +743,24 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Builds the configuration used to reinitialize the Yii application for a new request.
      *
      * Starts from the configuration Yii prepared for the first request once there is one, so {@see preInit()} has
-     * nothing to merge again. Reconfigures only request-scoped components after the first request and avoids
-     * reconfiguring the global Yii container after worker initialization.
+     * nothing to merge again, and takes the loaded persistent components out of it. The first request receives the
+     * whole configuration, which {@see preInit()} filters after keeping it. The global Yii container is configured
+     * once, when the worker starts.
      *
      * @return array<mixed> Reinitialization configuration for {@see parent::__construct()}.
      */
     private function buildReinitializationConfig(): array
     {
-        $config = $this->preparedConfig ?? $this->config;
+        $config = $this->preparedConfig;
 
-        unset($config['container']);
+        if ($config === null) {
+            // the first request: `preInit()` keeps the prepared configuration before any definition is taken out.
+            $config = $this->config;
+
+            unset($config['container']);
+
+            return $config;
+        }
 
         if (isset($config['components']) && is_array($config['components'])) {
             $config['components'] = $this->withoutLoadedPersistentComponents($config['components']);

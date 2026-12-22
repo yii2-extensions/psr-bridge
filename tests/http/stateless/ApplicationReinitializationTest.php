@@ -203,6 +203,48 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentComponentLoadedBeforeFirstRequestIsRebuiltOnceItStopsBeingPersistent(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'mailer' => ['class' => Component::class],
+                ],
+            ],
+        );
+
+        $app->persistentComponents = ['mailer'];
+
+        $mailer = new Component();
+
+        // instance the worker loads before its first request, for example to warm a connection.
+        $app->set('mailer', $mailer);
+        $app->get('mailer');
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $mailer,
+            $app->get('mailer'),
+            'Loaded persistent instance must be kept.',
+        );
+
+        $app->persistentComponents = [];
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertNotSame(
+            $mailer,
+            $app->get('mailer'),
+            'Removed ID must be rebuilt from its configured definition.',
+        );
+
+        $app->finalize();
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testPersistentComponentsArePreservedAcrossReinitialization(): void
     {
         $app = ApplicationFactory::stateless();
