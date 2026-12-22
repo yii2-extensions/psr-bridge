@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.5.2 Under development
 
 - perf: keep `string` response bodies in an in-memory `ContentStream` and match exact `persistentComponents` IDs without `fnmatch()`.
+- feat: add `Application::$gcInterval` to space out the reference cycle collections that `clean()` forces after each request.
 
 ## 0.5.1 December 4, 2026
 

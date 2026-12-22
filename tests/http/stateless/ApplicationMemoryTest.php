@@ -15,6 +15,7 @@ use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, MockerExtension, TestCase};
 
 use function array_fill;
+use function array_map;
 use function end;
 use function gc_disable;
 use function gc_enable;
@@ -26,6 +27,8 @@ use function ob_get_level;
 use function ob_start;
 use function restore_error_handler;
 use function set_error_handler;
+use function str_repeat;
+use function strlen;
 
 use const PHP_INT_MAX;
 
@@ -58,6 +61,134 @@ final class ApplicationMemoryTest extends TestCase
         self::assertFalse($app->clean(), $assertionMessage);
 
         ini_set('memory_limit', $originalLimit);
+    }
+
+    #[DataProviderExternal(ApplicationProvider::class, 'everyCallCollectionIntervals')]
+    public function testCleanCollectsCyclesOnEveryCallForInterval(int $gcInterval): void
+    {
+        gc_disable();
+
+        $app = ApplicationFactory::stateless();
+
+        $app->gcInterval = $gcInterval;
+
+        $collected = [];
+
+        for ($call = 0; $call < 3; $call++) {
+            $collected[] = $this->collectedByClean($app);
+        }
+
+        gc_enable();
+
+        foreach ($collected as $call => $count) {
+            self::assertGreaterThan(
+                0,
+                $count,
+                "Call #{$call} must collect the cycles left before it.",
+            );
+        }
+    }
+
+    public function testCleanCollectsCyclesOnlyOnEveryIntervalCall(): void
+    {
+        gc_disable();
+
+        $app = ApplicationFactory::stateless();
+
+        $app->gcInterval = 3;
+
+        // the first call always collects: allocated memory grew since the application was created.
+        $app->clean();
+
+        $collected = [];
+
+        for ($call = 1; $call <= 6; $call++) {
+            $collected[$call] = $this->collectedByClean($app);
+        }
+
+        gc_enable();
+
+        self::assertSame(
+            [1 => false, 2 => false, 3 => true, 4 => false, 5 => false, 6 => true],
+            array_map(static fn(int $count): bool => $count > 0, $collected),
+            'Only every third call must collect.',
+        );
+    }
+
+    public function testCleanCollectsCyclesWhenMemoryGrowsBeforeTheInterval(): void
+    {
+        gc_disable();
+
+        $app = ApplicationFactory::stateless();
+
+        $app->gcInterval = 1000;
+
+        $app->clean();
+
+        $withoutGrowth = $this->collectedByClean($app);
+
+        // 9 MiB held by the test, above the 8 MiB of growth that makes a collection due.
+        $block = str_repeat('x', 9 * 1_048_576);
+
+        $withGrowth = $this->collectedByClean($app);
+        $afterGrowth = $this->collectedByClean($app);
+
+        gc_enable();
+
+        self::assertSame(
+            9 * 1_048_576,
+            strlen($block),
+            'Setup: the block must still be allocated.',
+        );
+        self::assertSame(
+            0,
+            $withoutGrowth,
+            'No collection is due before the interval without growth.',
+        );
+        self::assertGreaterThan(
+            0,
+            $withGrowth,
+            'Memory growth must make a collection due.',
+        );
+        self::assertSame(
+            0,
+            $afterGrowth,
+            'Growth is measured from the last collection.',
+        );
+    }
+
+    public function testCleanCollectsCyclesWhenMemoryReachesTheThresholdBeforeTheInterval(): void
+    {
+        gc_disable();
+
+        $app = ApplicationFactory::stateless();
+
+        $app->gcInterval = 1000;
+
+        $app->clean();
+
+        // one byte: any usage is above the threshold.
+        $app->setMemoryLimit(1);
+
+        $this->createReferenceCycles();
+
+        $collectedBefore = gc_status()['collected'];
+
+        $recycle = $app->clean();
+
+        $collected = gc_status()['collected'] - $collectedBefore;
+
+        gc_enable();
+
+        self::assertGreaterThan(
+            0,
+            $collected,
+            'Threshold must force a collection.',
+        );
+        self::assertTrue(
+            $recycle,
+            "Usage still above the threshold must yield 'true'.",
+        );
     }
 
     /**
@@ -353,5 +484,35 @@ final class ApplicationMemoryTest extends TestCase
         parent::setUp();
 
         MockerExtension::load();
+    }
+
+    /**
+     * Leaves unreachable reference cycles, calls `clean()` and returns how many values the collector reclaimed.
+     *
+     * @param Application<\yii\web\IdentityInterface> $app Application under test.
+     */
+    private function collectedByClean(Application $app): int
+    {
+        $this->createReferenceCycles();
+
+        $before = gc_status()['collected'];
+
+        $app->clean();
+
+        return gc_status()['collected'] - $before;
+    }
+
+    /**
+     * Leaves unreachable reference cycles for the collector.
+     */
+    private function createReferenceCycles(): void
+    {
+        for ($i = 0; $i < 25; $i++) {
+            $first = new stdClass();
+            $second = new stdClass();
+
+            $first->ref = $second;
+            $second->ref = $first;
+        }
     }
 }

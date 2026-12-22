@@ -63,9 +63,23 @@ use function strtoupper;
 class Application extends \yii\web\Application implements RequestHandlerInterface
 {
     /**
+     * Growth of allocated memory, in bytes, that makes {@see clean()} collect before {@see gcInterval} is reached.
+     */
+    private const GC_MEMORY_GROWTH = 8_388_608;
+
+    /**
      * Flushes the logger during {@see finalize()} when set to `true`.
      */
     public bool $flushLogger = true;
+    /**
+     * Sets how many {@see clean()} calls pass between forced collections of reference cycles.
+     *
+     * The default `1` collects after every request. A higher value saves the cost of a collection on most requests;
+     * until the next one, an object that is part of a reference cycle, and any connection, lock or file handle it
+     * holds, outlives the request that created it. Whatever the value, {@see clean()} also collects when allocated
+     * memory grew by 8 MiB since the last collection or reached the recycle threshold. Values below `1` act as `1`.
+     */
+    public int $gcInterval = 1;
     /**
      * Lists component IDs that should stay alive across requests in long-running workers.
      *
@@ -115,6 +129,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     public string $version = '0.5.0';
 
     /**
+     * Counts {@see clean()} calls since the last forced collection of reference cycles.
+     */
+    private int $cleanCalls = 0;
+    /**
      * Response selected by {@see end()} for the request being handled; `null` selects the `response` component.
      */
     private Response|null $endResponse = null;
@@ -140,6 +158,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var array{language: string, sourceLanguage: string, timeZone: string}|null
      */
     private array|null $localeBaseline = null;
+    /**
+     * Allocated memory, in bytes, right after the last forced collection of reference cycles.
+     */
+    private int $memoryAfterCollection = 0;
     /**
      * Caches the memory limit in bytes.
      */
@@ -177,27 +199,31 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Runs garbage collection and reports whether the runtime should recycle the worker.
+     * Collects reference cycles when due and reports whether the runtime should recycle the worker.
      *
-     * Returns `true` when allocated memory reached 90% of the configured limit, or when cleanup failed in an earlier
-     * {@see finalize()} call, which leaves worker state that later requests cannot trust. An unlimited PHP memory
-     * setting maps to `PHP_INT_MAX`.
+     * A collection is due on every {@see gcInterval} call, or sooner when allocated memory grew by 8 MiB since the
+     * last one or reached 90% of the configured limit.
+     *
+     * Returns `true` when allocated memory is at least 90% of the configured limit after a collection, or when
+     * cleanup failed in an earlier {@see finalize()} call, which leaves worker state that later requests cannot trust.
+     * An unlimited PHP memory setting maps to `PHP_INT_MAX`.
      *
      * @return bool Whether allocated memory is at least 90% of the limit or an earlier cleanup failed.
      */
     public function clean(): bool
     {
-        gc_collect_cycles();
+        if (
+            ++$this->cleanCalls >= $this->gcInterval
+            || memory_get_usage() - $this->memoryAfterCollection >= self::GC_MEMORY_GROWTH
+            || $this->isMemoryThresholdReached()
+        ) {
+            gc_collect_cycles();
 
-        if ($this->tainted) {
-            return true;
+            $this->cleanCalls = 0;
+            $this->memoryAfterCollection = memory_get_usage();
         }
 
-        $limit = $this->getMemoryLimit();
-
-        // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= $limit * 0.9;
-        // @codeCoverageIgnoreEnd
+        return $this->tainted || $this->isMemoryThresholdReached();
     }
 
     /**
@@ -857,6 +883,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->state = self::STATE_END;
 
         return $response;
+    }
+
+    /**
+     * Checks whether allocated memory reached 90% of the configured limit.
+     *
+     * @return bool Whether allocated memory is at least 90% of {@see getMemoryLimit()}.
+     */
+    private function isMemoryThresholdReached(): bool
+    {
+        // @codeCoverageIgnoreStart
+        return memory_get_usage(true) >= $this->getMemoryLimit() * 0.9;
+        // @codeCoverageIgnoreEnd
     }
 
     /**

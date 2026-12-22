@@ -138,6 +138,18 @@ Upload state is reset unconditionally during request preparation; files cannot b
 `syncCookieValidation=false` skips copying both the request validation key and its enable flag to the response; it does
 not disable request cookie access. `flushLogger` controls the logger flush during finalization.
 
+`clean()` collects reference cycles after every request, so an object that is part of a cycle is destroyed before the
+next one, as a classic SAPI releases everything when a request ends. `gcInterval` spaces those collections out:
+
+```php
+$config['gcInterval'] = 10;
+```
+
+With a value above the default `1`, an object that is part of a reference cycle, and any connection, lock or file handle
+it holds, can outlive its request by up to that many requests. `clean()` still collects sooner when allocated memory
+grew by 8 MiB since the last collection or reached the recycle threshold. Raise the value only when no destructor has to
+run before the next request.
+
 ## Request bodies
 
 Configure a parser for the payloads the application accepts:

@@ -279,6 +279,20 @@ final class ApplicationProvider
     }
 
     /**
+     * Intervals that collect on every call: the default and the values below it.
+     *
+     * @return array<string, array{int}>
+     */
+    public static function everyCallCollectionIntervals(): array
+    {
+        return [
+            'default' => [1],
+            'negative' => [-5],
+            'zero' => [0],
+        ];
+    }
+
+    /**
      * @return array<string, array{string, string, int, string, string[]}>
      */
     public static function exceptionRenderingFormats(): array
