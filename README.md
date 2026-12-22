@@ -104,8 +104,9 @@ try {
 ```
 
 `Application` supplies the bridge request, response, and error handler by default. For a worker, create the application
-once and repeat `handle()`, runtime emission, then `finalize()` for each request. Keep file streams open until emission
-completes. A PSR-15 host must arrange this extra finalization step.
+once and repeat `handle()`, runtime emission, `finalize()`, then `clean()` for each request, and stop the worker when
+`clean()` returns `true`. Keep file streams open until emission completes. A PSR-15 host must arrange these extra
+finalization steps.
 
 ### Worker lifecycle defaults
 
