@@ -12,7 +12,7 @@ use yii\web\RangeNotSatisfiableHttpException;
 use yii2\extensions\psrbridge\adapter\ResponseAdapter;
 use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\Message;
-use yii2\extensions\psrbridge\http\Response;
+use yii2\extensions\psrbridge\http\{Request, Response};
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 
@@ -66,9 +66,7 @@ final class RangeResponseTest extends TestCase
 
     public function testEmitFileRangeInBoundedChunks(): void
     {
-        ApplicationFactory::web();
-
-        Yii::$app->request->headers->set('Range', 'bytes=17-32600');
+        $this->attachRequest('GET', 'bytes=17-32600');
 
         $contents = str_repeat('0123', 8192);
         $handle = fopen($this->createTempFileWithContent($contents), 'rb');
@@ -168,13 +166,7 @@ final class RangeResponseTest extends TestCase
         int $status,
         string $contentRange,
     ): void {
-        ApplicationFactory::web();
-
-        $_SERVER['REQUEST_METHOD'] = $method;
-
-        if ($range !== null) {
-            Yii::$app->request->headers->set('Range', $range);
-        }
+        $this->attachRequest($method, $range);
 
         foreach (['content', 'stream', 'file'] as $source) {
             MockerFunctions::reset();
@@ -351,9 +343,7 @@ final class RangeResponseTest extends TestCase
     #[TestWith(['bytes=3e0-8'])]
     public function testThrowExceptionForUnsatisfiableHttpRange(string $range): void
     {
-        ApplicationFactory::web();
-
-        Yii::$app->request->headers->set('Range', $range);
+        $this->attachRequest('GET', $range);
 
         $response = new Response(['charset' => 'UTF-8']);
 
@@ -370,6 +360,24 @@ final class RangeResponseTest extends TestCase
             $factory ?? HelperFactory::createStreamFactory(),
             new Security(),
         ))->toPsr7(false);
+    }
+
+    /**
+     * Creates the web application and attaches a PSR-7 request with the given method and `Range` header.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    private function attachRequest(string $method, string|null $range): void
+    {
+        ApplicationFactory::web();
+
+        $request = Yii::$app->getRequest();
+
+        self::assertInstanceOf(Request::class, $request, 'Web factory must configure the bridge request.');
+
+        $request->setPsr7Request(
+            HelperFactory::createRequest($method, '/', $range === null ? [] : ['Range' => $range]),
+        );
     }
 
     private function emit(ResponseInterface $response, bool $body = true, int $buffer = 2): string

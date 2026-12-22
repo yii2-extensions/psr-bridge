@@ -39,9 +39,9 @@ $config['components']['session']['useStrictMode'] = true;
 
 Disable PHP's automatic session cookie handling before sessions start (`session.use_cookies=0`, or the Yii session
 setting above). The bridge queues an active session cookie before closing it after bootstrap or during response
-conversion. Preserve request cookie validation so those cookies are signed: the response reads `enableCookieValidation`
-and `cookieValidationKey` from the `request` component when it is converted, as `yii\web\Response` does when it sends.
-An empty key fails when validated cookies are accessed or a response is converted with validation enabled.
+conversion. Preserve request cookie validation so those cookies are signed: the response uses the
+`enableCookieValidation` and `cookieValidationKey` of the `request` component. An empty key fails when validated cookies
+are accessed or a response is converted with validation enabled.
 
 `useSession=true` opens the session before bootstrap and closes it afterward, including when bootstrap throws. Set
 `useSession=false` when eager opening is unnecessary, including an application that opens its session lazily. This flag
@@ -156,11 +156,9 @@ Upload state is reset unconditionally during request preparation; files cannot b
 
 The runtime must call `clean()` after `finalize()` for each request and stop the worker when it returns `true`; a worker
 loop that skips the call never forces a collection of reference cycles and never learns that the worker must be
-recycled. By default `clean()` collects unreachable reference cycles on every tenth call (`gcInterval=10`), which saves
-the cost of a collection on the other nine. The price is that an object in a reference cycle that nothing else
-references, and any connection, lock or file handle it holds, can stay alive for up to ten more requests. `clean()`
-still collects sooner when allocated memory grew by 8 MiB since the last collection or reached the recycle threshold.
-When the destructor of such an object has to run promptly, collect after every request:
+recycled. By default `clean()` collects unreachable reference cycles on every tenth call (`gcInterval=10`), or sooner
+when memory grows. An object in such a cycle, and any connection, lock or file handle it holds, can stay alive for up to
+ten more requests. To collect after every request:
 
 ```php
 $config['gcInterval'] = 1;
@@ -177,8 +175,8 @@ $config['components']['request']['parsers']['application/json'] = \yii\web\JsonP
 When the PSR request's parsed body is `null`, binding it selects an exact Content-Type parser (ignoring parameters after
 `;`) or the `*` fallback. Parsers receive the full raw body as a string. Existing non-`null` parsed bodies, including
 `[]`, are preserved. Scalar parser results are discarded; body parameters remain an array or object. When a parser
-rejects the body, for example `JsonParser` on malformed JSON, the request stays bound with its body unparsed, so the
-error response and the log entry are built from the request that failed.
+rejects the body, for example `JsonParser` on malformed JSON, the request stays bound so the error response and the log
+entry are built from it; do not rely on its parsed body in an error handler.
 
 `ServerRequestCreator::createFromGlobals()` imports CGI `CONTENT_TYPE` and `CONTENT_LENGTH` as headers. It preserves
 nonempty `$_POST` and native POST form bodies, while leaving unparsed bodies such as JSON as `null` for the configured

@@ -118,11 +118,12 @@ class Response extends \yii\web\Response
      *
      * Triggers before-send and after-prepare, closes an active session after queuing its cookie, and delegates
      * conversion to {@see ResponseAdapter}. Does not emit bytes, trigger after-send, or mark the response sent.
-     * Use {@see Application::finalize()} after emission for application-managed responses; for standalone use,
-     * call {@see completeSend()} after successful emission.
+     * Use {@see Application::finalize()} after emission for application-managed responses; for a response converted
+     * outside {@see Application::handle()}, call {@see completeSend()} after successful emission.
      *
-     * Signs cookies with the `enableCookieValidation` and `cookieValidationKey` settings that the `request`
-     * component holds at the time of the call, as {@see \yii\web\Response::send()} does.
+     * Requires the `request` component to be a bridge {@see Request}. Signs cookies with the
+     * `enableCookieValidation` and `cookieValidationKey` settings it holds at the time of the call, as
+     * {@see \yii\web\Response::send()} does.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete, or when cookie validation is
      * enabled without a key.

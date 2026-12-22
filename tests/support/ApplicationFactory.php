@@ -11,7 +11,7 @@ use yii\caching\FileCache;
 use yii\helpers\ArrayHelper;
 use yii\log\FileTarget;
 use yii\web\{IdentityInterface, JsonParser};
-use yii2\extensions\psrbridge\http\Application;
+use yii2\extensions\psrbridge\http\{Application, Request};
 use yii2\extensions\psrbridge\tests\support\stub\{ApplicationRest, Identity};
 
 /**
@@ -102,6 +102,7 @@ final class ApplicationFactory
                 ],
                 'components' => [
                     'request' => [
+                        'class' => Request::class,
                         'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
                         'isConsoleRequest' => false,
                     ],

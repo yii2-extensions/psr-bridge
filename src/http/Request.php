@@ -563,7 +563,7 @@ class Request extends \yii\web\Request
                 $this->parsers,
             );
         } catch (Throwable $e) {
-            // the failure is rendered and logged from this request, so it stays readable with its body unparsed.
+            // the failure is rendered and logged from this request, so it stays readable without the parsers.
             UploadedFile::setPsr7Adapter($this->adapter = new ServerRequestAdapter($request));
 
             throw $e;

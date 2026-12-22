@@ -104,11 +104,10 @@ try {
 ```
 
 `Application` supplies the bridge request, response, and error handler by default. The bridge request reads only the
-PSR-7 request that `handle()` attaches, never `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES` or `php://input`, so
-every runtime follows the same path: under PHP-FPM, `ServerRequestCreator::createFromGlobals()` is what turns the
-globals into that request. For a worker, create the application once and repeat `handle()`, runtime emission,
-`finalize()`, then `clean()` for each request, and stop the worker when `clean()` returns `true`. Keep file streams open
-until emission completes. A PSR-15 host must arrange these extra finalization steps.
+PSR-7 request that `handle()` attaches, never PHP globals; under PHP-FPM, `ServerRequestCreator::createFromGlobals()`
+builds it. For a worker, create the application once and repeat `handle()`, runtime emission, `finalize()`, then
+`clean()` for each request, and stop the worker when `clean()` returns `true`. Keep file streams open until emission
+completes. A PSR-15 host must arrange these extra finalization steps.
 
 ### Worker lifecycle defaults
 

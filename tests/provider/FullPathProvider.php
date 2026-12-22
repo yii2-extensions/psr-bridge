@@ -82,8 +82,8 @@ final class FullPathProvider
             'single file with a full path that is not a string' => [
                 [
                     'report' => [
-                        ...$single, '
-                        full_path' => 7,
+                        ...$single,
+                        'full_path' => 7,
                     ],
                 ],
                 'report',

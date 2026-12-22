@@ -6,7 +6,6 @@ namespace yii2\extensions\psrbridge\worker;
 
 use function gc_collect_cycles;
 use function ini_get;
-use function memory_get_usage;
 use function sscanf;
 use function strtoupper;
 

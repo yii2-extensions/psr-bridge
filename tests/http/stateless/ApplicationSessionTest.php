@@ -16,6 +16,7 @@ use function array_filter;
 use function array_key_exists;
 use function explode;
 use function preg_quote;
+use function session_id;
 use function session_name;
 use function str_repeat;
 use function str_starts_with;
@@ -292,6 +293,51 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testErrorWithUnreadableRequestCookiesClearsSessionIdOfPreviousVisitor(): void
+    {
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => '',
+                        'enableCookieValidation' => true,
+                    ],
+                ],
+            ],
+        );
+
+        // the `ID` PHP keeps from the request of a previous visitor.
+        session_id('visitor-a');
+
+        $_SESSION = ['user' => 'visitor-a'];
+
+        try {
+            $app->handle($this->createRequest('site/index', [$sessionName => 'visitor-b']));
+
+            self::fail(
+                'Missing cookie validation key must stop the response conversion.',
+            );
+        } catch (InvalidConfigException) {
+            // the error response cannot be converted without the key; the session state is what this test reads.
+        }
+
+        self::assertSame(
+            '',
+            session_id(),
+            "Session 'ID' of the previous visitor must be cleared.",
+        );
+        self::assertSame(
+            [],
+            $_SESSION,
+            'Session data of the previous visitor must be cleared.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testFlashMessagesIsolationBetweenSessions(): void
     {
         $sessionName = session_name();
@@ -462,6 +508,94 @@ final class ApplicationSessionTest extends TestCase
                 . 'sessions in multiple requests with different sessions.',
             );
         }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testRejectedBodyDoesNotSendSessionCookieOfPreviousVisitor(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $sessionName = $this->sessionName();
+
+        $response = $app->handle(
+            HelperFactory::createRequest('GET', 'site/setflash')->withCookieParams([$sessionName => 'visitor-a']),
+        );
+
+        self::assertSame(
+            "{$sessionName}=visitor-a; Path=/; HttpOnly",
+            $response->getHeaderLine('Set-Cookie'),
+            'First visitor must receive its own session cookie.',
+        );
+
+        $app->finalize();
+
+        $body = HelperFactory::createStream();
+
+        $body->write('{"broken":');
+
+        $response = $app->handle(
+            HelperFactory::createRequest('POST', '/site/post', ['Content-Type' => 'application/json'])
+                ->withBody($body),
+        );
+
+        self::assertSame(
+            400,
+            $response->getStatusCode(),
+            'Rejected body must be rendered as a client error.',
+        );
+        self::assertSame(
+            '',
+            $response->getHeaderLine('Set-Cookie'),
+            'Error response must not carry the session cookie of the previous visitor.',
+        );
+        self::assertSame(
+            '',
+            $app->session->getId(),
+            "Session 'ID' of the previous visitor must be cleared.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testRejectedBodyKeepsSessionOfCurrentVisitor(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $sessionName = $this->sessionName();
+
+        $app->handle(
+            HelperFactory::createRequest('GET', 'site/setflash')->withCookieParams([$sessionName => 'visitor-a']),
+        );
+        $app->finalize();
+
+        $body = HelperFactory::createStream();
+
+        $body->write('{"broken":');
+
+        $response = $app->handle(
+            HelperFactory::createRequest('POST', '/site/post', ['Content-Type' => 'application/json'])
+                ->withBody($body)
+                ->withCookieParams([$sessionName => 'visitor-b']),
+        );
+
+        self::assertSame(
+            400,
+            $response->getStatusCode(),
+            'Rejected body must be rendered as a client error.',
+        );
+        self::assertSame(
+            'visitor-b',
+            $app->session->getId(),
+            "Session 'ID' must come from the cookie of the failed request.",
+        );
+        self::assertStringNotContainsString(
+            'visitor-a',
+            $response->getHeaderLine('Set-Cookie'),
+            'Error response must not carry the session cookie of the previous visitor.',
+        );
     }
 
     /**

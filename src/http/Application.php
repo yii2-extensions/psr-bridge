@@ -151,6 +151,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private bool $requestAttached = false;
     /**
+     * Indicates that {@see prepareForRequest()} isolated the PHP session state for the request being handled.
+     */
+    private bool $sessionIsolated = false;
+    /**
      * Registers the {@see requestScopedSingletons} again for each request and validates them.
      */
     private readonly RequestScopedSingletons $singletons;
@@ -414,12 +418,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
 
             $this->attachRequestForErrorHandling($request);
+            $this->isolateSessionForErrorHandling();
 
             return $this->terminate($this->handleError($e));
         } finally {
             $this->endResponse = null;
             $this->handling = false;
             $this->requestAttached = false;
+            $this->sessionIsolated = false;
         }
     }
 
@@ -550,6 +556,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
         try {
             $this->syncSessionIdFromRequestCookies();
+
+            $this->sessionIsolated = true;
 
             if ($this->useSession) {
                 $this->openSessionFromRequestCookies();
@@ -819,6 +827,34 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->state = self::STATE_END;
 
         return $response;
+    }
+
+    /**
+     * Isolates PHP session state when the request failed before {@see prepareForRequest()} did.
+     *
+     * PHP keeps the session `ID` of the previous request until {@see syncSessionIdFromRequestCookies()} replaces it,
+     * so an error rendered without it would read, and send the cookie of, the previous visitor's session. The `ID` of
+     * the request cookie is applied when it can be read; an empty `ID` is applied otherwise.
+     */
+    private function isolateSessionForErrorHandling(): void
+    {
+        if ($this->sessionIsolated) {
+            return;
+        }
+
+        try {
+            $this->syncSessionIdFromRequestCookies();
+        } catch (Throwable) {
+            // the request or its cookies cannot be read; the original error is the one to render.
+            $session = $this->session;
+
+            $session->close();
+
+            $_SESSION = [];
+
+            $session->setId('');
+            $session->setHasSessionId(false);
+        }
     }
 
     /**

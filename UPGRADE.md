@@ -2,45 +2,24 @@
 
 ## 0.6.0
 
-- `yii2\extensions\psrbridge\http\Request` reads only the PSR-7 request attached with `setPsr7Request()`, which
-  `Application::handle()` does for every request. Without one it no longer behaves as `yii\web\Request`:
-  `getBodyParams()`, `getContentType()`, `getCookies()`, `getHeaders()`, `getIsSecureConnection()`, `getMethod()`,
-  `getParsedBody()`, `getQueryParams()`, `getQueryString()`, `getRawBody()`, `getRemoteHost()`, `getRemoteIP()`,
-  `getScriptUrl()` (unless `scriptUrl` is configured), `getServerName()`, `getServerParams()`, `getServerPort()`,
-  `getUploadedFiles()`, `getUrl()`, `resolve()` and `validateCsrfToken()`, and every getter built on them, throw
-  `yii\base\InvalidConfigException` instead of reading `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE` or `php://input`. Code
-  that reads the bridge request outside `handle()`, such as a test that builds the component directly, must attach a
-  request first; under PHP-FPM use the [README entry script](README.md#quick-start), which builds it with
-  `ServerRequestCreator::createFromGlobals()`.
-- `yii2\extensions\psrbridge\http\UploadedFile` no longer reads `$_FILES`: `getInstance()`, `getInstanceByName()`,
-  `getInstances()` and `getInstancesByName()` throw `yii\base\InvalidConfigException` until a PSR-7 request is attached.
-  `fullPath` is kept: `UploadedFileCreator` now reads `full_path` from the file specification and carries it in a
-  `creator\FullPathUploadedFile`, so it is also filled in the FrankenPHP worker and PHP-FPM paths, where it used to be
-  `null`. It stays `null` for a PSR-7 uploaded file built by another library, and under RoadRunner, whose worker does
-  not receive a full path. Code that compares the class of the uploaded files returned by `createFromGlobals()` must
-  expect the wrapper.
-- `Request::setRawBody()` and `Request::setBodyParams()` called before a request is attached no longer define what the
-  body getters return; attach a PSR-7 request that carries the body, then override it with `setBodyParams()`.
-- The `exception\Message` cases shared by `RangeStream` and `ContentStream` are renamed, with the same text:
-  `RANGE_STREAM_READ_LENGTH_INVALID` to `STREAM_READ_LENGTH_INVALID`, `RANGE_STREAM_SEEK_MODE_INVALID` to
-  `STREAM_SEEK_MODE_INVALID`, and `RANGE_STREAM_UNAVAILABLE` to `STREAM_UNAVAILABLE`.
-- `Request::setPsr7Request()` keeps the request attached, with its body unparsed, when a body parser throws. The
-  exception still propagates; code that relied on the request staying unattached after the failure must not.
-- The response reads the cookie validation settings from the `request` component when it is converted, as
-  `yii\web\Response` does, so the copies are removed: `Response::$cookieValidationKey`,
-  `Response::$enableCookieValidation`, `Application::$syncCookieValidation` and the hook
-  `Application::syncCookieValidationState()`. Remove them from the configuration and from subclasses, and configure
-  `cookieValidationKey` and `enableCookieValidation` only on the `request` component. A response can no longer sign with
-  settings that differ from the request's; to send unsigned cookies, set `enableCookieValidation` to `false` on the
-  request. An application that kept request validation enabled without a key and set `syncCookieValidation` to `false`
-  now fails with `yii\base\InvalidConfigException` when a response is converted: configure the key, or disable
-  validation on the request. `ResponseAdapter::toPsr7()` now takes both settings as arguments, and a response returned
-  by an action is signed with the request's settings in every case.
-- `Application::$gcInterval` defaults to `10`, so `clean()` no longer collects reference cycles after every request. An
-  unreachable object in a reference cycle can stay alive for up to ten more requests: its destructor runs later, and a
-  connection, lock or file handle it holds stays open until then. `clean()` still collects sooner when allocated memory
-  grew by 8 MiB since the last collection or reached the recycle threshold. Set `gcInterval` to `1` for the previous
-  behavior.
+- `http\Request` reads only the PSR-7 request attached with `setPsr7Request()`, which `Application::handle()` does for
+  every request. Without one, its getters, `resolve()` and `validateCsrfToken()` throw `yii\base\InvalidConfigException`
+  instead of reading PHP globals. Attach a request before using the component outside `handle()`, for example in tests.
+- `http\UploadedFile` no longer reads `$_FILES`: the `getInstance*()` lookups throw `yii\base\InvalidConfigException`
+  until a PSR-7 request is attached. `createFromGlobals()` wraps a file that has a `full_path` in
+  `creator\FullPathUploadedFile`; do not compare the class of the files it returns.
+- Call `Request::setRawBody()` and `Request::setBodyParams()` after the request is attached; a value set before is not
+  used.
+- `Request::setPsr7Request()` keeps the request attached when a body parser throws. The exception still propagates.
+- `Response::$cookieValidationKey`, `Response::$enableCookieValidation`, `Application::$syncCookieValidation` and
+  `Application::syncCookieValidationState()` are removed: the response signs cookies with the settings of the `request`
+  component. Remove them from the configuration and from subclasses, and configure both settings on `request` only.
+  `ResponseAdapter::toPsr7()` takes both settings as arguments.
+- `Application::$gcInterval` defaults to `10`: `clean()` collects reference cycles on every tenth request, so the
+  destructor of an object in a cycle can run up to ten requests later. Set it to `1` for the previous behavior.
+- Three `exception\Message` cases are renamed, with the same text: `RANGE_STREAM_READ_LENGTH_INVALID` to
+  `STREAM_READ_LENGTH_INVALID`, `RANGE_STREAM_SEEK_MODE_INVALID` to `STREAM_SEEK_MODE_INVALID`, and
+  `RANGE_STREAM_UNAVAILABLE` to `STREAM_UNAVAILABLE`.
 
 ## 0.5.0
 
