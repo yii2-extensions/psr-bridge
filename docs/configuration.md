@@ -77,6 +77,23 @@ Only components whose loaded instances are safe to reuse belong in `persistentCo
 wildcard patterns as well as exact IDs. Exclude `request`, `response`, `errorHandler`, `session`, and `user`. Defaults
 retain `db` and `cache`. Reinitialization uses the original constructor config for other components.
 
+A `yii\web\UrlManager` can be listed too, which saves building its rules again for every request:
+
+```php
+$config['persistentComponents'] = ['db', 'cache', 'urlManager'];
+```
+
+Before each request the bridge restores the host info, base URL, script URL, rules and rule cache the instance had when
+it was created. A URL part the config does not set is therefore read from the current request again, and rules added
+with `addRules()`, by an action or by a bootstrap component, do not accumulate or create URLs in a later request. This
+applies to every listed `yii\web\UrlManager`, subclasses included, whatever its component ID.
+
+Nothing else is restored. A change to another public property, such as `suffix`, or to a rule object persists, and so
+does any state that a subclass or a custom rule class adds. A value computed when the instance is created stays the same
+until the worker stops: `'baseUrl' => '@web'` keeps the path of the request that created it. Keep `cache` in the list as
+well, because the URL manager holds the cache component it resolved first. List the ID in the constructor config: an
+instance that was already in use when its ID was added is restored to the state it had at that point.
+
 The application `language`, `sourceLanguage` and time zone return to their worker values before each request: the values
 present before the first request, then the constructor config. A value an action sets for one visitor does not reach the
 next request. Other application properties changed during a request persist unless the config lists them.

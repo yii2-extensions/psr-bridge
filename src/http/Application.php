@@ -24,7 +24,7 @@ use yii\data\BaseDataProvider;
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
 use yii\helpers\ArrayHelper;
-use yii\web\IdentityInterface;
+use yii\web\{IdentityInterface, UrlManager};
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\exception\Message;
 
@@ -68,6 +68,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     private const GC_MEMORY_GROWTH = 8_388_608;
 
     /**
+     * Properties of `yii\web\UrlManager` that a request changes: the URL parts Yii reads from the request on first use,
+     * the rules, and the cache of the rules that created a URL.
+     */
+    private const URL_MANAGER_STATE = [
+        '_baseUrl',
+        '_hostInfo',
+        '_ruleCache',
+        '_scriptUrl',
+        'rules',
+    ];
+
+    /**
      * Flushes the logger during {@see finalize()} when set to `true`.
      */
     public bool $flushLogger = true;
@@ -83,7 +95,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Lists component IDs that should stay alive across requests in long-running workers.
      *
-     * Keep request-sensitive components (such as `request` or `response`) out of this list.
+     * Keep request-sensitive components (such as `request` or `response`) out of this list. A `yii\web\UrlManager` can
+     * be listed: before each request the bridge restores the host info, base URL, script URL, rules and rule cache it
+     * had when it was created.
      *
      * @var array<int, string>
      */
@@ -198,6 +212,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Indicates that cleanup failed during {@see finalize()}, so {@see clean()} asks for a worker recycle.
      */
     private bool $tainted = false;
+    /**
+     * Values of {@see URL_MANAGER_STATE} that each persistent URL manager had when it was created, indexed by property;
+     * `null` until one is created.
+     *
+     * @var WeakMap<UrlManager, array<string, mixed>>|null
+     */
+    private WeakMap|null $urlManagerBaselines = null;
     /**
      * Component IDs that belong to the worker: registered before the first request or defined by the config.
      *
@@ -381,7 +402,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Returns the component and records the event handlers a persistent component has when it is created.
+     * Returns the component and records the event handlers a persistent component has when it is created, and the URL
+     * state when it is a URL manager.
      *
      * @param string $id Component ID.
      * @param bool $throwException Whether to throw when `$id` is not registered.
@@ -402,6 +424,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             && $this->isPersistentComponent($id)
         ) {
             $this->eventBaselines[$component] = $this->eventTables($component);
+
+            if ($component instanceof UrlManager) {
+                $this->urlManagerBaselines ??= new WeakMap();
+                $this->urlManagerBaselines[$component] = $this->urlManagerState($component);
+            }
         }
 
         return $component;
@@ -590,6 +617,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     protected function prepareForRequest(ServerRequestInterface $request): void
     {
         $this->restoreLocaleBaseline();
+        $this->restoreUrlManagerBaselines();
         $this->resetStaticCounters();
         $this->resetRequestScopedSingletons();
         $this->reinitializeApplication();
@@ -1102,6 +1130,21 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Restores the URL state every persistent URL manager had when it was created.
+     *
+     * Runs before each request instead of in {@see finalize()}, so it also covers a skipped or failed finalization and
+     * URLs created after it.
+     */
+    private function restoreUrlManagerBaselines(): void
+    {
+        foreach ($this->urlManagerBaselines ?? [] as $urlManager => $state) {
+            foreach ($state as $name => $value) {
+                (new ReflectionProperty(UrlManager::class, $name))->setValue($urlManager, $value);
+            }
+        }
+    }
+
+    /**
      * Rolls back transactions left open on loaded persistent database connections and logs each one as an error.
      *
      * A classic SAPI closes the connection when the request ends, which makes the database roll back. A persistent
@@ -1188,6 +1231,25 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         } catch (ExitException) {
             return $this->endRequest($response);
         }
+    }
+
+    /**
+     * Reads the values of {@see URL_MANAGER_STATE}.
+     *
+     * Yii keeps all of them but the rules in private properties, its getters fill an unset value from the current
+     * request, and it offers no way to empty the rule cache, hence the reflection.
+     *
+     * @return array<string, mixed> Values indexed by property name.
+     */
+    private function urlManagerState(UrlManager $urlManager): array
+    {
+        $state = [];
+
+        foreach (self::URL_MANAGER_STATE as $name) {
+            $state[$name] = (new ReflectionProperty(UrlManager::class, $name))->getValue($urlManager);
+        }
+
+        return $state;
     }
 
     /**
