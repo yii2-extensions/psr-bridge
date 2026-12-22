@@ -203,6 +203,48 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentComponentLoadedBeforeFirstRequestIsRebuiltOnceItStopsBeingPersistent(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'mailer' => ['class' => Component::class],
+                ],
+            ],
+        );
+
+        $app->persistentComponents = ['mailer'];
+
+        $mailer = new Component();
+
+        // instance the worker loads before its first request, for example to warm a connection.
+        $app->set('mailer', $mailer);
+        $app->get('mailer');
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $mailer,
+            $app->get('mailer'),
+            'Loaded persistent instance must be kept.',
+        );
+
+        $app->persistentComponents = [];
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertNotSame(
+            $mailer,
+            $app->get('mailer'),
+            'Removed ID must be rebuilt from its configured definition.',
+        );
+
+        $app->finalize();
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testPersistentComponentsArePreservedAcrossReinitialization(): void
     {
         $app = ApplicationFactory::stateless();
@@ -674,6 +716,37 @@ final class ApplicationReinitializationTest extends TestCase
             (new Widget())->getId(),
             "First automatic widget ID must be 'w0'.",
         );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReinitializationRestoresApplicationAliasWhenBasePathIsUnchanged(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $basePath = $app->getBasePath();
+
+        // alias an action changes for the current visitor only; the base path stays as configured.
+        Yii::setAlias('@app', '/changed');
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $basePath,
+            Yii::getAlias('@app'),
+            "Alias '@app' must point to the base path again.",
+        );
+        self::assertSame(
+            $basePath,
+            $app->getBasePath(),
+            'Base path must stay as configured.',
+        );
+
+        $app->finalize();
     }
 
     /**

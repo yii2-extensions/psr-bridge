@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: add `Application::$gcInterval` to space out the reference cycle collections that `clean()` forces after each request.
 - feat: restore the URL parts and rules of a URL manager listed in `persistentComponents` before each request, so it can be kept safely.
 - refactor!: read `Request` and `UploadedFile` only from the attached PSR-7 request, keep `fullPath`, move worker state resets to `worker` classes.
+- perf: run Yii's `preInit()` in full for the first request only and restore paths, aliases and time zone on later ones.
 
 ## 0.5.1 December 4, 2026
 

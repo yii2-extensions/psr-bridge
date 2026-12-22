@@ -138,6 +138,20 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private array $persistentPatterns = [];
     /**
+     * Configuration Yii prepared for the first request, with the paths, time zone and container taken out and the core
+     * components merged in; `null` until the first request, which runs Yii's own preparation in full.
+     *
+     * @var array<mixed>|null
+     */
+    private array|null $preparedConfig = null;
+    /**
+     * Base path and time zone the first request ended up with, and the `vendorPath` and `runtimePath` it applied;
+     * `null` marks a path the configuration left to its default.
+     *
+     * @var array{basePath: string, vendorPath: string|null, runtimePath: string|null, timeZone: string}|null
+     */
+    private array|null $preparedPaths = null;
+    /**
      * Indicates that {@see prepareForRequest()} reached the step that attaches the PSR-7 request being handled.
      */
     private bool $requestAttached = false;
@@ -429,10 +443,17 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Keeps loaded persistent components out of the configuration Yii is about to apply.
+     * Prepares the configuration Yii is about to apply, in full for the first request only.
      *
-     * Yii fills every missing core component ID with its default definition here, which would replace a loaded
-     * persistent core component, such as `formatter`, with a new default instance on every later request.
+     * The first request runs Yii's preparation, which resolves the paths on disk, registers their aliases, sets the time
+     * zone and merges the core components, and keeps the result. Later requests receive that result from
+     * {@see reinitializeApplication()} and only restore what a request can change: the path aliases, the vendor and
+     * runtime paths, the time zone, and the base path when it differs. A base path that is removed or points
+     * elsewhere after the first request is therefore not detected; restart the worker after a deployment.
+     *
+     * Loaded persistent components are kept out of the configuration in both cases: Yii fills every missing core
+     * component ID with its default definition, which would replace a loaded persistent core component, such as
+     * `formatter`, with a new default instance on every later request.
      *
      * @param array<mixed> $config Application configuration; modified in place.
      *
@@ -441,20 +462,45 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     // @phpstan-ignore missingType.return (Keep Yii's untyped extension point compatible with existing subclasses.)
     public function preInit(&$config)
     {
+        if ($this->preparedPaths !== null) {
+            $paths = $this->preparedPaths;
+
+            if ($this->getBasePath() === $paths['basePath']) {
+                Yii::setAlias('@app', $paths['basePath']);
+            } else {
+                $this->setBasePath($paths['basePath']);
+            }
+
+            if ($paths['vendorPath'] !== null) {
+                $this->setVendorPath($paths['vendorPath']);
+            }
+
+            if ($paths['runtimePath'] !== null) {
+                $this->setRuntimePath($paths['runtimePath']);
+            }
+
+            $this->setTimeZone($paths['timeZone']);
+
+            return;
+        }
+
+        $hasVendorPath = isset($config['vendorPath']);
+        $hasRuntimePath = isset($config['runtimePath']);
+
         parent::preInit($config);
+
+        $this->preparedConfig = $config;
+        $this->preparedPaths = [
+            'basePath' => $this->getBasePath(),
+            'vendorPath' => $hasVendorPath ? $this->getVendorPath() : null,
+            'runtimePath' => $hasRuntimePath ? $this->getRuntimePath() : null,
+            // the configured zone, `UTC` when PHP has no default one, or the zone the worker started with.
+            'timeZone' => $this->getTimeZone(),
+        ];
 
         // Yii always defines the core components at this point, so the list is never missing.
         if (isset($config['components']) && is_array($config['components'])) {
-            foreach ($config['components'] as $id => $_) {
-                // Yii exits when the error handler definition is missing, so it always keeps its definition.
-                if ($id === 'errorHandler') {
-                    continue;
-                }
-
-                if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
-                    unset($config['components'][$id]);
-                }
-            }
+            $config['components'] = $this->withoutLoadedPersistentComponents($config['components']);
         }
     }
 
@@ -696,25 +742,28 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Builds the configuration used to reinitialize the Yii application for a new request.
      *
-     * Reconfigures only request-scoped components after the first request and avoids reconfiguring
-     * the global Yii container after worker initialization.
+     * Starts from the configuration Yii prepared for the first request once there is one, so {@see preInit()} has
+     * nothing to merge again, and takes the loaded persistent components out of it. The first request receives the
+     * whole configuration, which {@see preInit()} filters after keeping it. The global Yii container is configured
+     * once, when the worker starts.
      *
      * @return array<mixed> Reinitialization configuration for {@see parent::__construct()}.
      */
     private function buildReinitializationConfig(): array
     {
-        $config = $this->config;
+        $config = $this->preparedConfig;
 
-        unset($config['container']);
+        if ($config === null) {
+            // the first request: `preInit()` keeps the prepared configuration before any definition is taken out.
+            $config = $this->config;
 
-        if (!isset($config['components']) || !is_array($config['components'])) {
+            unset($config['container']);
+
             return $config;
         }
 
-        foreach ($config['components'] as $id => $_) {
-            if (is_string($id) && $this->isPersistentComponent($id) && $this->has($id, true)) {
-                unset($config['components'][$id]);
-            }
+        if (isset($config['components']) && is_array($config['components'])) {
+            $config['components'] = $this->withoutLoadedPersistentComponents($config['components']);
         }
 
         return $config;
@@ -949,5 +998,30 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         } catch (ExitException) {
             return $this->endRequest($response);
         }
+    }
+
+    /**
+     * Removes the definitions of loaded persistent components, so applying the configuration keeps their instances.
+     *
+     * The error handler always keeps its definition: Yii exits when it is missing.
+     *
+     * @param array<mixed> $components Component definitions indexed by ID.
+     *
+     * @return array<mixed> Definitions Yii has to apply for the request.
+     */
+    private function withoutLoadedPersistentComponents(array $components): array
+    {
+        foreach ($components as $id => $_) {
+            if (
+                is_string($id)
+                && $id !== 'errorHandler'
+                && $this->isPersistentComponent($id)
+                && $this->has($id, true)
+            ) {
+                unset($components[$id]);
+            }
+        }
+
+        return $components;
     }
 }
