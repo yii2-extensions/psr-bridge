@@ -95,10 +95,11 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->gcInterval = 3;
-
-        // the first call always collects: allocated memory grew since the application was created.
+        // with the default interval the call collects whatever the memory usage is, so the calls below start counting
+        // from a known baseline.
         $app->clean();
+
+        $app->gcInterval = 3;
 
         $collected = [];
 
@@ -121,9 +122,10 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->gcInterval = 1000;
-
+        // collects with the default interval, which sets the memory baseline the growth is measured from.
         $app->clean();
+
+        $app->gcInterval = 1000;
 
         $withoutGrowth = $this->collectedByClean($app);
 
@@ -163,9 +165,10 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->gcInterval = 1000;
-
+        // collects with the default interval, which sets the memory baseline the growth is measured from.
         $app->clean();
+
+        $app->gcInterval = 1000;
 
         // one byte: any usage is above the threshold.
         $app->setMemoryLimit(1);
