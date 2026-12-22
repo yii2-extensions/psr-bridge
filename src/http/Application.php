@@ -75,9 +75,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Sets how many {@see clean()} calls pass between forced collections of reference cycles.
      *
      * The default `1` collects after every request. A higher value saves the cost of a collection on most requests;
-     * until the next one, an object that is part of a reference cycle, and any connection, lock or file handle it
-     * holds, outlives the request that created it. Whatever the value, {@see clean()} also collects when allocated
-     * memory grew by 8 MiB since the last collection or reached the recycle threshold. Values below `1` act as `1`.
+     * until the next one, an unreachable object that is part of a reference cycle, and any connection, lock or file
+     * handle it holds, stays alive. Whatever the value, {@see clean()} also collects when allocated memory grew by
+     * 8 MiB since the last collection or reached the recycle threshold. Values below `1` act as `1`.
      */
     public int $gcInterval = 1;
     /**
