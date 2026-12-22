@@ -324,11 +324,14 @@ final class ApplicationMemoryTest extends TestCase
         }
 
         $gcStatsBefore = gc_status();
-        $memoryBefore = memory_get_usage(true);
+
+        // allocated bytes, not the memory obtained from the system: that one moves in whole 2 MiB chunks, so a
+        // single chunk taken while collecting would look like growth although the cycles were freed.
+        $memoryBefore = memory_get_usage();
 
         $app->clean();
 
-        $memoryAfter = memory_get_usage(true);
+        $memoryAfter = memory_get_usage();
         $gcStatsAfter = gc_status();
 
         gc_enable();
@@ -337,7 +340,7 @@ final class ApplicationMemoryTest extends TestCase
 
         if ($shouldCollectCycles) {
             self::assertGreaterThan(0, $cyclesCollected, $assertionMessage);
-            self::assertLessThanOrEqual(1_048_576, $memoryAfter - $memoryBefore, $assertionMessage);
+            self::assertLessThan($memoryBefore, $memoryAfter, $assertionMessage);
         }
 
         ini_set('memory_limit', $originalLimit);
