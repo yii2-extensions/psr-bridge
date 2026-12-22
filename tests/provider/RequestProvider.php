@@ -795,6 +795,7 @@ final class RequestProvider
             ],
         ];
     }
+
     /**
      * @return array<string, array{Closure(Request): mixed}>
      */
@@ -827,7 +828,6 @@ final class RequestProvider
             'validateCsrfToken' => [static fn(Request $request): mixed => $request->validateCsrfToken()],
         ];
     }
-
 
     /**
      * @return array<

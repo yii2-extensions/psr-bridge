@@ -209,17 +209,17 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         return [
             ...parent::coreComponents(),
             'errorHandler' => [
-                    'class' => ErrorHandler::class,
-                ],
-                'request' => [
-                    'class' => Request::class,
-                ],
-                'response' => [
-                    'class' => Response::class,
-                ],
-                'session' => [
-                    'class' => Session::class,
-                ],
+                'class' => ErrorHandler::class,
+            ],
+            'request' => [
+                'class' => Request::class,
+            ],
+            'response' => [
+                'class' => Response::class,
+            ],
+            'session' => [
+                'class' => Session::class,
+            ],
         ];
     }
 

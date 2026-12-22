@@ -173,6 +173,7 @@ final class ApplicationErrorHandlerTest extends TestCase
             'Upload of the first request must be dropped.',
         );
     }
+
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
