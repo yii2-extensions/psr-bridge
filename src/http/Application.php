@@ -845,15 +845,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         try {
             $this->syncSessionIdFromRequestCookies();
         } catch (Throwable) {
-            // the request or its cookies cannot be read; the original error is the one to render.
-            $session = $this->session;
-
-            $session->close();
-
+            // the request or its cookies cannot be read after the session was closed; the original error is the one
+            // to render.
             $_SESSION = [];
 
-            $session->setId('');
-            $session->setHasSessionId(false);
+            $this->session->setId('');
+            $this->session->setHasSessionId(false);
         }
     }
 

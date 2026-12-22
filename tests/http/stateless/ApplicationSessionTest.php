@@ -333,6 +333,14 @@ final class ApplicationSessionTest extends TestCase
             $_SESSION,
             'Session data of the previous visitor must be cleared.',
         );
+
+        // a SAPI that fills the superglobals, as the FrankenPHP worker does, must not make the session report an `ID`.
+        $_COOKIE = [$sessionName => 'visitor-b'];
+
+        self::assertFalse(
+            $app->session->getHasSessionId(),
+            "Session must not report an 'ID' taken from the request.",
+        );
     }
 
     /**
