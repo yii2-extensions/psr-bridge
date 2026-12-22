@@ -146,6 +146,63 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPersistentComponentEntryChangedThroughReferenceAppliesToNextRequest(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'mailer' => ['class' => Component::class],
+                    'queueMain' => ['class' => Component::class],
+                ],
+            ],
+        );
+
+        $entry = 'mailer';
+
+        // the list holds a reference, so the entry changes without the list being assigned again.
+        $app->persistentComponents = [&$entry];
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $mailer = $app->get('mailer');
+        $queue = $app->get('queueMain');
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $mailer,
+            $app->get('mailer'),
+            'Listed ID must keep the loaded instance.',
+        );
+        self::assertNotSame(
+            $queue,
+            $app->get('queueMain'),
+            'Unlisted component must be created again.',
+        );
+
+        $queue = $app->get('queueMain');
+
+        $entry = 'queue*';
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertNotSame(
+            $mailer,
+            $app->get('mailer'),
+            'Replaced entry must stop keeping the instance.',
+        );
+        self::assertSame(
+            $queue,
+            $app->get('queueMain'),
+            'New entry must keep the loaded instance.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testPersistentComponentsArePreservedAcrossReinitialization(): void
     {
         $app = ApplicationFactory::stateless();

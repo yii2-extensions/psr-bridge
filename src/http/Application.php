@@ -891,19 +891,19 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function isPersistentComponent(string $id): bool
     {
-        // the list is public, so it can change at any time; comparing an unchanged list does not walk it.
+        // the list is public, so it can change at any time.
         if ($this->indexedComponents !== $this->persistentComponents) {
-            $this->persistentIds = $this->persistentPatterns = [];
+            $this->indexedComponents = $this->persistentIds = $this->persistentPatterns = [];
 
-            foreach ($this->persistentComponents as $entry) {
+            // each entry is copied by value: assigning the list would keep an entry held by reference tied to it.
+            foreach ($this->persistentComponents as $key => $entry) {
+                $this->indexedComponents[$key] = $entry;
                 $this->persistentIds[$entry] = true;
 
                 if (strpbrk($entry, '*?[') !== false) {
                     $this->persistentPatterns[] = $entry;
                 }
             }
-
-            $this->indexedComponents = $this->persistentComponents;
         }
 
         if ($this->persistentIds[$id] ?? false) {
