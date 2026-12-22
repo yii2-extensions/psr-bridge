@@ -369,7 +369,7 @@ final class RangeResponseTest extends TestCase
             HelperFactory::createResponseFactory(),
             $factory ?? HelperFactory::createStreamFactory(),
             new Security(),
-        ))->toPsr7();
+        ))->toPsr7(false);
     }
 
     private function emit(ResponseInterface $response, bool $body = true, int $buffer = 2): string

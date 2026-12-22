@@ -171,7 +171,7 @@ final class ContentStream implements StreamInterface
     {
         if ($length < 0) {
             throw new RuntimeException(
-                Message::RANGE_STREAM_READ_LENGTH_INVALID->getMessage(),
+                Message::STREAM_READ_LENGTH_INVALID->getMessage(),
             );
         }
 
@@ -210,7 +210,7 @@ final class ContentStream implements StreamInterface
             SEEK_CUR => $this->position + $offset,
             SEEK_END => $size + $offset,
             default => throw new RuntimeException(
-                Message::RANGE_STREAM_SEEK_MODE_INVALID->getMessage(),
+                Message::STREAM_SEEK_MODE_INVALID->getMessage(),
             ),
         };
 
@@ -273,7 +273,7 @@ final class ContentStream implements StreamInterface
     {
         if ($this->content === null) {
             throw new RuntimeException(
-                Message::RANGE_STREAM_UNAVAILABLE->getMessage(),
+                Message::STREAM_UNAVAILABLE->getMessage(),
             );
         }
 

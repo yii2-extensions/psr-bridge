@@ -726,15 +726,15 @@ final class WorkerBoundaryTest extends TestCase
         $app->finalize();
     }
 
-    public function testReplacementResponseKeepsExplicitValidationPolicyWhenSynchronizationIsDisabled(): void
+    public function testReplacementResponseReadsValidationPolicyFromRequestAtConversion(): void
     {
         $app = application(
             static function (): Response {
                 Yii::$app->session->open();
+                Yii::$app->request->enableCookieValidation = false;
 
-                return new Response(['format' => Response::FORMAT_RAW, 'enableCookieValidation' => false]);
+                return new Response(['format' => Response::FORMAT_RAW]);
             },
-            ['syncCookieValidation' => false]
         );
 
         $response = $app->handle(request());
@@ -742,7 +742,7 @@ final class WorkerBoundaryTest extends TestCase
         self::assertSame(
             $app->session->getId(),
             cookies($response)[$app->session->getName()] ?? null,
-            'Explicit validation policy must yield an unsigned cookie.',
+            'Policy set on the request during the action must yield an unsigned cookie.',
         );
 
         $app->finalize();

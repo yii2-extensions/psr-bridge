@@ -43,8 +43,10 @@ page is unknown. Do not substitute another PSR bridge's API or copy a full API c
 ## Bind requests and preserve isolation
 
 `http\Application` supplies bridge core components. Register PSR response and stream factories in its container
-configuration and supply a PSR-7/PSR-17 implementation. `Request::getPsr7Request()` requires an attached request; it
-does not create a PSR request from Yii data. A runtime can create requests or use `creator\ServerRequestCreator`.
+configuration and supply a PSR-7/PSR-17 implementation. The bridge `Request` and `UploadedFile` read only the PSR-7
+request that `handle()` attaches: before one is attached their request data getters and lookups throw
+`InvalidConfigException`, and they never read `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES` or `php://input`. A
+runtime can create requests or use `creator\ServerRequestCreator`, including under PHP-FPM.
 
 Reuse the application across requests, not request-sensitive component instances. `persistentComponents` defaults to
 `db` and `cache` and supports wildcard patterns. Keep request, response, error handler, session, and user out. Request
@@ -62,8 +64,8 @@ bridge closes an active session, empties `$_SESSION` and applies the current val
 missing or invalid input. Keep this path when overriding lifecycle hooks. A lazily opened session still belongs to the
 current request.
 
-Preserve request cookie validation, configure its secret key, and normally retain `syncCookieValidation=true` so
-response cookies are signed too. Disable native PHP session cookie emission before opening sessions. Syntax checks
+Preserve request cookie validation and configure its secret key; the response signs its cookies with the request's
+settings, read when it is converted. Disable native PHP session cookie emission before opening sessions. Syntax checks
 reject malformed IDs; `useStrictMode` handles well-formed unknown IDs through the chosen session handler. Lazy sessions
 can serve browser applications; do not disable CSRF or cookie validation just because eager opening is off.
 

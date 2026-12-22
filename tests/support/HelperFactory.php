@@ -69,6 +69,17 @@ final class HelperFactory
     }
 
     /**
+     * Creates a PSR-7 {@see ServerRequestInterface} instance from the current PHP globals, as a PHP-FPM entry script
+     * does.
+     *
+     * @return ServerRequestInterface PSR-7 server request instance.
+     */
+    public static function createRequestFromGlobals(): ServerRequestInterface
+    {
+        return self::createServerRequestCreator()->createFromGlobals();
+    }
+
+    /**
      * Creates a PSR-7 {@see ResponseInterface} instance.
      *
      * @param int $statusCode Response status code.

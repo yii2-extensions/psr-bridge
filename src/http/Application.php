@@ -6,45 +6,30 @@ namespace yii2\extensions\psrbridge\http;
 
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
-use ReflectionClass;
-use ReflectionProperty;
 use Throwable;
-use WeakMap;
 use Yii;
-use yii\base\{
-    Component,
-    Event,
-    ExitException,
-    InvalidArgumentException,
-    InvalidCallException,
-    InvalidConfigException,
-    Widget,
-};
-use yii\data\BaseDataProvider;
+use yii\base\{Component, ExitException, InvalidArgumentException, InvalidCallException, InvalidConfigException};
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
-use yii\helpers\ArrayHelper;
-use yii\web\{IdentityInterface, UrlManager};
-use yii\widgets\Pjax;
+use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\exception\Message;
+use yii2\extensions\psrbridge\worker\{
+    ComponentBaselines,
+    LocaleBaseline,
+    MemoryGuard,
+    OpenTransactions,
+    RequestScopedSingletons,
+    YiiInternals,
+};
 
-use function array_key_exists;
 use function array_keys;
-use function array_merge;
 use function array_shift;
 use function fnmatch;
-use function gc_collect_cycles;
 use function get_debug_type;
-use function ini_get;
 use function is_array;
-use function is_callable;
-use function is_object;
 use function is_string;
-use function memory_get_usage;
 use function preg_match;
-use function sscanf;
 use function strpbrk;
-use function strtoupper;
 
 /**
  * Handles PSR-7 requests with a stateless Yii application lifecycle.
@@ -63,35 +48,19 @@ use function strtoupper;
 class Application extends \yii\web\Application implements RequestHandlerInterface
 {
     /**
-     * Growth of allocated memory, in bytes, that makes {@see clean()} collect before {@see gcInterval} is reached.
-     */
-    private const GC_MEMORY_GROWTH = 8_388_608;
-
-    /**
-     * Properties of `yii\web\UrlManager` that a request changes: the URL parts Yii reads from the request on first use,
-     * the rules, and the cache of the rules that created a URL.
-     */
-    private const URL_MANAGER_STATE = [
-        '_baseUrl',
-        '_hostInfo',
-        '_ruleCache',
-        '_scriptUrl',
-        'rules',
-    ];
-
-    /**
      * Flushes the logger during {@see finalize()} when set to `true`.
      */
     public bool $flushLogger = true;
     /**
      * Sets how many {@see clean()} calls pass between forced collections of reference cycles.
      *
-     * The default `1` collects after every request. A higher value saves the cost of a collection on most requests;
-     * until the next one, an unreachable object that is part of a reference cycle, and any connection, lock or file
-     * handle it holds, stays alive. Whatever the value, {@see clean()} also collects when allocated memory grew by
-     * 8 MiB since the last collection or reached the recycle threshold. Values below `1` act as `1`.
+     * The default `10` saves the cost of a collection on nine of every ten requests; until the next one, an
+     * unreachable object that is part of a reference cycle, and any connection, lock or file handle it holds, stays
+     * alive. Set it to `1` to collect after every request. Whatever the value, {@see clean()} also collects when
+     * allocated memory grew by 8 MiB since the last collection or reached the recycle threshold. Values below `1` act
+     * as `1`.
      */
-    public int $gcInterval = 1;
+    public int $gcInterval = 10;
     /**
      * Lists component IDs that should stay alive across requests in long-running workers.
      *
@@ -123,12 +92,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public array $resetters = [];
     /**
-     * Controls whether cookie validation settings are synchronized between request and response.
-     *
-     * Set to `false` to skip request-to-response cookie validation key synchronization.
-     */
-    public bool $syncCookieValidation = true;
-    /**
      * Controls whether the session is opened before bootstrap and closed after it for each request.
      *
      * The bridge always isolates PHP session state between requests through {@see syncSessionIdFromRequestCookies()}:
@@ -140,30 +103,15 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Defines the application version string.
      */
-    public string $version = '0.5.0';
-
+    public string $version = '0.6.0';
     /**
-     * Counts {@see clean()} calls since the last forced collection of reference cycles.
+     * Event handlers and URL state the persistent components had when they were created.
      */
-    private int $cleanCalls = 0;
-    /**
-     * `container.singletons` definitions of the constructor config, indexed by singleton ID.
-     *
-     * @var array<mixed>
-     */
-    private readonly array $configuredSingletons;
+    private readonly ComponentBaselines $baselines;
     /**
      * Response selected by {@see end()} for the request being handled; `null` selects the `response` component.
      */
     private Response|null $endResponse = null;
-    /**
-     * Event handler tables that {@see cleanupEvents()} restores: empty ones for the application, whose behaviors and
-     * configured handlers are attached again for each request, and those each persistent component had when it was
-     * created.
-     *
-     * @var WeakMap<Component, array{array<mixed>, array<mixed>}>
-     */
-    private WeakMap $eventBaselines;
     /**
      * Indicates that a {@see handle()} call is running, so an overlapping call is rejected.
      */
@@ -179,19 +127,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private Response|null $lastResponse = null;
     /**
-     * Locale state captured before the first request and restored before each later one.
-     *
-     * @var array{language: string, sourceLanguage: string, timeZone: string}|null
+     * Language, source language and time zone the worker had before its first request.
      */
-    private array|null $localeBaseline = null;
+    private readonly LocaleBaseline $localeBaseline;
     /**
-     * Allocated memory, in bytes, right after the last forced collection of reference cycles.
+     * Collection policy and memory limit of the worker.
      */
-    private int $memoryAfterCollection = 0;
-    /**
-     * Caches the memory limit in bytes.
-     */
-    private int|null $memoryLimit = null;
+    private readonly MemoryGuard $memoryGuard;
     /**
      * Entries of {@see persistentComponents} as keys, to match an exact component ID without walking the list.
      *
@@ -205,20 +147,17 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private array $persistentPatterns = [];
     /**
-     * Indicates whether to recalculate the memory limit.
+     * Indicates that {@see prepareForRequest()} reached the step that attaches the PSR-7 request being handled.
      */
-    private bool $shouldRecalculateMemoryLimit = false;
+    private bool $requestAttached = false;
+    /**
+     * Registers the {@see requestScopedSingletons} again for each request and validates them.
+     */
+    private readonly RequestScopedSingletons $singletons;
     /**
      * Indicates that cleanup failed during {@see finalize()}, so {@see clean()} asks for a worker recycle.
      */
     private bool $tainted = false;
-    /**
-     * Values of {@see URL_MANAGER_STATE} that each persistent URL manager had when it was created, indexed by property;
-     * `null` until one is created.
-     *
-     * @var WeakMap<UrlManager, array<string, mixed>>|null
-     */
-    private WeakMap|null $urlManagerBaselines = null;
     /**
      * Component IDs that belong to the worker: registered before the first request or defined by the config.
      *
@@ -235,14 +174,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function __construct(private readonly array $config = [])
     {
-        $this->eventBaselines = new WeakMap();
-
-        // the application starts every request without handlers; the config replay attaches the configured ones.
-        $this->eventBaselines[$this] = [[], []];
-
-        $singletons = ArrayHelper::getValue($config, 'container.singletons', []);
-
-        $this->configuredSingletons = is_array($singletons) ? $singletons : [];
+        $this->localeBaseline = new LocaleBaseline();
+        $this->memoryGuard = new MemoryGuard();
+        $this->baselines = new ComponentBaselines($this);
+        $this->singletons = new RequestScopedSingletons($config);
 
         $this->bootstrapContainer();
     }
@@ -261,18 +196,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function clean(): bool
     {
-        if (
-            ++$this->cleanCalls >= $this->gcInterval
-            || memory_get_usage() - $this->memoryAfterCollection >= self::GC_MEMORY_GROWTH
-            || $this->isMemoryThresholdReached()
-        ) {
-            gc_collect_cycles();
-
-            $this->cleanCalls = 0;
-            $this->memoryAfterCollection = memory_get_usage();
-        }
-
-        return $this->tainted || $this->isMemoryThresholdReached();
+        return $this->memoryGuard->clean($this->gcInterval) || $this->tainted;
     }
 
     /**
@@ -282,10 +206,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function coreComponents(): array
     {
-        return array_merge(
-            parent::coreComponents(),
-            [
-                'errorHandler' => [
+        return [
+            ...parent::coreComponents(),
+            'errorHandler' => [
                     'class' => ErrorHandler::class,
                 ],
                 'request' => [
@@ -297,8 +220,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                 'session' => [
                     'class' => Session::class,
                 ],
-            ],
-        );
+        ];
     }
 
     /**
@@ -371,12 +293,15 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         } finally {
             try {
                 try {
+                    // the order of these steps is a contract: resetters run after the rollback, and event cleanup
+                    // runs last so it also removes the handlers the earlier steps attach. Each step receives the
+                    // application.
                     $this->runCleanupSteps(
                         [
                             fn(): null => $this->lastResponse?->closeStream(),
                             $this->rollBackOpenTransactions(...),
                             ...$this->resetters,
-                            $this->cleanupEvents(...),
+                            $this->baselines->restoreEvents(...),
                         ],
                     );
                 } finally {
@@ -418,17 +343,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $component = parent::get($id, $throwException);
 
-        if (
-            $component instanceof Component
-            && !isset($this->eventBaselines[$component])
-            && $this->isPersistentComponent($id)
-        ) {
-            $this->eventBaselines[$component] = $this->eventTables($component);
-
-            if ($component instanceof UrlManager) {
-                $this->urlManagerBaselines ??= new WeakMap();
-                $this->urlManagerBaselines[$component] = $this->urlManagerState($component);
-            }
+        if ($component instanceof Component && $this->isPersistentComponent($id)) {
+            $this->baselines->capture($component);
         }
 
         return $component;
@@ -441,13 +357,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function getMemoryLimit(): int
     {
-        if ($this->memoryLimit === null || $this->shouldRecalculateMemoryLimit) {
-            $this->memoryLimit = self::parseMemoryLimit($this->getSystemMemoryLimit());
-
-            $this->shouldRecalculateMemoryLimit = false;
-        }
-
-        return $this->memoryLimit;
+        return $this->memoryGuard->getMemoryLimit();
     }
 
     /**
@@ -498,15 +408,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             throw $e;
         } catch (Throwable $e) {
             if (!$this->has('errorHandler')) {
-                $this->cleanupEvents();
+                $this->baselines->restoreEvents($this);
 
                 throw $e;
             }
+
+            $this->attachRequestForErrorHandling($request);
 
             return $this->terminate($this->handleError($e));
         } finally {
             $this->endResponse = null;
             $this->handling = false;
+            $this->requestAttached = false;
         }
     }
 
@@ -555,13 +468,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function setMemoryLimit(int $limit): void
     {
-        if ($limit <= 0) {
-            $this->shouldRecalculateMemoryLimit = true;
-            $this->memoryLimit = null;
-        } else {
-            $this->memoryLimit = $limit;
-            $this->shouldRecalculateMemoryLimit = false;
-        }
+        $this->memoryGuard->setMemoryLimit($limit);
     }
 
     /**
@@ -616,20 +523,30 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function prepareForRequest(ServerRequestInterface $request): void
     {
-        $this->restoreLocaleBaseline();
-        $this->restoreUrlManagerBaselines();
-        $this->resetStaticCounters();
-        $this->resetRequestScopedSingletons();
+        // the order of these steps is a contract: each one relies on what the earlier ones restored or rebuilt.
+        $this->localeBaseline->restore($this);
+        $this->baselines->restoreUrlManagers();
+
+        YiiInternals::resetStaticCounters();
+
+        // registered again before the application is rebuilt, so the error handler and the application behaviors
+        // built there receive the instances of the current request. On the first request Yii has not applied the
+        // config yet, so the list is read from it when it is there.
+        $this->singletons->reset($this->config['requestScopedSingletons'] ?? $this->requestScopedSingletons);
+
         $this->reinitializeApplication();
-        $this->validateRequestScopedSingletons();
+
+        // validated after the application is rebuilt, so the error handler of the current request renders a failure.
+        $this->singletons->validate($this->requestScopedSingletons);
+
         $this->resetUploadedFilesState();
         $this->resetRequestState();
         $this->prepareErrorHandler();
-        $this->attachPsrRequest($request);
 
-        if ($this->syncCookieValidation) {
-            $this->syncCookieValidationState();
-        }
+        // set first: a request whose body cannot be parsed is still attached when `setPsr7Request()` throws.
+        $this->requestAttached = true;
+
+        $this->attachPsrRequest($request);
 
         try {
             $this->syncSessionIdFromRequestCookies();
@@ -681,7 +598,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         if ($this->workerComponentIds === null) {
             $this->workerComponentIds = [];
 
-            foreach ([...$registeredIds, ...array_keys($this->getComponents())] as $id) {
+            $ids = [
+                ...$registeredIds,
+                ...array_keys($this->getComponents()),
+            ];
+
+            foreach ($ids as $id) {
                 $this->workerComponentIds[(string) $id] = true;
             }
         }
@@ -707,25 +629,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Synchronizes cookie validation settings between request and response.
-     */
-    protected function syncCookieValidationState(): void
-    {
-        $request = $this->request;
-        $response = $this->response;
-
-        $response->cookieValidationKey = $request->cookieValidationKey;
-        $response->enableCookieValidation = $request->enableCookieValidation;
-    }
-
-    /**
      * Isolates PHP session state for the current request without opening the session.
      *
      * Runs for every request, regardless of {@see useSession}: closes a session left active by a previous request,
-     * empties `$_SESSION` and applies the session `ID` from the request cookie, or an empty `ID` when the request carries no session cookie, so
-     * a later `session_start()` resumes the current visitor's session or creates a new one. Request cookies are read
-     * only when the session cookie is present. A malformed cookie value (not a `string`, or not accepted by PHP as a
-     * session `ID`) is discarded and an empty `ID` is applied instead, so the session starts with a new `ID`.
+     * empties `$_SESSION` and applies the session `ID` from the request cookie, or an empty `ID` when the request
+     * carries no session cookie, so a later `session_start()` resumes the current visitor's session or creates a new
+     * one. Request cookies are read only when the session cookie is present. A malformed cookie value (not a `string`,
+     * or not accepted by PHP as a session `ID`) is discarded and an empty `ID` is applied instead, so the session
+     * starts with a new `ID`.
      */
     protected function syncSessionIdFromRequestCookies(): void
     {
@@ -737,6 +648,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $_SESSION = [];
 
         $sessionName = $session->getName();
+
         $sessionId = '';
 
         if (isset($this->request->getPsr7Request()->getCookieParams()[$sessionName])) {
@@ -767,25 +679,42 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function terminate(Response $response): ResponseInterface
     {
-        if ($response !== $this->response) {
-            if ($this->syncCookieValidation) {
-                $response->cookieValidationKey = $this->request->cookieValidationKey;
-                $response->enableCookieValidation = $this->request->enableCookieValidation;
-            }
+        if ($response !== $this->response && $this->has('session', true)) {
+            $name = $this->session->getName();
+            $cookie = $this->response->cookies->get($name);
 
-            if ($this->has('session', true)) {
-                $name = $this->session->getName();
-                $cookie = $this->response->cookies->get($name);
-
-                if ($cookie !== null && $response->cookies->get($name) === null) {
-                    $response->cookies->add($cookie);
-                }
+            if ($cookie !== null && $response->cookies->get($name) === null) {
+                $response->cookies->add($cookie);
             }
         }
 
         $this->lastResponse = $response;
 
         return $response->getPsr7Response();
+    }
+
+    /**
+     * Attaches the PSR-7 request when the request failed before {@see prepareForRequest()} did.
+     *
+     * Error rendering and log targets read the `request` component, which holds no PSR-7 request at that point and
+     * throws on every read. The uploaded file state of the previous request is dropped first. A failure here, such as
+     * a missing `request` component or a body the parsers reject, is discarded so the original error is the one
+     * rendered; `setPsr7Request()` keeps the request attached when its body cannot be parsed.
+     *
+     * @param ServerRequestInterface $request Request being handled.
+     */
+    private function attachRequestForErrorHandling(ServerRequestInterface $request): void
+    {
+        if ($this->requestAttached) {
+            return;
+        }
+
+        try {
+            $this->resetUploadedFilesState();
+            $this->attachPsrRequest($request);
+        } catch (Throwable) {
+            // the original error is the one to render.
+        }
     }
 
     /**
@@ -828,17 +757,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Restores the event handlers of the application and of persistent components, and removes every class-level
-     * handler.
-     */
-    private function cleanupEvents(): void
-    {
-        $this->restoreEventBaselines();
-
-        Event::offAll();
-    }
-
-    /**
      * Ends the request as Yii's `end()` does before sending, and returns the response to convert.
      *
      * Triggers {@see EVENT_AFTER_REQUEST} when the request has not reached it, then, unless the request already ended,
@@ -872,37 +790,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Reads the event handler tables of a component.
-     *
-     * Attaches the behaviors the component declares first, which Yii otherwise does on first use, so their handlers
-     * are part of the result. Yii keeps the tables in private properties and offers no way to list or replace them,
-     * hence the reflection.
-     *
-     * @return array{array<mixed>, array<mixed>} Handlers by event name, then handlers by wildcard pattern.
-     */
-    private function eventTables(Component $component): array
-    {
-        $component->ensureBehaviors();
-
-        /** @var array<mixed> $events */
-        $events = (new ReflectionProperty(Component::class, '_events'))->getValue($component);
-        /** @var array<mixed> $wildcards */
-        $wildcards = (new ReflectionProperty(Component::class, '_eventWildcards'))->getValue($component);
-
-        return [$events, $wildcards];
-    }
-
-    /**
-     * Returns the current PHP memory limit value.
-     *
-     * @return string Value returned by `ini_get('memory_limit')`.
-     */
-    private function getSystemMemoryLimit(): string
-    {
-        return ini_get('memory_limit');
-    }
-
-    /**
      * Handles an exception and returns the generated Yii response.
      *
      * Triggers {@see EVENT_AFTER_REQUEST} once in `STATE_AFTER_REQUEST`, whichever stage failed. An `ExitException`
@@ -932,18 +819,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         $this->state = self::STATE_END;
 
         return $response;
-    }
-
-    /**
-     * Checks whether allocated memory reached 90% of the configured limit.
-     *
-     * @return bool Whether allocated memory is at least 90% of {@see getMemoryLimit()}.
-     */
-    private function isMemoryThresholdReached(): bool
-    {
-        // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= $this->getMemoryLimit() * 0.9;
-        // @codeCoverageIgnoreEnd
     }
 
     /**
@@ -1016,159 +891,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Parses a PHP memory limit string into bytes.
-     *
-     * @param string $limit Memory limit value such as '-1', '256M', or '1024'.
-     * @return int Limit in bytes, or PHP_INT_MAX for '-1'.
-     */
-    private static function parseMemoryLimit(string $limit): int
-    {
-        if ($limit === '-1') {
-            // @codeCoverageIgnoreStart
-            return PHP_INT_MAX;
-            // @codeCoverageIgnoreEnd
-        }
-
-        $number = 0;
-        $suffix = null;
-
-        sscanf($limit, '%u%c', $number, $suffix);
-
-        if ($suffix !== null) {
-            $multipliers = [
-                'K' => 1024,
-                'M' => 1048576,
-                'G' => 1073741824,
-            ];
-
-            $suffix = strtoupper((string) $suffix);
-            $number = (int) $number * ($multipliers[$suffix] ?? 1);
-        }
-
-        return (int) $number;
-    }
-
-    /**
-     * Registers the {@see requestScopedSingletons} again so the instances of the previous request are dropped.
-     *
-     * Runs before the application is rebuilt, so the error handler and the application behaviors built there receive
-     * the instances of the current request. {@see validateRequestScopedSingletons()} reports invalid entries afterwards.
-     */
-    private function resetRequestScopedSingletons(): void
-    {
-        // on the first request Yii has not applied the config yet, so the list is read from it when it is there.
-        $ids = $this->config['requestScopedSingletons'] ?? $this->requestScopedSingletons;
-
-        $singletons = $this->configuredSingletons;
-
-        foreach (is_array($ids) ? $ids : [] as $id) {
-            if (is_string($id) && array_key_exists($id, $singletons)) {
-                Yii::$container->setSingletons([$id => $singletons[$id]]);
-            }
-        }
-    }
-
-    /**
-     * Resets the Yii static counters that derive automatic IDs, and the stack of widgets left open.
-     *
-     * Yii never resets them, so in a worker the first data provider of a later request would read `dp-1-page` instead
-     * of `page`, automatic widget IDs would drift from `w0`, and a widget left open by a failed render would stay on
-     * the stack. Yii marks these properties internal or private and offers no reset, hence the reflection.
-     */
-    private function resetStaticCounters(): void
-    {
-        (new ReflectionClass(BaseDataProvider::class))->setStaticPropertyValue('counter', 0);
-        (new ReflectionClass(Pjax::class))->setStaticPropertyValue('counter', 0);
-
-        $widget = new ReflectionClass(Widget::class);
-
-        $widget->setStaticPropertyValue('counter', 0);
-        $widget->setStaticPropertyValue('stack', []);
-    }
-
-    /**
-     * Restores the event handlers the application and its persistent components had before request code ran.
-     *
-     * Removes handlers attached during the request even when their event never fired, and brings back the handlers
-     * of behaviors and of the `on eventName` configuration that {@see cleanupEvents()} detached. The application also
-     * drops its behaviors, as it does when a classic request ends.
-     */
-    private function restoreEventBaselines(): void
-    {
-        foreach ($this->eventBaselines as $component => [$events, $wildcards]) {
-            (new ReflectionProperty(Component::class, '_events'))->setValue($component, $events);
-            (new ReflectionProperty(Component::class, '_eventWildcards'))->setValue($component, $wildcards);
-        }
-
-        // Yii then attaches the application's declared behaviors again on first use, with the config of that request.
-        (new ReflectionProperty(Component::class, '_behaviors'))->setValue($this, null);
-    }
-
-    /**
-     * Restores the language, source language, and time zone the worker had before its first request.
-     *
-     * Yii reapplies only the keys present in the constructor config, so a value changed during a request would
-     * otherwise survive into the next one when the config does not list it. Values set before the first request are
-     * the baseline; configured values are applied on top by {@see reinitializeApplication()}.
-     */
-    private function restoreLocaleBaseline(): void
-    {
-        if ($this->localeBaseline === null) {
-            $this->localeBaseline = [
-                'language' => $this->language,
-                'sourceLanguage' => $this->sourceLanguage,
-                'timeZone' => $this->getTimeZone(),
-            ];
-
-            return;
-        }
-
-        $this->language = $this->localeBaseline['language'];
-        $this->sourceLanguage = $this->localeBaseline['sourceLanguage'];
-
-        $this->setTimeZone($this->localeBaseline['timeZone']);
-    }
-
-    /**
-     * Restores the URL state every persistent URL manager had when it was created.
-     *
-     * Runs before each request instead of in {@see finalize()}, so it also covers a skipped or failed finalization and
-     * URLs created after it.
-     */
-    private function restoreUrlManagerBaselines(): void
-    {
-        foreach ($this->urlManagerBaselines ?? [] as $urlManager => $state) {
-            foreach ($state as $name => $value) {
-                (new ReflectionProperty(UrlManager::class, $name))->setValue($urlManager, $value);
-            }
-        }
-    }
-
-    /**
      * Rolls back transactions left open on loaded persistent database connections and logs each one as an error.
-     *
-     * A classic SAPI closes the connection when the request ends, which makes the database roll back. A persistent
-     * connection stays open, so the next request would otherwise run inside the previous visitor's transaction.
      */
     private function rollBackOpenTransactions(): void
     {
         foreach ($this->getComponents(false) as $id => $component) {
             if ($component instanceof Connection && $this->isPersistentComponent((string) $id)) {
-                $transaction = $component->getTransaction();
-
-                if ($transaction !== null) {
-                    Yii::error(
-                        "Rolling back a transaction left open on the persistent component '{$id}'.",
-                        __METHOD__,
-                    );
-
-                    // a nested transaction only releases its savepoint, so roll back until none is active.
-                    do {
-                        $transaction->rollBack();
-
-                        $transaction = $component->getTransaction();
-                    } while ($transaction !== null);
-                }
+                OpenTransactions::rollBack($component, $id);
             }
         }
     }
@@ -1230,52 +959,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             return $response;
         } catch (ExitException) {
             return $this->endRequest($response);
-        }
-    }
-
-    /**
-     * Reads the values of {@see URL_MANAGER_STATE}.
-     *
-     * Yii keeps all of them but the rules in private properties, its getters fill an unset value from the current
-     * request, and it offers no way to empty the rule cache, hence the reflection.
-     *
-     * @return array<string, mixed> Values indexed by property name.
-     */
-    private function urlManagerState(UrlManager $urlManager): array
-    {
-        $state = [];
-
-        foreach (self::URL_MANAGER_STATE as $name) {
-            $state[$name] = (new ReflectionProperty(UrlManager::class, $name))->getValue($urlManager);
-        }
-
-        return $state;
-    }
-
-    /**
-     * Checks that every entry of {@see requestScopedSingletons} can be created again for each request.
-     *
-     * Runs after the application is rebuilt, so a failure is rendered by the error handler of the current request.
-     *
-     * @throws InvalidConfigException when a listed ID is missing from the `container.singletons` config or is defined
-     * there as a prebuilt instance.
-     */
-    private function validateRequestScopedSingletons(): void
-    {
-        $singletons = $this->configuredSingletons;
-
-        $definitions = Yii::$container->getDefinitions();
-
-        foreach ($this->requestScopedSingletons as $id) {
-            // the container holds the definition as Yii registered it, whichever form the config used.
-            $definition = $definitions[$id] ?? null;
-
-            // a prebuilt instance is returned as the same object on every request, so it cannot be request-scoped.
-            if (!array_key_exists($id, $singletons) || (is_object($definition) && !is_callable($definition))) {
-                throw new InvalidConfigException(
-                    Message::REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED->getMessage($id),
-                );
-            }
         }
     }
 }

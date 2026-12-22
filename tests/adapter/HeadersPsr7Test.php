@@ -145,17 +145,6 @@ final class HeadersPsr7Test extends TestCase
         );
     }
 
-    #[Group('csrf-token')]
-    public function testReturnParentCsrfTokenFromHeaderWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertNull(
-            $request->getCsrfTokenFromHeader(),
-            "CSRF token from header should return parent implementation result when adapter is 'null'.",
-        );
-    }
-
     #[Group('headers')]
     public function testSecureHeadersAreFilteredWhenNotFromTrustedHost(): void
     {

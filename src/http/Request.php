@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\http;
 
 use Psr\Http\Message\{ServerRequestInterface, UploadedFileInterface};
+use Throwable;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\web\{CookieCollection, HeaderCollection, NotFoundHttpException};
 use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
+use yii2\extensions\psrbridge\creator\FullPathUploadedFile;
 use yii2\extensions\psrbridge\exception\Message;
 
 use function array_key_exists;
@@ -29,7 +31,11 @@ use function strtoupper;
 use const UPLOAD_ERR_OK;
 
 /**
- * Extends Yii request handling with PSR-7 request data.
+ * Reads Yii request data from an attached PSR-7 request.
+ *
+ * Attach a request with {@see setPsr7Request()} before reading request data. Until then, the getters this class
+ * overrides throw `InvalidConfigException`; none of them reads `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES` or
+ * `php://input`.
  *
  * {@see ServerRequestAdapter} PSR-7 to Yii request adapter.
  *
@@ -48,7 +54,7 @@ class Request extends \yii\web\Request
     public $cookieValidationKey = '';
 
     /**
-     * PSR-7 ServerRequestAdapter for bridging PSR-7 ServerRequestInterface with Yii Request component.
+     * Adapter of the attached PSR-7 request; `null` until {@see setPsr7Request()} is called.
      */
     private ServerRequestAdapter|null $adapter = null;
     /**
@@ -65,10 +71,12 @@ class Request extends \yii\web\Request
     private HeaderCollection|null $psrHeaders = null;
 
     /**
-     * Returns Basic credentials from the current Authorization header or current server parameters.
+     * Returns Basic credentials from the Authorization header, or from the `PHP_AUTH_USER` and `PHP_AUTH_PW` server
+     * parameters of the attached request.
      *
-     * When a PSR request is attached, fallback uses its `PHP_AUTH_USER` and `PHP_AUTH_PW` only, not worker globals.
      * Malformed Basic encoding or invalid UTF-8 yields `[null, null]`.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array{0: string|null, 1: string|null} Username and password.
      */
@@ -117,61 +125,55 @@ class Request extends \yii\web\Request
     /**
      * Returns parsed body parameters with a non-`null` configured method override removed from array bodies.
      *
-     * @throws InvalidConfigException when a fallback Yii parser definition is invalid.
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<mixed>|object Body parameters; absent or discarded scalar bodies become `[]`.
      */
     public function getBodyParams(): array|object
     {
-        if ($this->adapter !== null) {
-            if (is_array($this->bodyParams) && isset($this->bodyParams[$this->methodParam])) {
-                $bodyParams = $this->bodyParams;
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-                unset($bodyParams[$this->methodParam]);
+        if (is_array($this->bodyParams) && isset($this->bodyParams[$this->methodParam])) {
+            $bodyParams = $this->bodyParams;
 
-                return $bodyParams;
-            }
+            unset($bodyParams[$this->methodParam]);
 
-            return $this->bodyParams ?? $this->adapter->getBodyParams($this->methodParam);
+            return $bodyParams;
         }
 
-        return $this->normalizeParentBodyParams() ?? [];
+        return $this->bodyParams ?? $adapter->getBodyParams($this->methodParam);
     }
 
     /**
-     * Returns the current Content-Type header, falling back to Yii when no PSR request is attached.
+     * Returns the Content-Type header of the attached request.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string Header value, or an empty `string` when absent.
      */
     public function getContentType(): string
     {
-        if ($this->adapter !== null) {
-            $contentType = $this->getHeaders()->get('Content-Type');
+        $contentType = $this->getHeaders()->get('Content-Type');
 
-            return is_string($contentType) ? $contentType : '';
-        }
-
-        return parent::getContentType();
+        return is_string($contentType) ? $contentType : '';
     }
 
     /**
-     * Returns a read-only collection of current PSR cookies, or Yii's cookies without an attached request.
+     * Returns a read-only collection of the cookies of the attached request.
      *
      * Validated PSR cookies must contain a valid Yii signature and matching encoded cookie name.
      *
-     * @throws InvalidConfigException when cookie validation is enabled without a key.
+     * @throws InvalidConfigException when no PSR request has been attached, or when cookie validation is enabled
+     * without a key.
      *
      * @return CookieCollection Current request cookies.
      */
     public function getCookies(): CookieCollection
     {
-        if ($this->adapter !== null) {
-            $cookies = $this->adapter->getCookies($this->enableCookieValidation, $this->cookieValidationKey);
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
+        $cookies = $adapter->getCookies($this->enableCookieValidation, $this->cookieValidationKey);
 
-            return new CookieCollection($cookies, ['readOnly' => true]);
-        }
-
-        return parent::getCookies();
+        return new CookieCollection($cookies, ['readOnly' => true]);
     }
 
     /**
@@ -179,6 +181,8 @@ class Request extends \yii\web\Request
      *
      * This method uses {@see getHeaders()} to access the header collection and retrieves the value for
      * `csrfHeader`.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string|null CSRF token value from the request header, or `null` if not present.
      */
@@ -190,38 +194,31 @@ class Request extends \yii\web\Request
     }
 
     /**
-     * Retrieves HTTP headers from the current request, supporting PSR-7 and Yii fallback.
+     * Returns the headers of the attached request, without the proxy headers Yii does not trust.
      *
-     * Returns a {@see HeaderCollection} containing all HTTP headers extracted from the PSR-7 ServerRequestInterface if
-     * the adapter is set.
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return HeaderCollection Collection of HTTP headers for the current request.
      */
     public function getHeaders(): HeaderCollection
     {
-        if ($this->adapter !== null) {
-            if ($this->psrHeaders === null) {
-                $this->psrHeaders = $this->adapter->getHeaders();
-                $this->filterHeaders($this->psrHeaders);
-            }
-
-            return $this->psrHeaders;
+        if ($this->psrHeaders === null) {
+            $this->psrHeaders = ($this->adapter ?? $this->throwRequestNotAttached())->getHeaders();
+            $this->filterHeaders($this->psrHeaders);
         }
 
-        return parent::getHeaders();
+        return $this->psrHeaders;
     }
 
     /**
      * Resolves direct transport and trusted proxy headers from the attached request.
      *
+     * @throws InvalidConfigException when no PSR request has been attached.
+     *
      * @return bool
      */
     public function getIsSecureConnection()
     {
-        if ($this->adapter === null) {
-            return parent::getIsSecureConnection();
-        }
-
         $https = $this->getServerParam('HTTPS');
 
         if (
@@ -254,39 +251,35 @@ class Request extends \yii\web\Request
     }
 
     /**
-     * Retrieves the HTTP method for the current request, supporting PSR-7 and Yii fallback.
+     * Returns the HTTP method of the attached request, honoring a body or header method override.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string Resolved HTTP method for the current request.
      */
     public function getMethod(): string
     {
-        if ($this->adapter !== null) {
-            $methodOverride = $this->getHeaders()->get('X-Http-Method-Override');
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-            $request = $this->getPsr7Request()
-                ->withParsedBody($this->bodyParams ?? $this->adapter->getParsedBody())
-                ->withHeader('X-Http-Method-Override', is_string($methodOverride) ? $methodOverride : '');
+        $methodOverride = $this->getHeaders()->get('X-Http-Method-Override');
 
-            return (new ServerRequestAdapter($request))->getMethod($this->methodParam);
-        }
+        $request = $adapter->psrRequest
+            ->withParsedBody($this->bodyParams ?? $adapter->getParsedBody())
+            ->withHeader('X-Http-Method-Override', is_string($methodOverride) ? $methodOverride : '');
 
-        return parent::getMethod();
+        return (new ServerRequestAdapter($request))->getMethod($this->methodParam);
     }
 
     /**
-     * Returns the PSR parsed body, or normalized Yii body parameters without an attached request.
+     * Returns the parsed body of the attached request.
      *
-     * @throws InvalidConfigException when a fallback Yii parser definition is invalid.
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<mixed>|object|null Parsed body; absent or discarded scalar bodies yield `null`.
      */
     public function getParsedBody(): array|object|null
     {
-        if ($this->adapter !== null) {
-            return $this->adapter->getParsedBody();
-        }
-
-        return $this->normalizeParentBodyParams();
+        return ($this->adapter ?? $this->throwRequestNotAttached())->getParsedBody();
     }
 
     /**
@@ -300,140 +293,120 @@ class Request extends \yii\web\Request
      */
     public function getPsr7Request(): ServerRequestInterface
     {
-        if ($this->adapter === null) {
-            throw new InvalidConfigException(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
-        }
-
-        return $this->adapter->psrRequest;
+        return ($this->adapter ?? $this->throwRequestNotAttached())->psrRequest;
     }
 
     /**
      * Returns resolved Yii query parameters when non-empty, otherwise the attached PSR query parameters.
      *
-     * Without an attached request, delegates to Yii. Binding a replacement request clears resolved parameters.
+     * Binding a replacement request clears resolved parameters.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<mixed> Current query parameters.
      */
     public function getQueryParams(): array
     {
-        if ($this->adapter !== null) {
-            $parentParams = parent::getQueryParams();
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-            if ($parentParams !== []) {
-                return $parentParams;
-            }
+        $resolvedParams = parent::getQueryParams();
 
-            return $this->adapter->getQueryParams();
-        }
-
-        return parent::getQueryParams();
+        return $resolvedParams !== [] ? $resolvedParams : $adapter->getQueryParams();
     }
 
     /**
-     * Retrieves the query string from the current request, supporting PSR-7 and Yii fallback.
+     * Returns the query string of the attached request URI.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string Query string for the current request.
      */
     public function getQueryString(): string
     {
-        if ($this->adapter !== null) {
-            return $this->adapter->getQueryString();
-        }
-
-        return parent::getQueryString();
+        return ($this->adapter ?? $this->throwRequestNotAttached())->getQueryString();
     }
 
     /**
-     * Retrieves the raw body content from the current request, supporting PSR-7 and Yii fallback.
+     * Returns the raw body of the attached request.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string Raw body content for the current request.
      */
     public function getRawBody(): string
     {
-        if ($this->adapter !== null) {
-            return $this->adapter->getRawBody();
-        }
-
-        return parent::getRawBody();
+        return ($this->adapter ?? $this->throwRequestNotAttached())->getRawBody();
     }
 
     /**
-     * Retrieves the remote host name for the current request, supporting PSR-7 and Yii fallback.
+     * Returns the `REMOTE_HOST` server parameter of the attached request.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string|null Remote host name for the current request, or `null` if not available.
      */
     public function getRemoteHost(): string|null
     {
-        if ($this->adapter !== null) {
-            $remoteHost = $this->getServerParam('REMOTE_HOST');
+        $remoteHost = $this->getServerParam('REMOTE_HOST');
 
-            return is_string($remoteHost) ? $remoteHost : null;
-        }
-
-        return parent::getRemoteHost();
+        return is_string($remoteHost) ? $remoteHost : null;
     }
 
     /**
-     * Retrieves the remote IP address for the current request, supporting PSR-7 and Yii fallback.
+     * Returns the `REMOTE_ADDR` server parameter of the attached request when it is a valid IP address.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string|null Remote IP address for the current request, or `null` if not available or invalid.
      */
     public function getRemoteIP(): string|null
     {
-        if ($this->adapter !== null) {
-            $remoteIP = $this->getServerParam('REMOTE_ADDR');
+        $remoteIP = $this->getServerParam('REMOTE_ADDR');
 
-            if (is_string($remoteIP) === false) {
-                return null;
-            }
-
-            if (filter_var($remoteIP, FILTER_VALIDATE_IP) === false) {
-                return null;
-            }
-
-            return $remoteIP;
+        if (is_string($remoteIP) === false) {
+            return null;
         }
 
-        return parent::getRemoteIP();
+        if (filter_var($remoteIP, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+
+        return $remoteIP;
     }
 
     /**
-     * Returns the request script URL.
+     * Returns the configured script URL, otherwise the `SCRIPT_NAME` server parameter of the attached request.
      *
-     * @throws InvalidConfigException if unable to determine the entry script URL.
+     * @throws InvalidConfigException when no script URL is configured and no PSR request has been attached.
      *
-     * @return string Script URL for the current request.
+     * @return string Script URL for the current request, or an empty `string` when the request has no script name.
      */
     public function getScriptUrl(): string
     {
-        if ($this->adapter !== null) {
-            return $this->configuredScriptUrl ?? $this->getScriptName();
-        }
-
-        return parent::getScriptUrl();
+        return $this->configuredScriptUrl ?? $this->getScriptName();
     }
 
     /**
-     * Retrieves the server name for the current request, supporting PSR-7 and Yii fallback.
+     * Returns the `SERVER_NAME` server parameter of the attached request.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string|null Server name for the current request, or `null` if not available.
      */
     public function getServerName(): string|null
     {
-        if ($this->adapter !== null) {
-            $serverName = $this->getServerParam('SERVER_NAME');
+        $serverName = $this->getServerParam('SERVER_NAME');
 
-            return is_string($serverName) ? $serverName : null;
-        }
-
-        return parent::getServerName();
+        return is_string($serverName) ? $serverName : null;
     }
 
     /**
-     * Retrieves a server parameter by name from the current request, supporting PSR-7 and Yii fallback.
+     * Returns a server parameter of the attached request by name.
      *
      * @param string $name Name of the server parameter to retrieve.
      * @param mixed $default Default value to return if the parameter is not set.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return mixed Value of the server parameter, or the default value if not set.
      */
@@ -445,122 +418,111 @@ class Request extends \yii\web\Request
     }
 
     /**
-     * Retrieves server parameters from the current request, supporting PSR-7 and Yii fallback.
+     * Returns the server parameters of the attached request; `$_SERVER` is never read.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<mixed> Server parameters for the current request.
      */
     public function getServerParams(): array
     {
-        if ($this->adapter !== null) {
-            return $this->adapter->getServerParams();
-        }
-
-        // fallback to '$_SERVER' for non-PSR7 environments
-        return $_SERVER;
+        return ($this->adapter ?? $this->throwRequestNotAttached())->getServerParams();
     }
 
     /**
-     * Retrieves the server port number for the current request, supporting PSR-7 and Yii fallback.
+     * Returns the port from the first trusted port header that holds a valid one, otherwise the `SERVER_PORT` server
+     * parameter of the attached request.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return int|null Server port number, or `null` if unavailable.
      */
     public function getServerPort(): int|null
     {
-        if ($this->adapter !== null) {
-            $headers = $this->getHeaders();
+        $headers = $this->getHeaders();
 
-            foreach ($this->portHeaders as $portHeader) {
-                if ($headers->has($portHeader)) {
-                    $headerPort = $headers->get($portHeader);
+        foreach ($this->portHeaders as $portHeader) {
+            if ($headers->has($portHeader)) {
+                $headerPort = $headers->get($portHeader);
 
-                    if (is_string($headerPort)) {
-                        $ports = explode(',', $headerPort);
+                if (is_string($headerPort)) {
+                    $ports = explode(',', $headerPort);
 
-                        $firstPort = $ports[0];
+                    $firstPort = $ports[0];
 
-                        if (is_numeric($firstPort)) {
-                            $port = (int) $firstPort;
+                    if (is_numeric($firstPort)) {
+                        $port = (int) $firstPort;
 
-                            if ($port >= 1 && $port <= 65535) {
-                                return $port;
-                            }
+                        if ($port >= 1 && $port <= 65535) {
+                            return $port;
                         }
                     }
                 }
             }
-
-            $port = $this->getServerParam('SERVER_PORT');
-
-            return is_numeric($port) ? (int) $port : null;
         }
 
-        return parent::getServerPort();
+        $port = $this->getServerParam('SERVER_PORT');
+
+        return is_numeric($port) ? (int) $port : null;
     }
 
     /**
      * Converts attached PSR upload trees to bridge uploaded-file objects, preserving keys and nesting.
      *
      * Successful conversion detaches each PSR upload stream for Yii resource access. Failed uploads retain their
-     * error without accessing a stream. Returns `[]` when no PSR request is attached; it does not read `$_FILES`.
+     * error without accessing a stream. `$_FILES` is never read.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<mixed> Nested bridge uploaded files.
      */
     public function getUploadedFiles(): array
     {
-        if ($this->adapter !== null) {
-            return $this->convertPsr7ToUploadedFiles($this->adapter->getUploadedFiles());
-        }
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-        return [];
+        return $this->convertPsr7ToUploadedFiles($adapter->getUploadedFiles());
     }
 
     /**
-     * Retrieves the URL of the current request, supporting PSR-7 and Yii fallback.
+     * Returns the path and query string of the attached request URI.
      *
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string URL of the current request.
      */
     public function getUrl(): string
     {
-        if ($this->adapter !== null) {
-            return $this->adapter->getUrl();
-        }
-
-        return parent::getUrl();
+        return ($this->adapter ?? $this->throwRequestNotAttached())->getUrl();
     }
 
     /**
      * Resolves the route with Yii's URL manager and merges route parameters over PSR query parameters.
      *
-     * Without an attached request, delegates to Yii's route resolution.
-     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      * @throws NotFoundHttpException when the URL manager cannot resolve the request.
      *
      * @return array<mixed> Route and merged parameters as a two-element array.
      */
     public function resolve(): array
     {
-        if ($this->adapter !== null) {
-            /** @var array{0: string, 1: array<string, mixed>}|false $result*/
-            $result = Yii::$app->getUrlManager()->parseRequest($this);
+        $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-            if ($result !== false) {
-                [$route, $params] = $result;
+        /** @var array{0: string, 1: array<string, mixed>}|false $result*/
+        $result = Yii::$app->getUrlManager()->parseRequest($this);
 
-                $mergedParams = $params + $this->adapter->getQueryParams();
+        if ($result !== false) {
+            [$route, $params] = $result;
 
-                $this->setQueryParams($mergedParams);
+            $mergedParams = $params + $adapter->getQueryParams();
 
-                return [$route, $mergedParams];
-            }
+            $this->setQueryParams($mergedParams);
 
-            throw new NotFoundHttpException(
-                Yii::t('yii', Message::PAGE_NOT_FOUND->getMessage()),
-            );
+            return [$route, $mergedParams];
         }
 
-        return parent::resolve();
+        throw new NotFoundHttpException(
+            Yii::t('yii', Message::PAGE_NOT_FOUND->getMessage()),
+        );
     }
 
     /**
@@ -570,8 +532,6 @@ class Request extends \yii\web\Request
      */
     public function setBodyParams($values)
     {
-        parent::setBodyParams($values);
-
         $this->bodyParams = $values === null || is_array($values) || is_object($values) ? $values : [];
     }
 
@@ -582,9 +542,13 @@ class Request extends \yii\web\Request
      * Parses unparsed bodies with configured parsers or the urlencoded fallback. Scalar parser
      * results are discarded. Existing non-`null` parsed bodies, including `[]`, are preserved.
      *
+     * When a parser fails, the request is still bound, with only the urlencoded fallback applied to its body, and the
+     * failure propagates; the error handler can then read the request that caused it.
+     *
      * @param ServerRequestInterface $request Request to bind.
      *
      * @throws InvalidConfigException when a configured parser does not implement Yii's request parser contract.
+     * @throws Throwable when a configured parser rejects the body.
      */
     public function setPsr7Request(ServerRequestInterface $request): void
     {
@@ -592,10 +556,18 @@ class Request extends \yii\web\Request
 
         $this->psrHeaders = null;
         $this->bodyParams = null;
-        $this->adapter = new ServerRequestAdapter(
-            $request,
-            $this->parsers,
-        );
+
+        try {
+            $this->adapter = new ServerRequestAdapter(
+                $request,
+                $this->parsers,
+            );
+        } catch (Throwable $e) {
+            // the failure is rendered and logged from this request, so it stays readable with its body unparsed.
+            UploadedFile::setPsr7Adapter($this->adapter = new ServerRequestAdapter($request));
+
+            throw $e;
+        }
 
         UploadedFile::setPsr7Adapter($this->adapter);
     }
@@ -621,13 +593,14 @@ class Request extends \yii\web\Request
      *
      * @param string|null $clientSuppliedToken Client-supplied CSRF token.
      *
+     * @throws InvalidConfigException when no PSR request has been attached.
+     *
      * @return bool Whether the CSRF token or header is valid.
      */
     public function validateCsrfToken($clientSuppliedToken = null)
     {
         if (
-            $this->adapter !== null
-            && $this->enableCsrfValidation
+            $this->enableCsrfValidation
             && $this->validateCsrfHeaderOnly
             && in_array(strtoupper($this->getPsr7Request()->getMethod()), $this->csrfHeaderUnsafeMethods, true)
         ) {
@@ -678,6 +651,7 @@ class Request extends \yii\web\Request
     private function createUploadedFile(UploadedFileInterface $psrFile): UploadedFile
     {
         $error = $psrFile->getError();
+        $fullPath = $psrFile instanceof FullPathUploadedFile ? $psrFile->getFullPath() : null;
 
         if ($error !== UPLOAD_ERR_OK) {
             return new UploadedFile(
@@ -688,6 +662,7 @@ class Request extends \yii\web\Request
                     'tempName' => '',
                     'type' => $psrFile->getClientMediaType() ?? '',
                     'tempResource' => null,
+                    'fullPath' => $fullPath,
                 ],
             );
         }
@@ -702,6 +677,7 @@ class Request extends \yii\web\Request
                 'tempName' => $stream->getMetadata('uri') ?? '',
                 'type' => $psrFile->getClientMediaType() ?? '',
                 'tempResource' => $stream->detach(),
+                'fullPath' => $fullPath,
             ],
         );
     }
@@ -723,19 +699,16 @@ class Request extends \yii\web\Request
     }
 
     /**
-     * Normalizes the parent body parameters to the bridge's `array|object|null` contract.
+     * Fails a read of request data made before a PSR-7 request is attached.
      *
-     * Yii types {@see \yii\web\Request::getBodyParams()} as `mixed` because request parsers may return scalar values
-     * for valid scalar payloads; the bridge guarantees `array|object`, so scalar results are discarded.
+     * A method instead of an inline `throw`, so each reader pays only for a `null` check while a request is attached.
      *
-     * @throws InvalidConfigException if a registered parser does not implement RequestParserInterface.
-     *
-     * @return array<mixed>|object|null Parsed body parameters, or `null` when the parser yields a scalar value.
+     * @throws InvalidConfigException always.
      */
-    private function normalizeParentBodyParams(): array|object|null
+    private function throwRequestNotAttached(): never
     {
-        $bodyParams = parent::getBodyParams();
-
-        return is_array($bodyParams) || is_object($bodyParams) ? $bodyParams : null;
+        throw new InvalidConfigException(
+            Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage(),
+        );
     }
 }

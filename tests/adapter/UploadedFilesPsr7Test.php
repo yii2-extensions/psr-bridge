@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\adapter;
 
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use yii\web\UploadedFile;
+use yii2\extensions\psrbridge\creator\FullPathUploadedFile;
 use yii2\extensions\psrbridge\http\Request;
+use yii2\extensions\psrbridge\tests\provider\FullPathProvider;
 use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 /**
  * Unit tests for {@see Request} uploaded-file handling with the PSR-7 adapter.
+ *
+ * {@see FullPathProvider} for test case data providers.
  */
 #[Group('adapter')]
 #[Group('uploaded-files')]
@@ -334,6 +338,93 @@ final class UploadedFilesPsr7Test extends TestCase
 
             $this->assertUploadedFileProps($uploadedFile, $expectedUploadedFiles[$name]);
         }
+    }
+
+    #[DataProviderExternal(FullPathProvider::class, 'errors')]
+    public function testReturnUploadedFilesWithFullPathOnlyWhenPsr7FileCarriesIt(int $error): void
+    {
+        $request = new Request();
+
+        $request->setPsr7Request(
+            HelperFactory::createRequest('POST', '/upload')->withUploadedFiles(
+                [
+                    'decorated' => new FullPathUploadedFile(
+                        HelperFactory::createUploadedFile(
+                            'a.jpg',
+                            'image/jpeg',
+                            HelperFactory::createStream($this->createTmpFile()),
+                            $error,
+                            7,
+                        ),
+                        'album/2026/a.jpg',
+                    ),
+                    'plain' => HelperFactory::createUploadedFile(
+                        'b.jpg',
+                        'image/jpeg',
+                        HelperFactory::createStream($this->createTmpFile()),
+                        $error,
+                        7,
+                    ),
+                ],
+            ),
+        );
+
+        $uploadedFiles = $request->getUploadedFiles();
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $uploadedFiles['decorated'] ?? null,
+            'Decorated upload must be converted.',
+        );
+        self::assertSame(
+            'album/2026/a.jpg',
+            $uploadedFiles['decorated']->fullPath,
+            'Full path must be carried by the PSR-7 file.',
+        );
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $uploadedFiles['plain'] ?? null,
+            'Plain upload must be converted.',
+        );
+        self::assertNull(
+            $uploadedFiles['plain']->fullPath,
+            "A PSR-7 file without a full path must yield 'null'.",
+        );
+    }
+
+    public function testReturnUploadedFileWithFullPathFromGlobals(): void
+    {
+        $_FILES = [
+            'avatar' => [
+                'name' => 'me.png',
+                'type' => 'image/png',
+                'tmp_name' => $this->createTmpFile(),
+                'error' => UPLOAD_ERR_OK,
+                'size' => 0,
+                'full_path' => 'pictures/me.png',
+            ],
+        ];
+        $_SERVER = [
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/upload',
+        ];
+
+        $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
+        $uploadedFiles = $request->getUploadedFiles();
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $uploadedFiles['avatar'] ?? null,
+            'Upload from globals must be converted.',
+        );
+        self::assertSame(
+            'pictures/me.png',
+            $uploadedFiles['avatar']->fullPath,
+            "Full path must come from 'full_path' of the globals.",
+        );
     }
 
     public function testReturnUploadedFileWithZeroSizeWhenPsr7FileSizeIsNull(): void

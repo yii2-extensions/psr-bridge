@@ -29,7 +29,7 @@ final class AdapterBoundaryTest extends TestCase
         $response->cookies->add(new Cookie(['name' => 'date', 'value' => 'value', 'expire' => 'not-a-date-value']));
 
         $header = (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))
-            ->toPsr7()
+            ->toPsr7(false)
             ->getHeaderLine('Set-Cookie');
 
         self::assertStringNotContainsString(
@@ -93,7 +93,7 @@ final class AdapterBoundaryTest extends TestCase
                 Message::RESPONSE_STREAM_FORMAT_INVALID->getMessage(),
             );
 
-            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7();
+            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7(false);
         } finally {
             restore_error_handler();
 

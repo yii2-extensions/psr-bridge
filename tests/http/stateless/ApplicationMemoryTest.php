@@ -13,6 +13,7 @@ use yii\base\InvalidConfigException;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, MockerExtension, TestCase};
+use yii2\extensions\psrbridge\worker\MemoryGuard;
 
 use function array_fill;
 use function array_map;
@@ -89,14 +90,57 @@ final class ApplicationMemoryTest extends TestCase
         }
     }
 
+    public function testCleanCollectsCyclesOnEveryTenthCallByDefault(): void
+    {
+        gc_disable();
+
+        $app = ApplicationFactory::stateless();
+
+        // the first call of a worker collects whatever the interval is, because memory growth is measured from zero;
+        // it restarts the count and sets the baseline for the calls below.
+        $primed = $this->collectedByClean($app);
+
+        $collected = [];
+
+        for ($call = 1; $call <= 10; $call++) {
+            $collected[$call] = $this->collectedByClean($app);
+        }
+
+        gc_enable();
+
+        self::assertGreaterThan(
+            0,
+            $primed,
+            'Setup: the priming call must collect.',
+        );
+        self::assertSame(
+            [
+                1 => false,
+                2 => false,
+                3 => false,
+                4 => false,
+                5 => false,
+                6 => false,
+                7 => false,
+                8 => false,
+                9 => false,
+                10 => true,
+            ],
+            array_map(static fn(int $count): bool => $count > 0, $collected),
+            'Only the tenth call must collect.',
+        );
+    }
+
     public function testCleanCollectsCyclesOnlyOnEveryIntervalCall(): void
     {
         gc_disable();
 
         $app = ApplicationFactory::stateless();
 
-        // with the default interval the call collects whatever the memory usage is, so the calls below start counting
+        // with an interval of one the call collects whatever the memory usage is, so the calls below start counting
         // from a known baseline.
+        $app->gcInterval = 1;
+
         $app->clean();
 
         $app->gcInterval = 3;
@@ -122,7 +166,9 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        // collects with the default interval, which sets the memory baseline the growth is measured from.
+        // collects with an interval of one, which sets the memory baseline the growth is measured from.
+        $app->gcInterval = 1;
+
         $app->clean();
 
         $app->gcInterval = 1000;
@@ -165,7 +211,9 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        // collects with the default interval, which sets the memory baseline the growth is measured from.
+        // collects with an interval of one, which sets the memory baseline the growth is measured from.
+        $app->gcInterval = 1;
+
         $app->clean();
 
         $app->gcInterval = 1000;
@@ -298,6 +346,9 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
+        // collects on every call, so the single call below does not depend on the default interval.
+        $app->gcInterval = 1;
+
         for ($i = 0; $i < $iterations; $i++) {
             $circular = new stdClass();
 
@@ -390,7 +441,7 @@ final class ApplicationMemoryTest extends TestCase
         // invoke the static method without an object, which PHP 8.6 deprecates for static methods.
         self::assertSame(
             $expected,
-            (new ReflectionMethod(Application::class, 'parseMemoryLimit'))->invoke(null, $input),
+            (new ReflectionMethod(MemoryGuard::class, 'parseMemoryLimit'))->invoke(null, $input),
             $assertionMessage,
         );
     }
@@ -412,7 +463,18 @@ final class ApplicationMemoryTest extends TestCase
         $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
 
         $firstMemoryLimit = $app->getMemoryLimit();
-        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty($app, 'shouldRecalculateMemoryLimit');
+        $memoryGuard = ReflectionHelper::inaccessibleProperty($app, 'memoryGuard');
+
+        self::assertInstanceOf(
+            MemoryGuard::class,
+            $memoryGuard,
+            'Memory state must live in the memory guard.',
+        );
+
+        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty(
+            $memoryGuard,
+            'shouldRecalculateMemoryLimit',
+        );
 
         self::assertFalse(
             $shouldRecalculateMemoryLimit,
@@ -426,7 +488,10 @@ final class ApplicationMemoryTest extends TestCase
         );
 
         $app->setMemoryLimit($memoryLimit);
-        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty($app, 'shouldRecalculateMemoryLimit');
+        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty(
+            $memoryGuard,
+            'shouldRecalculateMemoryLimit',
+        );
 
         self::assertTrue(
             $shouldRecalculateMemoryLimit,

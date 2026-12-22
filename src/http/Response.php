@@ -19,17 +19,6 @@ use yii2\extensions\psrbridge\adapter\ResponseAdapter;
 class Response extends \yii\web\Response
 {
     /**
-     * @var string A secret key used for cookie validation.
-     *
-     * Set this property when {@see enableCookieValidation} is `true`.
-     */
-    public string $cookieValidationKey = '';
-    /**
-     * Whether to sign outgoing cookie values with {@see cookieValidationKey}.
-     */
-    public bool $enableCookieValidation = false;
-
-    /**
      * PSR-7 ResponseAdapter for bridging PSR-7 ResponseInterface with Yii Response component.
      */
     private ResponseAdapter|null $adapter = null;
@@ -65,7 +54,10 @@ class Response extends \yii\web\Response
         }
 
         $cookieParams = $session->getCookieParams();
-        $cookieConfig = ['name' => $name, 'value' => $id];
+        $cookieConfig = [
+            'name' => $name,
+            'value' => $id,
+        ];
         $paramMapping = [
             'domain' => 'domain',
             'httponly' => 'httpOnly',
@@ -129,7 +121,11 @@ class Response extends \yii\web\Response
      * Use {@see Application::finalize()} after emission for application-managed responses; for standalone use,
      * call {@see completeSend()} after successful emission.
      *
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * Signs cookies with the `enableCookieValidation` and `cookieValidationKey` settings that the `request`
+     * component holds at the time of the call, as {@see \yii\web\Response::send()} does.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete, or when cookie validation is
+     * enabled without a key.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      *
      * @return ResponseInterface PSR-7 ResponseInterface instance representing the current Yii Response.
@@ -146,7 +142,9 @@ class Response extends \yii\web\Response
             Yii::$app->getSession()->close();
         }
 
-        return $this->createAdapter()->toPsr7();
+        $request = Yii::$app->getRequest();
+
+        return $this->createAdapter()->toPsr7($request->enableCookieValidation, $request->cookieValidationKey);
     }
 
     /**

@@ -507,56 +507,6 @@ final class ServerRequestAdapterTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    public function testReturnParentGetParsedBodyWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getParsedBody(),
-            "Parsed body should return empty array when PSR-7 request has no parsed body and adapter is 'null'.",
-        );
-    }
-
-    public function testReturnParentHttpMethodWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertNotEmpty($request->getMethod(), "HTTP method should not be empty when adapter is 'null'.");
-    }
-
-    public function testReturnParentQueryParamsWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getQueryParams(),
-            'Query parameters should be empty when PSR-7 request has no query string.',
-        );
-    }
-
-    public function testReturnParentQueryStringWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getQueryString(),
-            "Query string should be empty when PSR-7 request has no query string and adapter is 'null'.",
-        );
-    }
-
-    public function testReturnParentRawBodyWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getRawBody(),
-            "Raw body should return empty string when PSR-7 request has no body content and adapter is 'null'.",
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
     public function testReturnParsedBodyArrayWhenAdapterIsSet(): void
     {
         $parsedBodyData = [

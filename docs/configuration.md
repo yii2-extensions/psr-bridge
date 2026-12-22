@@ -39,8 +39,9 @@ $config['components']['session']['useStrictMode'] = true;
 
 Disable PHP's automatic session cookie handling before sessions start (`session.use_cookies=0`, or the Yii session
 setting above). The bridge queues an active session cookie before closing it after bootstrap or during response
-conversion. Preserve request cookie validation and its response synchronization so those cookies are signed. An empty
-key fails when validated cookies are accessed or a response with validation enabled is converted.
+conversion. Preserve request cookie validation so those cookies are signed: the response reads `enableCookieValidation`
+and `cookieValidationKey` from the `request` component when it is converted, as `yii\web\Response` does when it sends.
+An empty key fails when validated cookies are accessed or a response is converted with validation enabled.
 
 `useSession=true` opens the session before bootstrap and closes it afterward, including when bootstrap throws. Set
 `useSession=false` when eager opening is unnecessary, including an application that opens its session lazily. This flag
@@ -65,7 +66,6 @@ Configure lifecycle settings in the constructor config or before handling reques
 
 ```php
 $config['useSession'] = false;
-$config['syncCookieValidation'] = true;
 $config['persistentComponents'] = ['db', 'cache'];
 ```
 
@@ -152,21 +152,19 @@ class-level handlers in a bootstrap component, which runs for every request, or 
 application config.
 
 Upload state is reset unconditionally during request preparation; files cannot be retained across requests.
-`syncCookieValidation=false` skips copying both the request validation key and its enable flag to the response; it does
-not disable request cookie access. `flushLogger` controls the logger flush during finalization.
+`flushLogger` controls the logger flush during finalization.
 
 The runtime must call `clean()` after `finalize()` for each request and stop the worker when it returns `true`; a worker
 loop that skips the call never forces a collection of reference cycles and never learns that the worker must be
-recycled. `clean()` collects unreachable reference cycles on every call. `gcInterval` spaces those collections out:
+recycled. By default `clean()` collects unreachable reference cycles on every tenth call (`gcInterval=10`), which saves
+the cost of a collection on the other nine. The price is that an object in a reference cycle that nothing else
+references, and any connection, lock or file handle it holds, can stay alive for up to ten more requests. `clean()`
+still collects sooner when allocated memory grew by 8 MiB since the last collection or reached the recycle threshold.
+When the destructor of such an object has to run promptly, collect after every request:
 
 ```php
-$config['gcInterval'] = 10;
+$config['gcInterval'] = 1;
 ```
-
-With a value above the default `1`, an object in a reference cycle that nothing else references, and any connection,
-lock or file handle it holds, can stay alive for up to that many more requests. `clean()` still collects sooner when
-allocated memory grew by 8 MiB since the last collection or reached the recycle threshold. Raise the value only when no
-destructor of such an object has to run promptly.
 
 ## Request bodies
 
@@ -178,7 +176,9 @@ $config['components']['request']['parsers']['application/json'] = \yii\web\JsonP
 
 When the PSR request's parsed body is `null`, binding it selects an exact Content-Type parser (ignoring parameters after
 `;`) or the `*` fallback. Parsers receive the full raw body as a string. Existing non-`null` parsed bodies, including
-`[]`, are preserved. Scalar parser results are discarded; body parameters remain an array or object.
+`[]`, are preserved. Scalar parser results are discarded; body parameters remain an array or object. When a parser
+rejects the body, for example `JsonParser` on malformed JSON, the request stays bound with its body unparsed, so the
+error response and the log entry are built from the request that failed.
 
 `ServerRequestCreator::createFromGlobals()` imports CGI `CONTENT_TYPE` and `CONTENT_LENGTH` as headers. It preserves
 nonempty `$_POST` and native POST form bodies, while leaving unparsed bodies such as JSON as `null` for the configured

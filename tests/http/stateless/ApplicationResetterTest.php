@@ -33,7 +33,10 @@ final class ApplicationResetterTest extends TestCase
         $app = ApplicationFactory::stateless(
             [
                 'components' => [
-                    'db' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:'],
+                    'db' => [
+                        'class' => Connection::class,
+                        'dsn' => 'sqlite::memory:',
+                    ],
                 ],
             ],
         );
@@ -93,6 +96,52 @@ final class ApplicationResetterTest extends TestCase
     }
 
     /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testFinalizeLogsRollbackWithComponentIdUnderApplicationCategory(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'flushLogger' => false,
+                'components' => [
+                    'db' => [
+                        'class' => Connection::class,
+                        'dsn' => 'sqlite::memory:',
+                    ],
+                ],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->db->beginTransaction();
+
+        $app->finalize();
+
+        $logged = [];
+
+        foreach ($app->getLog()->getLogger()->messages as $message) {
+            if ($message[1] === Logger::LEVEL_ERROR) {
+                $logged[] = [
+                    $message[0],
+                    $message[2],
+                ];
+            }
+        }
+
+        self::assertSame(
+            [
+                [
+                    "Rolling back a transaction left open on the persistent component 'db'.",
+                    'yii2\extensions\psrbridge\http\Application::rollBackOpenTransactions',
+                ],
+            ],
+            $logged,
+            'Error must name the component and keep its log category.',
+        );
+    }
+
+    /**
      * @throws Exception if a database statement fails.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -105,7 +154,10 @@ final class ApplicationResetterTest extends TestCase
                 'flushLogger' => false,
                 'persistentComponents' => ['db', 'pool*'],
                 'components' => [
-                    'db' => ['class' => Connection::class, 'dsn' => 'sqlite::memory:'],
+                    'db' => [
+                        'class' => Connection::class,
+                        'dsn' => 'sqlite::memory:',
+                    ],
                 ],
             ],
         );
@@ -244,7 +296,11 @@ final class ApplicationResetterTest extends TestCase
         }
 
         self::assertSame(
-            ['first', 'second', 'third'],
+            [
+                'first',
+                'second',
+                'third',
+            ],
             $ran,
             'Every resetter must run, in order.',
         );

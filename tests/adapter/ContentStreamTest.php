@@ -231,7 +231,9 @@ final class ContentStreamTest extends TestCase
         $stream = new ContentStream('content');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(Message::RANGE_STREAM_READ_LENGTH_INVALID->getMessage());
+        $this->expectExceptionMessage(
+            Message::STREAM_READ_LENGTH_INVALID->getMessage(),
+        );
 
         $stream->read(-1);
     }
@@ -244,7 +246,9 @@ final class ContentStreamTest extends TestCase
         $stream->seek(4);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(Message::CONTENT_STREAM_SEEK_POSITION_INVALID->getMessage());
+        $this->expectExceptionMessage(
+            Message::CONTENT_STREAM_SEEK_POSITION_INVALID->getMessage(),
+        );
 
         $stream->seek($offset, $whence);
     }
@@ -254,7 +258,9 @@ final class ContentStreamTest extends TestCase
         $stream = new ContentStream('content');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(Message::RANGE_STREAM_SEEK_MODE_INVALID->getMessage());
+        $this->expectExceptionMessage(
+            Message::STREAM_SEEK_MODE_INVALID->getMessage(),
+        );
 
         $stream->seek(0, 99);
     }
@@ -267,7 +273,9 @@ final class ContentStreamTest extends TestCase
         $stream->close();
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(Message::RANGE_STREAM_UNAVAILABLE->getMessage());
+        $this->expectExceptionMessage(
+            Message::STREAM_UNAVAILABLE->getMessage(),
+        );
 
         match ($operation) {
             'getContents' => $stream->getContents(),

@@ -86,8 +86,10 @@ if ($model->validate() && $model->avatar !== null) {
 
 This fragment assumes the model requires and verifies PNG content and the target directory exists. Choose the extension
 from the validated content policy; do not trust the client filename or MIME type. Store private uploads outside the web
-root. Failed PSR uploads retain their PHP error code without opening their stream. Successful conversion detaches the
-PSR stream resource for Yii's upload handling; do not read that PSR upload afterward.
+root. `fullPath` holds the path PHP reports in `full_path`, for example for each file of a directory upload, when the
+request was built with `ServerRequestCreator::createFromGlobals()`; it is `null` for PSR-7 uploaded files from another
+source, such as RoadRunner. Failed PSR uploads retain their PHP error code without opening their stream. Successful
+conversion detaches the PSR stream resource for Yii's upload handling; do not read that PSR upload afterward.
 
 ## Downloads and ranges
 
@@ -110,9 +112,14 @@ no-body status codes. Any output before emission can cause `HeadersAlreadySentEx
 
 ## Low-level conversion
 
-Use `Request::setPsr7Request()` before `getPsr7Request()`. The getter returns the attached request; it does not
-construct one from Yii globals. `Response::getPsr7Response()` performs pre-send conversion and needs configured
-response/stream factories. For a standalone response outside `Application`, call `completeSend()` after successful
-emission. For an application-managed response, call `Application::finalize()` so worker cleanup runs as well.
+The bridge `Request` and `UploadedFile` read only an attached PSR-7 request. Outside `Application::handle()`, which
+attaches it for you, call `Request::setPsr7Request()` first: until then `getPsr7Request()`, the request data getters
+(method, URL, headers, cookies, query and body parameters, server parameters, uploaded files), `resolve()`,
+`validateCsrfToken()` and the `UploadedFile::getInstance*()` lookups throw `yii\base\InvalidConfigException`. None of
+them falls back to `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES` or `php://input`; build the request with
+`ServerRequestCreator::createFromGlobals()` when the data comes from PHP globals. `Response::getPsr7Response()` performs
+pre-send conversion and needs configured response/stream factories. For a standalone response outside `Application`,
+call `completeSend()` after successful emission. For an application-managed response, call `Application::finalize()` so
+worker cleanup runs as well.
 
 [Back to documentation](../README.md#documentation)

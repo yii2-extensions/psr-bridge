@@ -62,11 +62,6 @@ final class ApplicationRest extends Application
     public bool $resetUploadedFilesStateCalled = false;
 
     /**
-     * Indicates whether `syncCookieValidationState()` was invoked.
-     */
-    public bool $syncCookieValidationStateCalled = false;
-
-    /**
      * Indicates whether `syncSessionIdFromRequestCookies()` was invoked.
      */
     public bool $syncSessionIdFromRequestCookiesCalled = false;
@@ -150,14 +145,6 @@ final class ApplicationRest extends Application
         $this->resetUploadedFilesStateCalled = true;
 
         parent::resetUploadedFilesState();
-    }
-
-    protected function syncCookieValidationState(): void
-    {
-        $this->hookCallLog[] = 'syncCookieValidationState';
-        $this->syncCookieValidationStateCalled = true;
-
-        parent::syncCookieValidationState();
     }
 
     protected function syncSessionIdFromRequestCookies(): void

@@ -6,6 +6,7 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPUnit\Framework\Attributes\{Group, TestWith};
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Yii;
 use yii\base\InvalidConfigException;
 use yii\helpers\Json;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
@@ -979,16 +980,21 @@ final class ApplicationSessionTest extends TestCase
      */
     public function testUseSessionDisabledDoesNotRequireCookieValidationKeyWithoutSessionCookie(): void
     {
-        // stateless REST setup documented in the README: request cookie validation keeps Yii's default (`true`).
+        // the key is missing while the session `ID` is synchronized; bootstrap runs after that and sets it, so the
+        // response can be converted.
         $app = ApplicationFactory::stateless(
             [
+                'bootstrap' => [
+                    static function (): void {
+                        Yii::$app->getRequest()->cookieValidationKey = self::COOKIE_VALIDATION_KEY;
+                    },
+                ],
                 'components' => [
                     'request' => [
                         'cookieValidationKey' => '',
                         'enableCookieValidation' => true,
                     ],
                 ],
-                'syncCookieValidation' => false,
                 'useSession' => false,
             ],
         );

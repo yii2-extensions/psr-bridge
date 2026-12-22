@@ -56,7 +56,6 @@ final class ApplicationHookTest extends TestCase
                 'resetRequestState',
                 'prepareErrorHandler',
                 'attachPsrRequest',
-                'syncCookieValidationState',
                 'syncSessionIdFromRequestCookies',
                 'openSessionFromRequestCookies',
                 'bootstrap',
@@ -85,10 +84,6 @@ final class ApplicationHookTest extends TestCase
         self::assertTrue(
             $app->attachPsrRequestCalled,
             "Overridden 'attachPsrRequest()' hook should be invoked by 'prepareForRequest()'.",
-        );
-        self::assertTrue(
-            $app->syncCookieValidationStateCalled,
-            "Overridden 'syncCookieValidationState()' hook should be invoked by 'prepareForRequest()'.",
         );
         self::assertTrue(
             $app->syncSessionIdFromRequestCookiesCalled,
@@ -139,47 +134,12 @@ final class ApplicationHookTest extends TestCase
                 'resetRequestState',
                 'prepareErrorHandler',
                 'attachPsrRequest',
-                'syncCookieValidationState',
                 'syncSessionIdFromRequestCookies',
                 'bootstrap',
                 'terminate',
             ],
             $app->hookCallLog,
             'Remaining lifecycle hooks must still fire in order when useSession is disabled.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testHandleSkipsSyncCookieValidationHookWhenSyncCookieValidationIsDisabled(): void
-    {
-        $app = ApplicationFactory::rest(['syncCookieValidation' => false]);
-
-        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response,
-        );
-        self::assertFalse(
-            $app->syncCookieValidationStateCalled,
-            "'syncCookieValidationState()' should not be invoked when 'syncCookieValidation' is disabled.",
-        );
-        self::assertSame(
-            [
-                'reinitializeApplication',
-                'resetUploadedFilesState',
-                'resetRequestState',
-                'prepareErrorHandler',
-                'attachPsrRequest',
-                'syncSessionIdFromRequestCookies',
-                'openSessionFromRequestCookies',
-                'bootstrap',
-                'finalizeSessionState',
-                'terminate',
-            ],
-            $app->hookCallLog,
-            'Remaining lifecycle hooks must still fire in order when syncCookieValidation is disabled.',
         );
     }
 

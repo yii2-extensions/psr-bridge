@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\provider;
 
+use Closure;
+use yii2\extensions\psrbridge\http\Request;
+
 /**
  * Data provider for {@see \yii2\extensions\psrbridge\tests\http\RequestTest} test cases.
  */
@@ -750,6 +753,81 @@ final class RequestProvider
             ],
         ];
     }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, string>}>
+     */
+    public static function redirectedHeaders(): array
+    {
+        return [
+            'direct header wins over its redirected copy' => [
+                [
+                    'HTTP_AUTHORIZATION' => 'Bearer direct',
+                    'REDIRECT_HTTP_AUTHORIZATION' => 'Bearer redirected',
+                ],
+                ['Authorization' => 'Bearer direct'],
+            ],
+            'direct header wins whatever the order' => [
+                [
+                    'REDIRECT_HTTP_AUTHORIZATION' => 'Bearer redirected',
+                    'HTTP_AUTHORIZATION' => 'Bearer direct',
+                ],
+                ['Authorization' => 'Bearer direct'],
+            ],
+            'other redirected header is not read' => [
+                ['REDIRECT_HTTP_X_API_KEY' => 'secret'],
+                [],
+            ],
+            'redirected authorization' => [
+                ['REDIRECT_HTTP_AUTHORIZATION' => 'Basic dXNlcjpwYXNz'],
+                ['Authorization' => 'Basic dXNlcjpwYXNz'],
+            ],
+            'redirected authorization that is not a string' => [
+                ['REDIRECT_HTTP_AUTHORIZATION' => ['Basic dXNlcjpwYXNz']],
+                [],
+            ],
+            'redirected variable that is not a header' => [
+                [
+                    'REDIRECT_STATUS' => '200',
+                    'REDIRECT_URL' => '/index.php',
+                ],
+                [],
+            ],
+        ];
+    }
+    /**
+     * @return array<string, array{Closure(Request): mixed}>
+     */
+    public static function requestDataReaders(): array
+    {
+        return [
+            'getAuthCredentials' => [static fn(Request $request): mixed => $request->getAuthCredentials()],
+            'getBodyParams' => [static fn(Request $request): mixed => $request->getBodyParams()],
+            'getContentType' => [static fn(Request $request): mixed => $request->getContentType()],
+            'getCookies' => [static fn(Request $request): mixed => $request->getCookies()],
+            'getCsrfTokenFromHeader' => [static fn(Request $request): mixed => $request->getCsrfTokenFromHeader()],
+            'getHeaders' => [static fn(Request $request): mixed => $request->getHeaders()],
+            'getIsSecureConnection' => [static fn(Request $request): mixed => $request->getIsSecureConnection()],
+            'getMethod' => [static fn(Request $request): mixed => $request->getMethod()],
+            'getParsedBody' => [static fn(Request $request): mixed => $request->getParsedBody()],
+            'getPsr7Request' => [static fn(Request $request): mixed => $request->getPsr7Request()],
+            'getQueryParams' => [static fn(Request $request): mixed => $request->getQueryParams()],
+            'getQueryString' => [static fn(Request $request): mixed => $request->getQueryString()],
+            'getRawBody' => [static fn(Request $request): mixed => $request->getRawBody()],
+            'getRemoteHost' => [static fn(Request $request): mixed => $request->getRemoteHost()],
+            'getRemoteIP' => [static fn(Request $request): mixed => $request->getRemoteIP()],
+            'getScriptUrl' => [static fn(Request $request): mixed => $request->getScriptUrl()],
+            'getServerName' => [static fn(Request $request): mixed => $request->getServerName()],
+            'getServerParam' => [static fn(Request $request): mixed => $request->getServerParam('REMOTE_ADDR')],
+            'getServerParams' => [static fn(Request $request): mixed => $request->getServerParams()],
+            'getServerPort' => [static fn(Request $request): mixed => $request->getServerPort()],
+            'getUploadedFiles' => [static fn(Request $request): mixed => $request->getUploadedFiles()],
+            'getUrl' => [static fn(Request $request): mixed => $request->getUrl()],
+            'resolve' => [static fn(Request $request): mixed => $request->resolve()],
+            'validateCsrfToken' => [static fn(Request $request): mixed => $request->validateCsrfToken()],
+        ];
+    }
+
 
     /**
      * @return array<

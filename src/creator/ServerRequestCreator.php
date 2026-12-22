@@ -101,7 +101,9 @@ final class ServerRequestCreator
     /**
      * Extracts HTTP headers from the provided server array in SAPI or worker environments.
      *
-     * Iterates over the input server array and collects all entries whose keys start with HTTP_.
+     * Collects the entries whose keys start with `HTTP_`, and `REDIRECT_HTTP_AUTHORIZATION`, which is where Apache
+     * leaves the `Authorization` header after an internal redirect or a rewrite rule that forwards it to PHP. An
+     * `Authorization` header received directly takes precedence over the redirected one.
      *
      * Each header is normalized to standard HTTP header format using {@see normalizeHeaderName()} and added to the
      * result array.
@@ -126,6 +128,13 @@ final class ServerRequestCreator
             if (isset($server[$key]) && is_string($server[$key])) {
                 $headers[$this->normalizeHeaderName($key)] = $server[$key];
             }
+        }
+
+        // Apache leaves the header here after an internal redirect or a rewrite rule that forwards it to PHP.
+        $authorization = $server['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+
+        if (is_string($authorization) && isset($headers['Authorization']) === false) {
+            $headers['Authorization'] = $authorization;
         }
 
         return $headers;

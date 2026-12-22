@@ -132,24 +132,9 @@ enum Message: string
     case RANGE_STREAM_NOT_WRITABLE = 'Range streams are not writable.';
 
     /**
-     * Error when a requested read length is negative.
-     */
-    case RANGE_STREAM_READ_LENGTH_INVALID = 'Cannot read a negative length from a stream.';
-
-    /**
-     * Error when the seek mode is unsupported.
-     */
-    case RANGE_STREAM_SEEK_MODE_INVALID = 'Invalid seek mode.';
-
-    /**
      * Error when a seek target precedes the range.
      */
     case RANGE_STREAM_SEEK_POSITION_INVALID = 'Cannot seek before the beginning of the stream range.';
-
-    /**
-     * Error when an operation needs a stream that has been closed or detached.
-     */
-    case RANGE_STREAM_UNAVAILABLE = 'No stream available.';
 
     /**
      * Error when a request-scoped singleton has no definition, or a prebuilt instance, in the container configuration.
@@ -188,6 +173,21 @@ enum Message: string
      * Error when 'size' is not an integer in file specification.
      */
     case SIZE_MUST_BE_INTEGER = "'size' must be an 'integer' in file specification.";
+
+    /**
+     * Error when a requested read length is negative.
+     */
+    case STREAM_READ_LENGTH_INVALID = 'Cannot read a negative length from a stream.';
+
+    /**
+     * Error when the seek mode is unsupported.
+     */
+    case STREAM_SEEK_MODE_INVALID = 'Invalid seek mode.';
+
+    /**
+     * Error when an operation needs a stream that has been closed or detached.
+     */
+    case STREAM_UNAVAILABLE = 'No stream available.';
 
     /**
      * Error when 'tmp_name' is not a string in file specification.

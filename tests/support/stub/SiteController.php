@@ -354,6 +354,22 @@ final class SiteController extends Controller
         $this->response->refresh('#stateless');
     }
 
+    public function actionReplacementcookie(): Response
+    {
+        $response = new Response(['format' => Response::FORMAT_RAW]);
+
+        $response->cookies->add(
+            new Cookie(
+                [
+                    'name' => 'test',
+                    'value' => 'test',
+                ],
+            ),
+        );
+
+        return $response;
+    }
+
     public function actions(): array
     {
         return [

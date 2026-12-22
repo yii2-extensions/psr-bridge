@@ -32,7 +32,7 @@ final class RangeBoundaryTest extends TestCase
         try {
             $this->expectException(InvalidConfigException::class);
 
-            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7();
+            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7(false);
         } finally {
             if (is_resource($pipe)) {
                 fclose($pipe);
@@ -119,7 +119,7 @@ final class RangeBoundaryTest extends TestCase
 
         $response = new Response(['charset' => 'UTF-8', 'stream' => [$handle, $begin, $end]]);
         $body = (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))
-            ->toPsr7()
+            ->toPsr7(false)
             ->getBody();
 
         self::assertSame(

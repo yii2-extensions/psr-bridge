@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\creator;
 
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use Psr\Http\Message\{StreamFactoryInterface, StreamInterface, UploadedFileInterface};
 use RuntimeException;
 use yii2\extensions\psrbridge\creator\ServerRequestCreator;
+use yii2\extensions\psrbridge\tests\provider\RequestProvider;
 use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\StreamFactorySpy;
 
@@ -25,6 +26,30 @@ use const UPLOAD_ERR_OK;
 #[Group('creator')]
 final class ServerRequestCreatorTest extends TestCase
 {
+    /**
+     * @param array<string, mixed> $server
+     * @param array<string, string> $expected
+     */
+    #[DataProviderExternal(RequestProvider::class, 'redirectedHeaders')]
+    public function testCreateFromGlobalsReadsRedirectedHeaders(array $server, array $expected): void
+    {
+        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'] + $server;
+
+        $request = HelperFactory::createServerRequestCreator()->createFromGlobals();
+
+        $headers = [];
+
+        foreach ($request->getHeaders() as $name => $values) {
+            $headers[(string) $name] = $request->getHeaderLine((string) $name);
+        }
+
+        self::assertSame(
+            $expected,
+            $headers,
+            "Only 'Authorization' must be read from a redirected server parameter.",
+        );
+    }
+
     public function testCreateFromGlobalsWithBasicHttpHeaders(): void
     {
         $_SERVER = [
