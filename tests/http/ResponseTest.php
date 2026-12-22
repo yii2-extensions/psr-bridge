@@ -7,16 +7,21 @@ namespace yii2\extensions\psrbridge\tests\http;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Http\Message\{ResponseFactoryInterface, StreamFactoryInterface};
 use Yii;
-use yii\base\InvalidConfigException;
+use yii\base\{InvalidConfigException, Security};
 use yii\di\NotInstantiableException;
 use yii\helpers\Json;
 use yii\web\{Cookie, Session};
-use yii2\extensions\psrbridge\http\Response;
+use yii2\extensions\psrbridge\exception\Message;
+use yii2\extensions\psrbridge\http\{Request, Response};
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function count;
+use function serialize;
 use function str_contains;
+use function strlen;
+use function substr;
 use function time;
+use function urldecode;
 use function urlencode;
 
 /**
@@ -73,6 +78,9 @@ final class ResponseTest extends TestCase
         ApplicationFactory::web(
             [
                 'components' => [
+                    'request' => [
+                        'enableCookieValidation' => true,
+                    ],
                     'session' => [
                         'class' => Session::class,
                         'name' => 'PHPSESSID',
@@ -84,12 +92,7 @@ final class ResponseTest extends TestCase
         $eventsBefore = [];
         $eventsAfter = [];
 
-        $response = new Response(
-            [
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
-            ],
-        );
+        $response = new Response();
 
         $response->content = 'Test content with session';
 
@@ -417,6 +420,9 @@ final class ResponseTest extends TestCase
         ApplicationFactory::web(
             [
                 'components' => [
+                    'request' => [
+                        'enableCookieValidation' => true,
+                    ],
                     'session' => [
                         'class' => Session::class,
                         'name' => 'DEFAULTSESS',
@@ -425,12 +431,7 @@ final class ResponseTest extends TestCase
             ],
         );
 
-        $response = new Response(
-            [
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
-            ],
-        );
+        $response = new Response();
 
         $response->content = 'Test with default session params';
 
@@ -543,6 +544,80 @@ final class ResponseTest extends TestCase
             $response->isSent,
             "Response should NOT be marked as sent after 'getPsr7Response()' - only converted.",
         );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws NotInstantiableException if a class or service can't be instantiated.
+     */
+    public function testReadCookieValidationSettingsFromRequestOnEachConversion(): void
+    {
+        ApplicationFactory::web();
+
+        $response = new Response();
+
+        $response->cookies->add(
+            new Cookie(
+                [
+                    'name' => 'test_cookie',
+                    'value' => 'test_value',
+                ],
+            ),
+        );
+
+        self::assertSame(
+            'test_cookie=test_value; Path=/; HttpOnly; SameSite=Lax',
+            $response->getPsr7Response()->getHeaderLine('Set-Cookie'),
+            'Cookie must be sent unsigned while the request disables validation.',
+        );
+
+        $request = Yii::$app->getRequest();
+
+        $request->enableCookieValidation = true;
+
+        $header = $response->getPsr7Response()->getHeaderLine('Set-Cookie');
+        $signedValue = urldecode(substr($header, strlen('test_cookie='), -strlen('; Path=/; HttpOnly; SameSite=Lax')));
+
+        self::assertSame(
+            serialize(['test_cookie', 'test_value']),
+            (new Security())->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
+            'Cookie must be signed with the request key once the request enables validation.',
+        );
+    }
+
+    /**
+     * @throws NotInstantiableException if a class or service can't be instantiated.
+     */
+    public function testThrowInvalidConfigExceptionWhenRequestHasNoCookieValidationKey(): void
+    {
+        ApplicationFactory::web(
+            [
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => '',
+                        'enableCookieValidation' => true,
+                    ],
+                ],
+            ],
+        );
+
+        $response = new Response();
+
+        $response->cookies->add(
+            new Cookie(
+                [
+                    'name' => 'test_cookie',
+                    'value' => 'test_value',
+                ],
+            ),
+        );
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(
+            Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
+        );
+
+        $response->getPsr7Response();
     }
 
     protected function tearDown(): void

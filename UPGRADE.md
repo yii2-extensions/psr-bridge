@@ -1,5 +1,30 @@
 # Upgrade Guide
 
+## 0.6.0
+
+- `http\Request` reads only the PSR-7 request attached with `setPsr7Request()`, which `Application::handle()` does for
+  every request. Without one, its getters, `resolve()` and `validateCsrfToken()` throw `yii\base\InvalidConfigException`
+  instead of reading PHP globals. Attach a request before using the component outside `handle()`, for example in tests.
+- `http\UploadedFile` no longer reads `$_FILES`: the `getInstance*()` lookups throw `yii\base\InvalidConfigException`
+  until a PSR-7 request is attached. `createFromGlobals()` wraps a file that has a `full_path` in
+  `creator\FullPathUploadedFile`; do not compare the class of the files it returns.
+- `Request::setRawBody()` has no effect: put the body in the PSR-7 request before attaching it. Call
+  `Request::setBodyParams()` after the request is attached; a value set before is discarded.
+- `Request::setPsr7Request()` keeps the request attached when a body parser throws. The exception still propagates.
+- `Response::$cookieValidationKey`, `Response::$enableCookieValidation`, `Application::$syncCookieValidation` and
+  `Application::syncCookieValidationState()` are removed: the response signs cookies with the settings of the `request`
+  component. Remove them from the configuration and from subclasses, and configure both settings on `request` only.
+  `ResponseAdapter::toPsr7()` takes both settings as arguments.
+- `Application::$useSession` and the hooks `openSessionFromRequestCookies()` and `finalizeSessionState()` are removed:
+  the bridge no longer opens the session before bootstrap, it starts when the application first uses it. Remove the key
+  from the configuration and the overrides from subclasses. Code that reads `$_SESSION` or `session_id()` directly must
+  call `Yii::$app->session->open()` first.
+- `Application::$gcInterval` defaults to `10`: `clean()` collects reference cycles on every tenth request, so the
+  destructor of an object in a cycle can run up to ten requests later. Set it to `1` for the previous behavior.
+- Three `exception\Message` cases are renamed, with the same text: `RANGE_STREAM_READ_LENGTH_INVALID` to
+  `STREAM_READ_LENGTH_INVALID`, `RANGE_STREAM_SEEK_MODE_INVALID` to `STREAM_SEEK_MODE_INVALID`, and
+  `RANGE_STREAM_UNAVAILABLE` to `STREAM_UNAVAILABLE`.
+
 ## 0.5.0
 
 - `clean()` can return `true` below the memory threshold: it does so after a cleanup step fails in `finalize()` (the

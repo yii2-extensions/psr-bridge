@@ -120,6 +120,11 @@ final class MockerExtension implements Extension
                 ),
             ],
             [
+                'namespace' => 'yii2\extensions\psrbridge\worker',
+                'name' => 'memory_get_usage',
+                'function' => static fn(bool $real_usage = false): int => MockerFunctions::memory_get_usage($real_usage),
+            ],
+            [
                 'namespace' => 'yii2\extensions\psrbridge\tests\support\stub',
                 'name' => 'time',
                 'function' => static fn(): int => MockerFunctions::time(),

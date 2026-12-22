@@ -59,11 +59,6 @@ final class ServerParamsPsr7Test extends TestCase
 
         $request = new Request();
 
-        self::assertNull(
-            $request->getRemoteHost(),
-            "After 'reset' method and before setting a new PSR-7 request, 'getRemoteHost()' should be 'null'.",
-        );
-
         $request->setPsr7Request(
             HelperFactory::createRequest('GET', '/first', serverParams: ['REMOTE_HOST' => $initialHost]),
         );

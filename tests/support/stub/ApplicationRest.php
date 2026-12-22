@@ -23,11 +23,6 @@ final class ApplicationRest extends Application
     public bool $attachPsrRequestCalled = false;
 
     /**
-     * Indicates whether `finalizeSessionState()` was invoked.
-     */
-    public bool $finalizeSessionStateCalled = false;
-
-    /**
      * Log of lifecycle hook calls for testing purposes.
      *
      * Each entry is a string representing the name of the lifecycle hook that was called.
@@ -35,11 +30,6 @@ final class ApplicationRest extends Application
      * @var list<string>
      */
     public array $hookCallLog = [];
-
-    /**
-     * Indicates whether `openSessionFromRequestCookies()` was invoked.
-     */
-    public bool $openSessionFromRequestCookiesCalled = false;
 
     /**
      * Indicates whether `prepareErrorHandler()` was invoked.
@@ -60,11 +50,6 @@ final class ApplicationRest extends Application
      * Indicates whether `resetUploadedFilesState()` was invoked.
      */
     public bool $resetUploadedFilesStateCalled = false;
-
-    /**
-     * Indicates whether `syncCookieValidationState()` was invoked.
-     */
-    public bool $syncCookieValidationStateCalled = false;
 
     /**
      * Indicates whether `syncSessionIdFromRequestCookies()` was invoked.
@@ -104,22 +89,6 @@ final class ApplicationRest extends Application
         parent::bootstrap();
     }
 
-    protected function finalizeSessionState(): void
-    {
-        $this->hookCallLog[] = 'finalizeSessionState';
-        $this->finalizeSessionStateCalled = true;
-
-        parent::finalizeSessionState();
-    }
-
-    protected function openSessionFromRequestCookies(): void
-    {
-        $this->hookCallLog[] = 'openSessionFromRequestCookies';
-        $this->openSessionFromRequestCookiesCalled = true;
-
-        parent::openSessionFromRequestCookies();
-    }
-
     protected function prepareErrorHandler(): void
     {
         $this->hookCallLog[] = 'prepareErrorHandler';
@@ -150,14 +119,6 @@ final class ApplicationRest extends Application
         $this->resetUploadedFilesStateCalled = true;
 
         parent::resetUploadedFilesState();
-    }
-
-    protected function syncCookieValidationState(): void
-    {
-        $this->hookCallLog[] = 'syncCookieValidationState';
-        $this->syncCookieValidationStateCalled = true;
-
-        parent::syncCookieValidationState();
     }
 
     protected function syncSessionIdFromRequestCookies(): void

@@ -5,19 +5,26 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
-use yii\base\InvalidConfigException;
+use yii\base\{InvalidConfigException, Security};
 use yii\helpers\Json;
-use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
+use yii2\extensions\psrbridge\exception\Message;
+use yii2\extensions\psrbridge\http\Request;
+use yii2\extensions\psrbridge\tests\provider\{ApplicationProvider, CookieValidationProvider};
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
+use function explode;
 use function implode;
+use function serialize;
 use function str_starts_with;
+use function strlen;
+use function substr;
+use function urldecode;
 
 /**
  * Unit tests for {@see \yii2\extensions\psrbridge\http\Application} cookie handling in stateless mode.
  *
- * {@see ApplicationProvider} for test case data providers.
+ * {@see ApplicationProvider} and {@see CookieValidationProvider} for test case data providers.
  */
 #[Group('http')]
 final class ApplicationCookieTest extends TestCase
@@ -71,6 +78,37 @@ final class ApplicationCookieTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    #[DataProviderExternal(CookieValidationProvider::class, 'responseCookieRoutes')]
+    public function testReturnPlainResponseCookiesWhenRequestDisablesValidation(string $route): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
+                        'enableCookieValidation' => false,
+                    ],
+                ],
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', $route));
+
+        self::assertSame(
+            200,
+            $response->getStatusCode(),
+            "Status must be '200'.",
+        );
+        self::assertStringStartsWith(
+            'test=test;',
+            $response->getHeader('Set-Cookie')[0] ?? '',
+            "Cookie 'test' must carry its plain value.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testReturnSetCookieHeadersForCookieDeletionWithEmptyValues(): void
     {
         $_SERVER = [
@@ -78,7 +116,7 @@ final class ApplicationCookieTest extends TestCase
             'REQUEST_URI' => 'site/deletecookie',
         ];
 
-        $app = ApplicationFactory::stateless(['useSession' => false]);
+        $app = ApplicationFactory::stateless();
 
         $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
 
@@ -155,5 +193,71 @@ final class ApplicationCookieTest extends TestCase
             $headerString,
             "Response Set-Cookie headers should NOT contain 'temp_data=' for deleted cookie.",
         );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[DataProviderExternal(CookieValidationProvider::class, 'responseCookieRoutes')]
+    public function testReturnSignedResponseCookiesWithRequestValidationKey(string $route): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
+                        'enableCookieValidation' => true,
+                    ],
+                ],
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', $route));
+
+        self::assertSame(
+            200,
+            $response->getStatusCode(),
+            "Status must be '200'.",
+        );
+
+        $header = $response->getHeader('Set-Cookie')[0] ?? '';
+
+        self::assertStringStartsWith(
+            'test=',
+            $header,
+            "First cookie must be 'test'.",
+        );
+
+        $signedValue = urldecode(substr(explode(';', $header, 2)[0], strlen('test=')));
+
+        self::assertSame(
+            serialize(['test', 'test']),
+            (new Security())->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
+            "Cookie 'test' must be signed with the request key.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testThrowInvalidConfigExceptionWhenResponseIsConvertedWithoutValidationKey(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'request' => [
+                        'cookieValidationKey' => '',
+                        'enableCookieValidation' => true,
+                    ],
+                ],
+            ],
+        );
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(
+            Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/add-cookies-to-response'));
     }
 }

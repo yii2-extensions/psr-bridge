@@ -4,16 +4,28 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use Closure;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use yii\base\InvalidConfigException;
 use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
+use yii2\extensions\psrbridge\creator\{FullPathUploadedFile, UploadedFileCreator};
+use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\UploadedFile;
+use yii2\extensions\psrbridge\tests\provider\{FullPathProvider, UploadedFileProvider};
 use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{ComplexUploadedFileModel, UploadedFileModel};
+
+use function file_get_contents;
+use function is_file;
+use function unlink;
 
 use const UPLOAD_ERR_CANT_WRITE;
 use const UPLOAD_ERR_OK;
 
 /**
  * Unit tests for {@see UploadedFile} upload conversion and retrieval behavior.
+ *
+ * {@see FullPathProvider} and {@see UploadedFileProvider} for test case data providers.
  */
 final class UploadedFileTest extends TestCase
 {
@@ -100,6 +112,100 @@ final class UploadedFileTest extends TestCase
             0,
             $uploadedFile->size,
             "Should default to exactly '0' when PSR-7 'getSize()' method returns 'null' in error condition.",
+        );
+    }
+
+    #[DataProviderExternal(FullPathProvider::class, 'errors')]
+    public function testFullPathIsNullForPlainPsr7UploadedFile(int $error): void
+    {
+        $this->attachUploadedFiles(
+            [
+                'upload' => [
+                    'name' => 'first.txt',
+                    'type' => 'text/plain',
+                    'error' => $error,
+                    'size' => 7,
+                ],
+            ],
+        );
+
+        $file = UploadedFile::getInstanceByName('upload');
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $file,
+            'Upload must be found by its input name.',
+        );
+        self::assertNull(
+            $file->fullPath,
+            "A PSR-7 file without a full path must yield 'null'.",
+        );
+    }
+
+    #[DataProviderExternal(FullPathProvider::class, 'errors')]
+    public function testFullPathIsReadFromDecoratedPsr7UploadedFile(int $error): void
+    {
+        $stream = HelperFactory::createStream($this->createTempFileWithContent('payload'), 'rb');
+
+        UploadedFile::setPsr7Adapter(
+            new ServerRequestAdapter(
+                HelperFactory::createRequest('POST', 'site/upload')->withUploadedFiles(
+                    [
+                        'upload' => new FullPathUploadedFile(
+                            HelperFactory::createUploadedFile('first.txt', 'text/plain', $stream, $error, 7),
+                            'folder/first.txt',
+                        ),
+                    ],
+                ),
+            ),
+        );
+
+        $file = UploadedFile::getInstanceByName('upload');
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $file,
+            'Upload must be found by its input name.',
+        );
+        self::assertSame(
+            'folder/first.txt',
+            $file->fullPath,
+            'Full path must be carried by the PSR-7 file.',
+        );
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $files
+     */
+    #[DataProviderExternal(FullPathProvider::class, 'specifications')]
+    public function testFullPathReachesUploadedFileFromFileSpecification(
+        array $files,
+        string $name,
+        string|null $expected,
+    ): void {
+        $creator = new UploadedFileCreator(
+            HelperFactory::createUploadedFileFactory(),
+            HelperFactory::createStreamFactory(),
+        );
+
+        UploadedFile::setPsr7Adapter(
+            new ServerRequestAdapter(
+                HelperFactory::createRequest('POST', 'site/upload')
+                    ->withUploadedFiles($creator->createFromGlobals($files)),
+            ),
+        );
+
+        $file = UploadedFile::getInstanceByName($name);
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $file,
+            'Upload must be found by its input name.',
+        );
+        self::assertSame(
+            $expected,
+            $file->fullPath,
+            'Full path must match the file specification.',
         );
     }
 
@@ -286,22 +392,22 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstancesWithModelAndArrayAttributeReturnsArrayForArrayIndexedUpload(): void
     {
-        $_FILES = [
-            'UploadedFileModel[files][0]' => [
-                'name' => 'array-indexed-1.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phparray1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 180,
+        $this->attachUploadedFiles(
+            [
+                'UploadedFileModel[files][0]' => [
+                    'name' => 'array-indexed-1.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 180,
+                ],
+                'UploadedFileModel[files][1]' => [
+                    'name' => 'array-indexed-2.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 220,
+                ],
             ],
-            'UploadedFileModel[files][1]' => [
-                'name' => 'array-indexed-2.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phparray2',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 220,
-            ],
-        ];
+        );
 
         $files = UploadedFile::getInstances(new UploadedFileModel(), 'files');
 
@@ -318,12 +424,12 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'array-indexed-1.txt',
             $files[0]->name,
-            'Should preserve \'name\' from $_FILES for first file in array-indexed upload.',
+            'Should preserve \'name\' from the upload for first file in array-indexed upload.',
         );
         self::assertSame(
             180,
             $files[0]->size,
-            'Should preserve \'size\' from $_FILES for first file in array-indexed upload.',
+            'Should preserve \'size\' from the upload for first file in array-indexed upload.',
         );
         self::assertInstanceOf(
             UploadedFile::class,
@@ -333,33 +439,33 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'array-indexed-2.txt',
             $files[1]->name,
-            'Should preserve \'name\' from $_FILES for second file in array-indexed upload.',
+            'Should preserve \'name\' from the upload for second file in array-indexed upload.',
         );
         self::assertSame(
             220,
             $files[1]->size,
-            'Should preserve \'size\' from $_FILES for second file in array-indexed upload.',
+            'Should preserve \'size\' from the upload for second file in array-indexed upload.',
         );
     }
 
     public function testGetInstancesWithModelAndAttributeHandlesComplexModelNameArray(): void
     {
-        $_FILES = [
-            'Complex_Model-Name[file_attribute][0]' => [
-                'name' => 'complex-array-1.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpcomplex1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 300,
+        $this->attachUploadedFiles(
+            [
+                'Complex_Model-Name[file_attribute][0]' => [
+                    'name' => 'complex-array-1.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 300,
+                ],
+                'Complex_Model-Name[file_attribute][1]' => [
+                    'name' => 'complex-array-2.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 350,
+                ],
             ],
-            'Complex_Model-Name[file_attribute][1]' => [
-                'name' => 'complex-array-2.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpcomplex2',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 350,
-            ],
-        ];
+        );
 
         $files = UploadedFile::getInstances(new ComplexUploadedFileModel(), 'file_attribute');
 
@@ -376,12 +482,12 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'complex-array-1.txt',
             $files[0]->name,
-            'Should preserve \'name\' from $_FILES for first file in complex model array upload.',
+            'Should preserve \'name\' from the upload for first file in complex model array upload.',
         );
         self::assertSame(
             300,
             $files[0]->size,
-            'Should preserve \'size\' from $_FILES for first file in complex model array upload.',
+            'Should preserve \'size\' from the upload for first file in complex model array upload.',
         );
         self::assertInstanceOf(
             UploadedFile::class,
@@ -391,12 +497,12 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'complex-array-2.txt',
             $files[1]->name,
-            'Should preserve \'name\' from $_FILES for second file in complex model array upload.',
+            'Should preserve \'name\' from the upload for second file in complex model array upload.',
         );
         self::assertSame(
             350,
             $files[1]->size,
-            'Should preserve \'size\' from $_FILES for second file in complex model array upload.',
+            'Should preserve \'size\' from the upload for second file in complex model array upload.',
         );
     }
 
@@ -573,101 +679,6 @@ final class UploadedFileTest extends TestCase
         );
     }
 
-    public function testGetInstancesWithModelAndAttributeReturnsArrayForMultipleFilesUpload(): void
-    {
-        $_FILES = [
-            'UploadedFileModel[file][0]' => [
-                'name' => 'multi-file-1.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpmulti1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 256,
-            ],
-            'UploadedFileModel[file][1]' => [
-                'name' => 'multi-file-2.pdf',
-                'type' => 'application/pdf',
-                'tmp_name' => '/tmp/phpmulti2',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 512,
-            ],
-            'UploadedFileModel[file][2]' => [
-                'name' => 'multi-file-3.jpg',
-                'type' => 'image/jpeg',
-                'tmp_name' => '/tmp/phpmulti3',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 1024,
-            ],
-        ];
-
-        $files = UploadedFile::getInstances(new UploadedFileModel(), 'file');
-
-        self::assertCount(
-            3,
-            $files,
-            'Should return an array with three files for multiple files upload.',
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $files[0] ?? null,
-            'Should return an instance of UploadedFile for first file in multiple upload.',
-        );
-        self::assertSame(
-            'multi-file-1.txt',
-            $files[0]->name,
-            'Should preserve \'name\' from $_FILES for first file in multiple upload.',
-        );
-        self::assertSame(
-            'text/plain',
-            $files[0]->type,
-            'Should preserve \'type\' from $_FILES for first file in multiple upload.',
-        );
-        self::assertSame(
-            256,
-            $files[0]->size,
-            'Should preserve \'size\' from $_FILES for first file in multiple upload.',
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $files[1] ?? null,
-            'Should return an instance of UploadedFile for second file in multiple upload.',
-        );
-        self::assertSame(
-            'multi-file-2.pdf',
-            $files[1]->name,
-            'Should preserve \'name\' from $_FILES for second file in multiple upload.',
-        );
-        self::assertSame(
-            'application/pdf',
-            $files[1]->type,
-            'Should preserve \'type\' from $_FILES for second file in multiple upload.',
-        );
-        self::assertSame(
-            512,
-            $files[1]->size,
-            'Should preserve \'size\' from $_FILES for second file in multiple upload.',
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $files[2] ?? null,
-            'Should return an instance of UploadedFile for third file in multiple upload.',
-        );
-        self::assertSame(
-            'multi-file-3.jpg',
-            $files[2]->name,
-            'Should preserve \'name\' from $_FILES for third file in multiple upload.',
-        );
-        self::assertSame(
-            'image/jpeg',
-            $files[2]->type,
-            'Should preserve \'type\' from $_FILES for third file in multiple upload.',
-        );
-        self::assertSame(
-            1024,
-            $files[2]->size,
-            'Should preserve \'size\' from $_FILES for third file in multiple upload.',
-        );
-    }
-
     public function testGetInstancesWithModelAndAttributeReturnsArrayForPsr7MultipleFiles(): void
     {
         UploadedFile::setPsr7Adapter(
@@ -757,15 +768,16 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstancesWithModelAndAttributeReturnsArrayForSingleFileUpload(): void
     {
-        $_FILES = [
-            'UploadedFileModel[file]' => [
-                'name' => 'single-file.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpsingle',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 128,
+        $tmpNames = $this->attachUploadedFiles(
+            [
+                'UploadedFileModel[file]' => [
+                    'name' => 'single-file.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 128,
+                ],
             ],
-        ];
+        );
 
         $files = UploadedFile::getInstances(new UploadedFileModel(), 'file');
 
@@ -782,33 +794,33 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'single-file.txt',
             $files[0]->name,
-            'Should preserve \'name\' from $_FILES for single file upload.',
+            'Should preserve \'name\' from the upload for single file upload.',
         );
         self::assertSame(
             'text/plain',
             $files[0]->type,
-            'Should preserve \'type\' from $_FILES for single file upload.',
+            'Should preserve \'type\' from the upload for single file upload.',
         );
         self::assertSame(
-            '/tmp/phpsingle',
+            $tmpNames['UploadedFileModel[file]'] ?? null,
             $files[0]->tempName,
-            'Should preserve \'tmp_name\' from $_FILES for single file upload.',
+            'Should expose the temporary file of the upload for single file upload.',
         );
         self::assertSame(
             UPLOAD_ERR_OK,
             $files[0]->error,
-            'Should preserve \'error\' from $_FILES for single file upload.',
+            'Should preserve \'error\' from the upload for single file upload.',
         );
         self::assertSame(
             128,
             $files[0]->size,
-            'Should preserve \'size\' from $_FILES for single file upload.',
+            'Should preserve \'size\' from the upload for single file upload.',
         );
     }
 
     public function testGetInstancesWithModelAndAttributeReturnsEmptyArrayWhenNoFilesUploaded(): void
     {
-        $_FILES = [];
+        $this->attachUploadedFiles([]);
 
         $files = UploadedFile::getInstances(new UploadedFileModel(), 'file');
 
@@ -820,22 +832,22 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstancesWithModelAndTabularAttributeReturnsArrayForTabularUpload(): void
     {
-        $_FILES = [
-            'UploadedFileModel[1][file]' => [
-                'name' => 'tabular-array-1.txt',
-                'type' => 'application/json',
-                'tmp_name' => '/tmp/phptabular1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 400,
+        $this->attachUploadedFiles(
+            [
+                'UploadedFileModel[1][file]' => [
+                    'name' => 'tabular-array-1.txt',
+                    'type' => 'application/json',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 400,
+                ],
+                'UploadedFileModel[2][file]' => [
+                    'name' => 'tabular-array-2.txt',
+                    'type' => 'application/json',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 450,
+                ],
             ],
-            'UploadedFileModel[2][file]' => [
-                'name' => 'tabular-array-2.txt',
-                'type' => 'application/json',
-                'tmp_name' => '/tmp/phptabular2',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 450,
-            ],
-        ];
+        );
 
         $files = UploadedFile::getInstances(new UploadedFileModel(), '[1]file');
 
@@ -852,17 +864,17 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'tabular-array-1.txt',
             $files[0]->name,
-            'Should preserve \'name\' from $_FILES for tabular-style attribute upload.',
+            'Should preserve \'name\' from the upload for tabular-style attribute upload.',
         );
         self::assertSame(
             'application/json',
             $files[0]->type,
-            'Should preserve \'type\' from $_FILES for tabular-style attribute upload.',
+            'Should preserve \'type\' from the upload for tabular-style attribute upload.',
         );
         self::assertSame(
             400,
             $files[0]->size,
-            'Should preserve \'size\' from $_FILES for tabular-style attribute upload.',
+            'Should preserve \'size\' from the upload for tabular-style attribute upload.',
         );
     }
 
@@ -973,15 +985,16 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstanceWithModelAndArrayAttributeReturnsUploadedFile(): void
     {
-        $_FILES = [
-            'UploadedFileModel[files][0]' => [
-                'name' => 'array-test.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phparray',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 150,
+        $this->attachUploadedFiles(
+            [
+                'UploadedFileModel[files][0]' => [
+                    'name' => 'array-test.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 150,
+                ],
             ],
-        ];
+        );
 
         $uploadedFile = UploadedFile::getInstance(new UploadedFileModel(), 'files[0]');
 
@@ -993,26 +1006,27 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'array-test.txt',
             $uploadedFile->name,
-            'Should preserve \'name\' from $_FILES when using array-indexed attribute.',
+            'Should preserve \'name\' from the upload when using array-indexed attribute.',
         );
         self::assertSame(
             150,
             $uploadedFile->size,
-            'Should preserve \'size\' from $_FILES when using array-indexed attribute.',
+            'Should preserve \'size\' from the upload when using array-indexed attribute.',
         );
     }
 
     public function testGetInstanceWithModelAndAttributeHandlesComplexModelName(): void
     {
-        $_FILES = [
-            'Complex_Model-Name[file_attribute]' => [
-                'name' => 'complex-name-test.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpcomplex',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 250,
+        $this->attachUploadedFiles(
+            [
+                'Complex_Model-Name[file_attribute]' => [
+                    'name' => 'complex-name-test.txt',
+                    'type' => 'text/plain',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 250,
+                ],
             ],
-        ];
+        );
 
         $uploadedFile = UploadedFile::getInstance(new ComplexUploadedFileModel(), 'file_attribute');
 
@@ -1024,12 +1038,12 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'complex-name-test.txt',
             $uploadedFile->name,
-            'Should preserve \'name\' from $_FILES when using complex model name.',
+            'Should preserve \'name\' from the upload when using complex model name.',
         );
         self::assertSame(
             250,
             $uploadedFile->size,
-            'Should preserve \'size\' from $_FILES when using complex model name.',
+            'Should preserve \'size\' from the upload when using complex model name.',
         );
     }
 
@@ -1083,59 +1097,13 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstanceWithModelAndAttributeReturnsNullWhenNoFileUploaded(): void
     {
-        $_FILES = [];
+        $this->attachUploadedFiles([]);
 
         $uploadedFile = UploadedFile::getInstance(new UploadedFileModel(), 'file');
 
         self::assertNull(
             $uploadedFile,
             'Should return null when no file was uploaded for the specified model attribute.',
-        );
-    }
-
-    public function testGetInstanceWithModelAndAttributeReturnsUploadedFileForLegacyFiles(): void
-    {
-        $_FILES = [
-            'UploadedFileModel[file]' => [
-                'name' => 'model-test.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phpmodel',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 200,
-            ],
-        ];
-
-        $uploadedFile = UploadedFile::getInstance(new UploadedFileModel(), 'file');
-
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadedFile,
-            'Should return an instance of UploadedFile when using model and attribute.',
-        );
-        self::assertSame(
-            'model-test.txt',
-            $uploadedFile->name,
-            'Should preserve \'name\' from $_FILES when using model and attribute.',
-        );
-        self::assertSame(
-            'text/plain',
-            $uploadedFile->type,
-            'Should preserve \'type\' from $_FILES when using model and attribute.',
-        );
-        self::assertSame(
-            '/tmp/phpmodel',
-            $uploadedFile->tempName,
-            'Should preserve \'tmp_name\' from $_FILES when using model and attribute.',
-        );
-        self::assertSame(
-            UPLOAD_ERR_OK,
-            $uploadedFile->error,
-            'Should preserve \'error\' from $_FILES when using model and attribute.',
-        );
-        self::assertSame(
-            200,
-            $uploadedFile->size,
-            'Should preserve \'size\' from $_FILES when using model and attribute.',
         );
     }
 
@@ -1189,15 +1157,16 @@ final class UploadedFileTest extends TestCase
 
     public function testGetInstanceWithModelAndTabularAttributeReturnsUploadedFile(): void
     {
-        $_FILES = [
-            'UploadedFileModel[1][file]' => [
-                'name' => 'tabular-test.txt',
-                'type' => 'application/json',
-                'tmp_name' => '/tmp/phptabular',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 300,
+        $this->attachUploadedFiles(
+            [
+                'UploadedFileModel[1][file]' => [
+                    'name' => 'tabular-test.txt',
+                    'type' => 'application/json',
+                    'error' => UPLOAD_ERR_OK,
+                    'size' => 300,
+                ],
             ],
-        ];
+        );
 
         $uploadedFile = UploadedFile::getInstance(new UploadedFileModel(), '[1]file');
 
@@ -1209,205 +1178,17 @@ final class UploadedFileTest extends TestCase
         self::assertSame(
             'tabular-test.txt',
             $uploadedFile->name,
-            'Should preserve \'name\' from $_FILES when using tabular-style attribute.',
+            'Should preserve \'name\' from the upload when using tabular-style attribute.',
         );
         self::assertSame(
             'application/json',
             $uploadedFile->type,
-            'Should preserve \'type\' from $_FILES when using tabular-style attribute.',
+            'Should preserve \'type\' from the upload when using tabular-style attribute.',
         );
         self::assertSame(
             300,
             $uploadedFile->size,
-            'Should preserve \'size\' from $_FILES when using tabular-style attribute.',
-        );
-    }
-
-    public function testLegacyFilesLoadingWhenNotPsr7Adapter(): void
-    {
-        $_FILES = [
-            'upload' => [
-                'name' => 'test.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phptest',
-                'error' => UPLOAD_ERR_OK,
-                'size' => 100,
-            ],
-        ];
-
-        $uploadFile = UploadedFile::getInstanceByName('upload');
-
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadFile,
-            'Should return an instance of UploadedFile when a single file is uploaded.',
-        );
-        self::assertSame(
-            'test.txt',
-            $uploadFile->name,
-            'Should preserve \'name\' from $_FILES.',
-        );
-        self::assertSame(
-            'text/plain',
-            $uploadFile->type,
-            'Should preserve \'type\' from $_FILES.',
-        );
-        self::assertSame(
-            '/tmp/phptest',
-            $uploadFile->tempName,
-            'Should preserve \'tmp_name\' from $_FILES.',
-        );
-        self::assertSame(
-            UPLOAD_ERR_OK,
-            $uploadFile->error,
-            'Should preserve \'error\' from $_FILES.',
-        );
-        self::assertSame(
-            100,
-            $uploadFile->size,
-            'Should preserve \'size\' from $_FILES.',
-        );
-    }
-
-    public function testLoadFilesRecursiveInternalWithArrayNamesAndMissingIndices(): void
-    {
-        $_FILES = [
-            'documents' => [
-                'name' => ['doc1.pdf', 'doc2.docx', 'doc3.txt'],
-                'type' => ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-                'tmp_name' => ['/tmp/php1', '/tmp/php2', '/tmp/php3'],
-                'size' => [1024, 2048],
-                'error' => [UPLOAD_ERR_OK, UPLOAD_ERR_OK, UPLOAD_ERR_CANT_WRITE],
-            ],
-        ];
-
-        $uploadFiles = UploadedFile::getInstancesByName('documents');
-
-        self::assertCount(
-            3,
-            $uploadFiles,
-            'Should process all files in the array structure.',
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadFiles[0] ?? null,
-            'Should return an instance of UploadedFile for first file.',
-        );
-        self::assertSame(
-            'doc1.pdf',
-            $uploadFiles[0]->name,
-            "Should preserve 'name' from array at index '0'.",
-        );
-        self::assertSame(
-            'application/pdf',
-            $uploadFiles[0]->type,
-            "Should preserve 'type' from array at index '0'.",
-        );
-        self::assertSame(
-            '/tmp/php1',
-            $uploadFiles[0]->tempName,
-            "Should preserve 'tmp_name' from array at index '0'.",
-        );
-        self::assertSame(
-            1024,
-            $uploadFiles[0]->size,
-            "Should preserve 'size' from array at index '0'.",
-        );
-        self::assertSame(
-            UPLOAD_ERR_OK,
-            $uploadFiles[0]->error,
-            "Should preserve 'error' from array at index '0'.",
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadFiles[1] ?? null,
-            'Should return an instance of UploadedFile for second file.',
-        );
-        self::assertSame(
-            'doc2.docx',
-            $uploadFiles[1]->name,
-            "Should preserve 'name' from array at index '1'.",
-        );
-        self::assertSame(
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            $uploadFiles[1]->type,
-            "Should preserve 'type' from array at index '1'.",
-        );
-        self::assertSame(
-            '/tmp/php2',
-            $uploadFiles[1]->tempName,
-            "Should preserve 'tmp_name' from array at index '1'.",
-        );
-        self::assertSame(
-            2048,
-            $uploadFiles[1]->size,
-            "Should preserve 'size' from array at index '1'.",
-        );
-        self::assertSame(
-            UPLOAD_ERR_OK,
-            $uploadFiles[1]->error,
-            "Should preserve 'error' from array at index '1'.",
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadFiles[2] ?? null,
-            'Should return an instance of UploadedFile for third file.',
-        );
-        self::assertSame(
-            'doc3.txt',
-            $uploadFiles[2]->name,
-            "Should preserve 'name' from array at index '2'.",
-        );
-        self::assertSame(
-            '',
-            $uploadFiles[2]->type,
-            "Should default to empty string when 'types[2]' is missing.",
-        );
-        self::assertSame(
-            '/tmp/php3',
-            $uploadFiles[2]->tempName,
-            "Should preserve 'tmp_name' from array at index '2'.",
-        );
-        self::assertSame(
-            0,
-            $uploadFiles[2]->size,
-            "Should default to 0 when 'sizes[2]' is missing.",
-        );
-        self::assertSame(
-            UPLOAD_ERR_CANT_WRITE,
-            $uploadFiles[2]->error,
-            "Should preserve 'error' from array at index '2'.",
-        );
-
-        $document1 = UploadedFile::getInstanceByName('documents[0]');
-
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $document1,
-            'Should return instance when accessing by array index notation.',
-        );
-        self::assertSame(
-            'doc1.pdf',
-            $document1->name,
-            "Should preserve 'name' when accessing via 'documents[0]'.",
-        );
-
-        $document3 = UploadedFile::getInstanceByName('documents[2]');
-
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $document3,
-            'Should return instance for file with missing indices.',
-        );
-        self::assertSame(
-            '',
-            $document3->type,
-            'Should have default empty type when accessing file with missing type index.',
-        );
-        self::assertSame(
-            0,
-            $document3->size,
-            "Should have default size of '0' when accessing file with missing size index.",
+            'Should preserve \'size\' from the upload when using tabular-style attribute.',
         );
     }
 
@@ -1492,57 +1273,6 @@ final class UploadedFileTest extends TestCase
         self::assertNull(
             \yii\web\UploadedFile::getInstanceByName('avatar'),
             "Legacy Yii cache should be cleared when bridge 'UploadedFile::reset()' is called.",
-        );
-    }
-
-    public function testReturnUploadedFileInstanceWhenLegacyFilesSizeIsArray(): void
-    {
-        $_FILES = [
-            'file' => [
-                'name' => 'file1.txt',
-                'type' => 'text/plain',
-                'tmp_name' => '/tmp/phptest1',
-                'error' => UPLOAD_ERR_OK,
-                'size' => [0],
-            ],
-        ];
-
-        $uploadFiles = UploadedFile::getInstancesByName('file');
-
-        self::assertCount(
-            1,
-            $uploadFiles,
-            'Should process the malformed array structure.',
-        );
-        self::assertInstanceOf(
-            UploadedFile::class,
-            $uploadFiles[0] ?? null,
-            'Should return an instance of UploadedFile when a single file is uploaded.',
-        );
-        self::assertSame(
-            'file1.txt',
-            $uploadFiles[0]->name,
-            'Should preserve \'name\' from $_FILES.',
-        );
-        self::assertSame(
-            'text/plain',
-            $uploadFiles[0]->type,
-            'Should preserve \'type\' from $_FILES.',
-        );
-        self::assertSame(
-            '/tmp/phptest1',
-            $uploadFiles[0]->tempName,
-            'Should preserve \'tmp_name\' from $_FILES.',
-        );
-        self::assertSame(
-            UPLOAD_ERR_OK,
-            $uploadFiles[0]->error,
-            'Should preserve \'error\' from $_FILES.',
-        );
-        self::assertSame(
-            0,
-            $uploadFiles[0]->size,
-            "Should default to exactly '0' when legacy file 'size' is an array.",
         );
     }
 
@@ -1640,6 +1370,89 @@ final class UploadedFileTest extends TestCase
             $uploadFile2,
             'Should return different instances for different files.',
         );
+    }
+
+    /**
+     * @param Closure(): mixed $lookup
+     */
+    #[DataProviderExternal(UploadedFileProvider::class, 'lookups')]
+    public function testThrowInvalidConfigExceptionWhenRequestIsNotAttached(Closure $lookup): void
+    {
+        $_FILES = [
+            'avatar' => [
+                'name' => 'classic.txt',
+                'type' => 'text/plain',
+                'tmp_name' => '/tmp/php-classic',
+                'error' => UPLOAD_ERR_OK,
+                'size' => 16,
+            ],
+        ];
+
+        UploadedFile::reset();
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
+
+        $lookup();
+    }
+
+    public function testUploadWithFullPathSavesItsContent(): void
+    {
+        $source = $this->createTempFileWithContent('payload');
+        $destination = "{$source}.saved";
+
+        $creator = new UploadedFileCreator(
+            HelperFactory::createUploadedFileFactory(),
+            HelperFactory::createStreamFactory(),
+        );
+
+        UploadedFile::setPsr7Adapter(
+            new ServerRequestAdapter(
+                HelperFactory::createRequest('POST', 'site/upload')->withUploadedFiles(
+                    $creator->createFromGlobals(
+                        [
+                            'upload' => [
+                                'name' => 'first.txt',
+                                'type' => 'text/plain',
+                                'tmp_name' => $source,
+                                'error' => UPLOAD_ERR_OK,
+                                'size' => 7,
+                                'full_path' => 'folder/first.txt',
+                            ],
+                        ],
+                    ),
+                ),
+            ),
+        );
+
+        $file = UploadedFile::getInstanceByName('upload');
+
+        self::assertInstanceOf(
+            UploadedFile::class,
+            $file,
+            'Native upload must convert to a Yii uploaded file.',
+        );
+        self::assertSame(
+            'folder/first.txt',
+            $file->fullPath,
+            'Upload full path must be preserved.',
+        );
+
+        try {
+            self::assertTrue(
+                $file->saveAs($destination, false),
+                'Upload resource must save successfully.',
+            );
+            self::assertSame(
+                'payload',
+                file_get_contents($destination),
+                'Saved file must contain the upload payload.',
+            );
+        } finally {
+            if (is_file($destination)) {
+                unlink($destination);
+            }
+        }
     }
 
     protected function setUp(): void

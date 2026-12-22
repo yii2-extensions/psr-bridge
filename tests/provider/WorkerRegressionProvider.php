@@ -33,20 +33,6 @@ final class WorkerRegressionProvider
                     'secure' => false,
                 ],
             ],
-            'auth-eager' => [
-                'auth-eager',
-                [
-                    'returning' => [
-                        'guest' => false,
-                    ],
-                    'missing' => [
-                        'guest' => true,
-                    ],
-                    'tampered' => [
-                        'guest' => true,
-                    ],
-                ],
-            ],
             'auth-lazy' => [
                 'auth-lazy',
                 [
@@ -58,17 +44,6 @@ final class WorkerRegressionProvider
                     ],
                     'tampered' => [
                         'guest' => true,
-                    ],
-                ],
-            ],
-            'flash-eager' => [
-                'flash-eager',
-                [
-                    'next' => [
-                        'flash' => 'Saved',
-                    ],
-                    'later' => [
-                        'flash' => null,
                     ],
                 ],
             ],
@@ -88,7 +63,7 @@ final class WorkerRegressionProvider
                 [
                     'hasCookie' => true,
                     'nextCount' => 2,
-                    'activeInAction' => false,
+                    'activeInAction' => true,
                 ],
             ],
             'cookie-lifetime' => [

@@ -49,6 +49,11 @@ final class MockerFunctions
     private static int $headersSentLine = 0;
 
     /**
+     * Memory usage reported to the code under test, or `null` to report the real one.
+     */
+    private static int|null $memoryUsage = null;
+
+    /**
      * Holds a mocked microtime value for testing purposes.
      *
      * If set, this value will be returned instead of the actual microtime.
@@ -167,6 +172,14 @@ final class MockerFunctions
         return self::$responseCode;
     }
 
+    /**
+     * Reports the memory usage set with {@see setMemoryUsage()}, or the real one when none is set.
+     */
+    public static function memory_get_usage(bool $real_usage = false): int
+    {
+        return self::$memoryUsage ?? \memory_get_usage($real_usage);
+    }
+
     public static function microtime(bool $as_float = false): float|string
     {
         if (self::$mockedMicrotime !== null) {
@@ -184,6 +197,7 @@ final class MockerFunctions
         self::$headersSentFile = '';
         self::$headersSentLine = 0;
         self::$fseekShouldFail = false;
+        self::$memoryUsage = null;
         self::$mockedTime = null;
         self::$responseCode = 200;
         self::clearMockedMicrotime();
@@ -199,6 +213,14 @@ final class MockerFunctions
         self::$headersSent = $value;
         self::$headersSentFile = $file;
         self::$headersSentLine = $line;
+    }
+
+    /**
+     * Sets the memory usage reported to the code under test; `null` reports the real one again.
+     */
+    public static function setMemoryUsage(int|null $bytes): void
+    {
+        self::$memoryUsage = $bytes;
     }
 
     public static function setMockedMicrotime(float $time): void

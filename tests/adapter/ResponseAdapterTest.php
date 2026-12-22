@@ -63,7 +63,7 @@ final class ResponseAdapterTest extends TestCase
         );
 
         try {
-            $adapter->toPsr7();
+            $adapter->toPsr7(false);
 
             self::fail(
                 'Adapter must propagate the factory exception.',
@@ -96,7 +96,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $body = (string) $psr7Response->getBody();
 
         self::assertEmpty(
@@ -146,7 +146,7 @@ final class ResponseAdapterTest extends TestCase
 
         $memoryBefore = memory_get_usage(true);
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
 
         $memoryAfter = memory_get_usage(true);
 
@@ -155,7 +155,7 @@ final class ResponseAdapterTest extends TestCase
         self::assertLessThan(
             5 * 1024 * 1024,
             $delta,
-            "'toPsr7()' must not buffer file content into memory.",
+            "'toPsr7(false)' must not buffer file content into memory.",
         );
         self::assertInstanceOf(
             StreamInterface::class,
@@ -194,7 +194,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
 
         self::assertSame(
             200,
@@ -244,7 +244,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $body = (string) $psr7Response->getBody();
 
         self::assertSame(
@@ -292,7 +292,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
 
         self::assertSame(
             206,
@@ -345,7 +345,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
 
         self::assertSame(
             ['application/octet-stream'],
@@ -403,7 +403,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $body = (string) $psr7Response->getBody();
 
         self::assertSame(
@@ -446,7 +446,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
 
         self::assertTrue(
             $streamFactory->createdFromResource,
@@ -486,7 +486,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
 
         self::assertTrue(
             $streamFactory->createdFromResource,
@@ -506,8 +506,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
         $deletionCookie = new Cookie(
@@ -528,7 +526,7 @@ final class ResponseAdapterTest extends TestCase
         );
 
         $setCookieHeaders = $adapter
-            ->toPsr7()
+            ->toPsr7(true, self::COOKIE_VALIDATION_KEY)
             ->getHeader('Set-Cookie');
 
         self::assertNotEmpty(
@@ -575,7 +573,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $body = (string) $psr7Response->getBody();
 
         self::assertSame(
@@ -600,8 +598,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -627,7 +623,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -704,8 +700,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -725,7 +719,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -781,8 +775,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
         $cookie = new Cookie($cookieConfig);
@@ -796,7 +788,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -833,8 +825,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -854,7 +844,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -885,8 +875,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -911,7 +899,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -967,8 +955,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -990,7 +976,7 @@ final class ResponseAdapterTest extends TestCase
         );
 
         $cookieHeader = $adapter
-            ->toPsr7()
+            ->toPsr7(true, self::COOKIE_VALIDATION_KEY)
             ->getHeaderLine('Set-Cookie');
 
         self::assertStringEndsWith(
@@ -1008,8 +994,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1030,7 +1014,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1086,8 +1070,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1108,7 +1090,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1160,7 +1142,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1191,8 +1173,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1213,7 +1193,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1262,7 +1242,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1293,8 +1273,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1316,7 +1294,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1358,8 +1336,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1379,7 +1355,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1434,8 +1410,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1456,7 +1430,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1497,8 +1471,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1519,7 +1491,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1553,7 +1525,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'enableCookieValidation' => false,
             ],
         );
 
@@ -1574,7 +1545,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1607,7 +1578,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'enableCookieValidation' => false,
             ],
         );
 
@@ -1627,7 +1597,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1655,8 +1625,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1677,7 +1645,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1711,8 +1679,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1733,7 +1699,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1787,7 +1753,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -1823,8 +1789,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1849,7 +1813,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
 
         self::assertSame(
             201,
@@ -1899,8 +1863,6 @@ final class ResponseAdapterTest extends TestCase
         $response1 = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1916,8 +1878,6 @@ final class ResponseAdapterTest extends TestCase
         $response2 = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -1937,7 +1897,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response1 = $adapter1->toPsr7();
+        $psr7Response1 = $adapter1->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $cookieHeader1 = $psr7Response1->getHeader('Set-Cookie')[0] ?? '';
 
         preg_match('/^[^=]+=([^;]+)/', $cookieHeader1, $matches1);
@@ -1949,7 +1909,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response2 = $adapter2->toPsr7();
+        $psr7Response2 = $adapter2->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $cookieHeader2 = $psr7Response2->getHeader('Set-Cookie')[0] ?? '';
 
         preg_match('/^[^=]+=([^;]+)/', $cookieHeader2, $matches2);
@@ -1982,8 +1942,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => false,
             ],
         );
 
@@ -2013,7 +1971,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(false, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -2044,8 +2002,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -2073,7 +2029,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -2114,8 +2070,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'cookieValidationKey' => self::COOKIE_VALIDATION_KEY,
-                'enableCookieValidation' => true,
             ],
         );
 
@@ -2151,7 +2105,7 @@ final class ResponseAdapterTest extends TestCase
             new Security(),
         );
 
-        $psr7Response = $adapter->toPsr7();
+        $psr7Response = $adapter->toPsr7(true, self::COOKIE_VALIDATION_KEY);
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
         self::assertCount(
@@ -2205,7 +2159,7 @@ final class ResponseAdapterTest extends TestCase
             Message::RESPONSE_STREAM_FORMAT_INVALID->getMessage(),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
     }
 
     public function testThrowExceptionWhenStreamHandleIsInvalid(): void
@@ -2226,7 +2180,7 @@ final class ResponseAdapterTest extends TestCase
             Message::RESPONSE_STREAM_HANDLE_INVALID->getMessage(),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
     }
 
     public function testThrowExceptionWhenStreamRangeIsInvalid(): void
@@ -2259,7 +2213,7 @@ final class ResponseAdapterTest extends TestCase
         );
 
         $adapter
-            ->toPsr7()
+            ->toPsr7(false)
             ->getBody()
             ->getContents();
     }
@@ -2287,7 +2241,7 @@ final class ResponseAdapterTest extends TestCase
             Message::RESPONSE_STREAM_RANGE_INVALID->getMessage(-1, 10),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
     }
 
     public function testThrowExceptionWhenStreamSeekFails(): void
@@ -2320,7 +2274,7 @@ final class ResponseAdapterTest extends TestCase
             Message::RESPONSE_STREAM_READ_ERROR->getMessage(),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
     }
 
     public function testThrowExceptionWhenValidationKeyEmpty(): void
@@ -2328,8 +2282,6 @@ final class ResponseAdapterTest extends TestCase
         $response = new Response(
             [
                 'charset' => 'UTF-8',
-                'enableCookieValidation' => true,
-                'cookieValidationKey' => '',
             ],
         );
 
@@ -2354,7 +2306,24 @@ final class ResponseAdapterTest extends TestCase
             Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
         );
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(true, '');
+    }
+
+    public function testThrowInvalidConfigExceptionWhenValidationKeyIsEmptyAndResponseHasNoCookies(): void
+    {
+        $adapter = new ResponseAdapter(
+            new Response(['charset' => 'UTF-8']),
+            HelperFactory::createResponseFactory(),
+            HelperFactory::createStreamFactory(),
+            new Security(),
+        );
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(
+            Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
+        );
+
+        $adapter->toPsr7(true);
     }
 
     public function testThrowRuntimeExceptionWhenStreamFactoryCannotCreateFileStream(): void
@@ -2383,6 +2352,6 @@ final class ResponseAdapterTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Stream creation failed.');
 
-        $adapter->toPsr7();
+        $adapter->toPsr7(false);
     }
 }

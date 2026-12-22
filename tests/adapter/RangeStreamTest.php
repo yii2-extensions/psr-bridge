@@ -586,7 +586,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_SEEK_MODE_INVALID->getMessage(),
+            Message::STREAM_SEEK_MODE_INVALID->getMessage(),
         );
 
         $rangeStream->seek(0, 99);
@@ -598,7 +598,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_READ_LENGTH_INVALID->getMessage(),
+            Message::STREAM_READ_LENGTH_INVALID->getMessage(),
         );
 
         $rangeStream->read(-1);
@@ -612,7 +612,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_UNAVAILABLE->getMessage(),
+            Message::STREAM_UNAVAILABLE->getMessage(),
         );
 
         $rangeStream->tell();
@@ -652,7 +652,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_UNAVAILABLE->getMessage(),
+            Message::STREAM_UNAVAILABLE->getMessage(),
         );
 
         $rangeStream->rewind();
@@ -676,7 +676,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_UNAVAILABLE->getMessage(),
+            Message::STREAM_UNAVAILABLE->getMessage(),
         );
 
         $rangeStream->seek(0, $whence);
@@ -702,7 +702,7 @@ final class RangeStreamTest extends TestCase
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
-            Message::RANGE_STREAM_UNAVAILABLE->getMessage(),
+            Message::STREAM_UNAVAILABLE->getMessage(),
         );
 
         $rangeStream->tell();

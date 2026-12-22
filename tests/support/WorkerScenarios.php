@@ -173,7 +173,6 @@ function run(string $scenario): array
 
                 return ['guest' => Yii::$app->user->getIsGuest()];
             },
-            ['useSession' => $scenario === 'auth-eager']
         );
 
         $login = $app->handle(request()->withHeader('X-Login', '1'));
@@ -267,7 +266,6 @@ function run(string $scenario): array
 
                 return ['flash' => Yii::$app->session->getFlash('notice')];
             },
-            ['useSession' => $scenario === 'flash-eager']
         );
 
         $first = $app->handle(request()->withHeader('X-Flash', '1'));

@@ -8,6 +8,8 @@ use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Yii;
 use yii\base\{Event, Security};
+use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
+use yii2\extensions\psrbridge\http\UploadedFile;
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 
 use function array_key_exists;
@@ -41,7 +43,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     /**
      * A secret key used for cookie validation in tests.
      */
-    protected const COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
+    protected const string COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
 
     /**
      * Original $_SERVER superglobal values before tests modify them, to ensure proper restoration after each test.
@@ -122,6 +124,40 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * Attaches a PSR-7 request that carries the given uploads to {@see UploadedFile}, each backed by a temporary file.
+     *
+     * @param array<string, array{name: string, type: string, error: int, size: int}> $files Upload metadata indexed
+     * by input name.
+     *
+     * @return array<string, string> Temporary file paths indexed by input name.
+     */
+    protected function attachUploadedFiles(array $files): array
+    {
+        $tmpNames = [];
+        $uploadedFiles = [];
+
+        foreach ($files as $inputName => $file) {
+            $tmpNames[$inputName] = $this->createTmpFile();
+
+            $uploadedFiles[$inputName] = HelperFactory::createUploadedFile(
+                $file['name'],
+                $file['type'],
+                HelperFactory::createStream($tmpNames[$inputName]),
+                $file['error'],
+                $file['size'],
+            );
+        }
+
+        UploadedFile::setPsr7Adapter(
+            new ServerRequestAdapter(
+                HelperFactory::createRequest('POST', 'site/upload')->withUploadedFiles($uploadedFiles),
+            ),
+        );
+
+        return $tmpNames;
+    }
+
+    /**
      * Closes the application and flushes the logger to ensure all logs are written out.
      *
      * @throws RuntimeException if an error occurs while closing the application or flushing the logger.
@@ -134,6 +170,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
         if (Yii::$app->has('errorHandler', true)) {
             $handler = Yii::$app->getErrorHandler();
+
             $active = set_error_handler(static fn(): bool => false);
 
             restore_error_handler();
@@ -186,7 +223,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $resource = tmpfile();
 
         if ($resource === false) {
-            throw new RuntimeException('Failed to create temporary file.');
+            throw new RuntimeException(
+                'Failed to create temporary file.',
+            );
         }
 
         $this->tmpFiles[] = $resource;
@@ -198,7 +237,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             array_pop($this->tmpFiles);
             fclose($resource);
 
-            throw new RuntimeException('Unable to write content to temporary file.');
+            throw new RuntimeException(
+                'Unable to write content to temporary file.',
+            );
         }
 
         return $tmpPathFile;
@@ -218,7 +259,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $tmpFile = tmpfile();
 
         if ($tmpFile === false) {
-            throw new RuntimeException('Failed to create temporary file.');
+            throw new RuntimeException(
+                'Failed to create temporary file.',
+            );
         }
 
         $this->tmpFiles[] = $tmpFile;
@@ -242,11 +285,15 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             $original = ini_get($name);
 
             if ($original === false) {
-                throw new RuntimeException("Unknown ini directive '{$name}'.");
+                throw new RuntimeException(
+                    "Unknown ini directive '{$name}'.",
+                );
             }
 
             if (ini_set($name, $value) === false) {
-                throw new RuntimeException("Failed to set ini directive '{$name}'.");
+                throw new RuntimeException(
+                    "Failed to set ini directive '{$name}'.",
+                );
             }
 
             if (!array_key_exists($name, $this->originalSessionIni)) {
@@ -274,7 +321,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $sessionSavePath = sys_get_temp_dir() . '/psr-bridge-session-' . uniqid('', true);
 
         if (mkdir($sessionSavePath, 0o700) === false) {
-            throw new RuntimeException("Failed to create session save path '{$sessionSavePath}'.");
+            throw new RuntimeException(
+                "Failed to create session save path '{$sessionSavePath}'.",
+            );
         }
 
         $this->sessionSavePath = $sessionSavePath;

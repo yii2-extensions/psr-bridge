@@ -27,13 +27,21 @@ use const UPLOAD_ERR_OK;
  * @phpstan-type Type array<array<mixed>|string|null>
  * @phpstan-type UnknownFileInput array<mixed>
  * @phpstan-type FilesArray array<UploadedFileInterface|UnknownFileInput>
- * @phpstan-type FileSpec array{tmp_name: string, size: int, error: int, name?: string|null, type?: string|null}
+ * @phpstan-type FileSpec array{
+ *   tmp_name: string,
+ *   size: int,
+ *   error: int,
+ *   name?: string|null,
+ *   type?: string|null,
+ *   full_path?: mixed,
+ * }
  * @phpstan-type MultiFileSpec array{
  *   tmp_name: TmpName,
  *   size: TmpSize,
  *   error: TmpError,
  *   name?: Name|null,
  *   type?: Type|null,
+ *   full_path?: mixed,
  * }
  */
 final class UploadedFileCreator
@@ -76,12 +84,15 @@ final class UploadedFileCreator
 
         $stream = $this->createStreamForUpload($file['tmp_name'], $file['error']);
 
-        return $this->uploadedFileFactory->createUploadedFile(
-            $stream,
-            $file['size'],
-            $file['error'],
-            $file['name'] ?? null,
-            $file['type'] ?? null,
+        return $this->withFullPath(
+            $this->uploadedFileFactory->createUploadedFile(
+                $stream,
+                $file['size'],
+                $file['error'],
+                $file['name'] ?? null,
+                $file['type'] ?? null,
+            ),
+            $file['full_path'] ?? null,
         );
     }
 
@@ -120,6 +131,7 @@ final class UploadedFileCreator
      * @param TmpError $errors Array of error codes or nested arrays matching the structure of $tmpNames.
      * @param Name $names Array of file names or nested arrays matching the structure of $tmpNames.
      * @param Type $types Array of file types or nested arrays matching the structure of $tmpNames.
+     * @param array<mixed> $fullPaths Paths submitted by the browser, matching the structure of $tmpNames when present.
      * @param int $depth Current recursion depth; values greater than 10 are rejected.
      *
      * @throws InvalidArgumentException if one or more arguments are invalid, of incorrect type or format.
@@ -132,6 +144,7 @@ final class UploadedFileCreator
         array $errors,
         array $names = [],
         array $types = [],
+        array $fullPaths = [],
         int $depth = 0,
     ): array {
         if ($depth > 10) {
@@ -166,6 +179,7 @@ final class UploadedFileCreator
                 $subNames = array_key_exists($key, $names) && is_array($names[$key]) ? $names[$key] : [];
                 /** @var Type $subTypes */
                 $subTypes = array_key_exists($key, $types) && is_array($types[$key]) ? $types[$key] : [];
+                $subFullPaths = is_array($fullPaths[$key] ?? null) ? $fullPaths[$key] : [];
 
                 $tree[$key] = $this->buildFileTree(
                     $subTmpNames,
@@ -173,6 +187,7 @@ final class UploadedFileCreator
                     $subErrors,
                     $subNames,
                     $subTypes,
+                    $subFullPaths,
                     $depth + 1,
                 );
             } else {
@@ -188,12 +203,15 @@ final class UploadedFileCreator
                     );
                 }
 
-                $tree[$key] = $this->createSingleFileFromArrays(
-                    $tmpName,
-                    $sizes[$key],
-                    $errors[$key],
-                    array_key_exists($key, $names) && is_string($names[$key]) ? $names[$key] : null,
-                    array_key_exists($key, $types) && is_string($types[$key]) ? $types[$key] : null,
+                $tree[$key] = $this->withFullPath(
+                    $this->createSingleFileFromArrays(
+                        $tmpName,
+                        $sizes[$key],
+                        $errors[$key],
+                        array_key_exists($key, $names) && is_string($names[$key]) ? $names[$key] : null,
+                        array_key_exists($key, $types) && is_string($types[$key]) ? $types[$key] : null,
+                    ),
+                    $fullPaths[$key] ?? null,
                 );
             }
         }
@@ -224,6 +242,7 @@ final class UploadedFileCreator
             $files['error'],
             $files['name'] ?? [],
             $files['type'] ?? [],
+            is_array($files['full_path'] ?? null) ? $files['full_path'] : [],
         );
     }
 
@@ -434,5 +453,22 @@ final class UploadedFileCreator
                 );
             }
         }
+    }
+
+    /**
+     * Attaches the `full_path` PHP reports for an upload, which PSR-7 has no accessor for.
+     *
+     * PHP sets the key since 8.1, with the relative path of each file of a directory upload; a specification built
+     * elsewhere may not have it.
+     *
+     * @param UploadedFileInterface $file Uploaded file created by the factory.
+     * @param mixed $fullPath Value of `full_path` for this file, or `null` when the specification has none.
+     *
+     * @return UploadedFileInterface The file wrapped in {@see FullPathUploadedFile} when the path is a `string`,
+     * otherwise the file itself.
+     */
+    private function withFullPath(UploadedFileInterface $file, mixed $fullPath): UploadedFileInterface
+    {
+        return is_string($fullPath) ? new FullPathUploadedFile($file, $fullPath) : $file;
     }
 }

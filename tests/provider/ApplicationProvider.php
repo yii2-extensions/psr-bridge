@@ -279,15 +279,15 @@ final class ApplicationProvider
     }
 
     /**
-     * Intervals that collect on every call: the default and the values below it.
+     * Intervals that collect on every call: one and the values below it.
      *
      * @return array<string, array{int}>
      */
     public static function everyCallCollectionIntervals(): array
     {
         return [
-            'default' => [1],
             'negative' => [-5],
+            'one' => [1],
             'zero' => [0],
         ];
     }

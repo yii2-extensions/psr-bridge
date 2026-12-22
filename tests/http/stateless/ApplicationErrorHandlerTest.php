@@ -11,7 +11,8 @@ use RuntimeException;
 use yii\base\{Event, Exception, InvalidConfigException};
 use yii\helpers\Json;
 use yii\log\{FileTarget, Logger};
-use yii2\extensions\psrbridge\http\{Application, Response};
+use yii\web\IdentityInterface;
+use yii2\extensions\psrbridge\http\{Application, Response, UploadedFile};
 use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
@@ -30,6 +31,149 @@ use function str_contains;
 #[Group('http')]
 final class ApplicationErrorHandlerTest extends TestCase
 {
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testErrorAfterRequestIsAttachedKeepsRequestState(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'on beforeRequest' => static function (Event $event): void {
+                    /** @var Application<IdentityInterface> $sender */
+                    $sender = $event->sender;
+
+                    $sender->request->setBodyParams(['marker' => 'kept']);
+                },
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', '/site/trigger-exception'));
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Action failure must be rendered.',
+        );
+        self::assertSame(
+            ['marker' => 'kept'],
+            $app->request->getBodyParams(),
+            'Request must not be attached again for error handling.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testErrorBeforeRequestIsAttachedIsRenderedAndFinalizedWithCurrentRequest(): void
+    {
+        $app = ApplicationFactory::stateless(['requestScopedSingletons' => ['missingService']]);
+
+        $response = $app->handle(HelperFactory::createRequest('GET', '/site/index?marker=first'));
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Preparation failure must be rendered.',
+        );
+        self::assertStringContainsString(
+            "Request-scoped singleton 'missingService' must be defined in 'container.singletons'",
+            html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
+            'Original error must reach the client.',
+        );
+        self::assertSame(
+            '/site/index?marker=first',
+            $app->request->getUrl(),
+            'Error handling must read the request being handled.',
+        );
+
+        // the log target reads the user IP from the request to prefix the logged error.
+        $app->finalize();
+
+        self::assertFalse(
+            $app->clean(),
+            'Finalization must leave the worker reusable.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testErrorBeforeRequestIsAttachedIsRenderedWhenBodyParserRejectsBody(): void
+    {
+        $app = ApplicationFactory::stateless(['requestScopedSingletons' => ['missingService']]);
+
+        $body = HelperFactory::createStream();
+
+        $body->write('{"broken":');
+
+        $response = $app->handle(
+            HelperFactory::createRequest('POST', '/site/post', ['Content-Type' => 'application/json'])
+                ->withBody($body),
+        );
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Preparation failure must win over the body parser failure.',
+        );
+        self::assertStringContainsString(
+            "Request-scoped singleton 'missingService' must be defined in 'container.singletons'",
+            html_entity_decode($response->getBody()->getContents(), ENT_QUOTES | ENT_HTML5),
+            'Original error must reach the client.',
+        );
+        self::assertSame(
+            '/site/post',
+            $app->request->getUrl(),
+            'Request must stay attached with its body unparsed.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testErrorBeforeRequestIsAttachedReplacesStateOfPreviousRequest(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $tmpPath = $this->createTmpFile();
+
+        $app->handle(
+            HelperFactory::createRequest('POST', '/site/post', parsedBody: ['action' => 'upload'])
+                ->withUploadedFiles(
+                    [
+                        'avatar' => HelperFactory::createUploadedFile('first.txt', 'text/plain', $tmpPath, size: 0),
+                    ],
+                ),
+        );
+
+        self::assertNotNull(
+            UploadedFile::getInstanceByName('avatar'),
+            'First request must expose its upload.',
+        );
+
+        $app->finalize();
+
+        // the property is not part of the config, so the invalid value survives reinitialization.
+        $app->requestScopedSingletons = ['missingService'];
+
+        $response = $app->handle(HelperFactory::createRequest('GET', '/site/index?marker=second'));
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Preparation failure must be rendered.',
+        );
+        self::assertSame(
+            '/site/index?marker=second',
+            $app->request->getUrl(),
+            'Error handling must read the second request.',
+        );
+        self::assertNull(
+            UploadedFile::getInstanceByName('avatar'),
+            'Upload of the first request must be dropped.',
+        );
+    }
+
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -228,6 +372,42 @@ final class ApplicationErrorHandlerTest extends TestCase
         self::assertFalse(
             $app->flushLogger,
             "Test must keep logger messages in memory to assert on them; 'flushLogger' should be 'false'.",
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testRejectedBodyIsRenderedAndFinalizedWithCurrentRequest(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $body = HelperFactory::createStream();
+
+        $body->write('{"broken":');
+
+        $response = $app->handle(
+            HelperFactory::createRequest('POST', '/site/post', ['Content-Type' => 'application/json'])
+                ->withBody($body),
+        );
+
+        self::assertSame(
+            400,
+            $response->getStatusCode(),
+            'Rejected body must be rendered as a client error.',
+        );
+        self::assertSame(
+            '/site/post',
+            $app->request->getUrl(),
+            'Request must stay attached with its body unparsed.',
+        );
+
+        // the log target reads the user IP from the request to prefix the logged error.
+        $app->finalize();
+
+        self::assertFalse(
+            $app->clean(),
+            'Finalization must leave the worker reusable.',
         );
     }
 

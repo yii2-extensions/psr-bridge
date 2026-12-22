@@ -760,6 +760,8 @@ final class EndBoundaryTest extends TestCase
 
         $app = application(
             static function (): array {
+                Yii::$app->session->open();
+
                 Yii::$app->response->data = ['source' => 'component'];
 
                 Yii::$app->end(

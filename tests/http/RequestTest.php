@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use Closure;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, TestWith};
 use stdClass;
-use TypeError;
 use Yii;
 use yii\base\InvalidConfigException;
-use yii\web\{JsonParser, NotFoundHttpException};
+use yii\web\{BadRequestHttpException, JsonParser, NotFoundHttpException};
 use yii2\extensions\psrbridge\exception\Message;
-use yii2\extensions\psrbridge\http\Request;
+use yii2\extensions\psrbridge\http\{Request, UploadedFile};
 use yii2\extensions\psrbridge\tests\provider\RequestProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\UrlManagerSpy;
@@ -53,6 +53,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expectedRemoteAddress,
             $request->remoteIP,
@@ -83,6 +85,8 @@ final class RequestTest extends TestCase
         foreach (['GET', 'HEAD', 'POST'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
 
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
             $request->headers->remove(Request::CSRF_HEADER);
 
             self::assertFalse(
@@ -101,6 +105,8 @@ final class RequestTest extends TestCase
         // accept no value on other requests
         foreach (['DELETE', 'PATCH', 'PUT', 'OPTIONS'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             self::assertTrue(
                 $request->validateCsrfToken(),
@@ -154,6 +160,8 @@ final class RequestTest extends TestCase
         foreach (['GET', 'HEAD', 'OPTIONS'] as $method) {
             $_POST[$request->methodParam] = $method;
 
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for safe HTTP methods ('GET', 'HEAD', 'OPTIONS') even if no token "
@@ -163,7 +171,11 @@ final class RequestTest extends TestCase
 
         // only accept valid token on POST
         foreach (['POST', 'PUT', 'DELETE'] as $method) {
-            $_POST[$request->methodParam] = $method;
+            unset($_POST[$request->methodParam]);
+
+            $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             $request->setBodyParams([]);
             $request->headers->remove(Request::CSRF_HEADER);
@@ -207,6 +219,8 @@ final class RequestTest extends TestCase
         foreach (['GET', 'HEAD', 'OPTIONS'] as $method) {
             $_POST[$request->methodParam] = $method;
 
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for safe HTTP methods ('GET', 'HEAD', 'OPTIONS') even if no token "
@@ -216,7 +230,11 @@ final class RequestTest extends TestCase
 
         // only accept valid token on POST
         foreach (['POST', 'PUT', 'DELETE'] as $method) {
-            $_POST[$request->methodParam] = $method;
+            unset($_POST[$request->methodParam]);
+
+            $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             $request->setBodyParams([]);
 
@@ -248,6 +266,8 @@ final class RequestTest extends TestCase
 
         $token = $request->getCsrfToken();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         // accept any value if CSRF validation is disabled
         $request->enableCsrfValidation = false;
 
@@ -271,6 +291,8 @@ final class RequestTest extends TestCase
         foreach (['GET', 'HEAD', 'OPTIONS'] as $method) {
             $_POST[$request->methodParam] = $method;
 
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
             self::assertTrue(
                 $request->validateCsrfToken($token),
                 "CSRF token validation should pass for valid token on safe HTTP methods ('GET', 'HEAD', 'OPTIONS').",
@@ -288,6 +310,8 @@ final class RequestTest extends TestCase
         // only accept valid token on POST
         foreach (['POST', 'PUT', 'DELETE'] as $method) {
             $_POST[$request->methodParam] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             self::assertTrue(
                 $request->validateCsrfToken($token),
@@ -319,6 +343,8 @@ final class RequestTest extends TestCase
         // only accept valid header on unsafe requests
         foreach (['GET', 'HEAD', 'POST'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             $request->headers->remove('X-JGURDA');
 
@@ -353,6 +379,8 @@ final class RequestTest extends TestCase
         // accept any value on custom safe request
         $_SERVER['REQUEST_METHOD'] = 'OPTIONS';
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertTrue(
             $request->validateCsrfToken($token),
             "CSRF token validation should pass for valid token on custom safe HTTP methods ('OPTIONS').",
@@ -373,6 +401,8 @@ final class RequestTest extends TestCase
         // only accept valid token on other requests
         foreach (['GET', 'HEAD', 'POST'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             self::assertTrue(
                 $request->validateCsrfToken($token),
@@ -408,6 +438,8 @@ final class RequestTest extends TestCase
         // only accept valid custom header on unsafe requests
         $_SERVER['REQUEST_METHOD'] = 'POST';
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         $request->headers->remove(Request::CSRF_HEADER);
 
         self::assertFalse(
@@ -425,6 +457,8 @@ final class RequestTest extends TestCase
         // accept no value on other requests
         foreach (['GET', 'HEAD'] as $method) {
             $_SERVER['REQUEST_METHOD'] = $method;
+
+            $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
             $request->headers->remove(Request::CSRF_HEADER);
 
@@ -463,6 +497,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             '10.0.0.1',
             $request->userIP,
@@ -489,6 +525,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
@@ -499,6 +537,8 @@ final class RequestTest extends TestCase
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             [null, null],
@@ -512,6 +552,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
@@ -522,6 +564,8 @@ final class RequestTest extends TestCase
         $_SERVER['HTTP_AUTHORIZATION'] = 'Basic';
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             [null, null],
@@ -534,6 +578,8 @@ final class RequestTest extends TestCase
     public function testGetBodyParam(): void
     {
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequest('POST', '/'));
 
         $request->setBodyParams(
             [
@@ -593,8 +639,6 @@ final class RequestTest extends TestCase
     #[DataProviderExternal(RequestProvider::class, 'getBodyParams')]
     public function testGetBodyParams(string $contentType, string $rawBody, array $expected): void
     {
-        $_SERVER['CONTENT_TYPE'] = $contentType;
-
         $request = new Request();
 
         $request->parsers = [
@@ -602,32 +646,19 @@ final class RequestTest extends TestCase
             'application/javascript' => JsonParser::class,
         ];
 
-        $request->setRawBody($rawBody);
+        $body = HelperFactory::createStream();
+
+        $body->write($rawBody);
+
+        $request->setPsr7Request(
+            HelperFactory::createRequest('POST', '/', ['Content-Type' => $contentType])->withBody($body),
+        );
 
         self::assertSame(
             $expected,
             $request->getBodyParams(),
             "'getBodyParams()' should return the expected array for the provided content type and raw body.",
         );
-    }
-
-    public function testGetCsrfTokenFromHeaderUsesParentWhenAdapterIsNull(): void
-    {
-        ApplicationFactory::web();
-
-        $_SERVER['HTTP_X_CSRF_TOKEN'] = 'parent-csrf-token-456';
-
-        $request = new Request();
-
-        $request->csrfHeader = 'X-CSRF-Token';
-
-        self::assertSame(
-            'parent-csrf-token-456',
-            $request->getCsrfTokenFromHeader(),
-            "Should return value 'parent-csrf-token-456' result from parent when adapter is 'null'.",
-        );
-
-        $this->closeApplication();
     }
 
     /**
@@ -653,6 +684,8 @@ final class RequestTest extends TestCase
                 ],
             ],
         );
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected[0],
@@ -684,6 +717,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected[0],
             $request->getHostInfo(),
@@ -709,6 +744,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected,
             $request->getIsAjax(),
@@ -728,6 +765,8 @@ final class RequestTest extends TestCase
         $_SERVER = $server;
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
@@ -763,6 +802,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected,
             $request->getIsSecureConnection(),
@@ -789,6 +830,8 @@ final class RequestTest extends TestCase
                 ],
             ],
         );
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
@@ -828,6 +871,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected,
             $request->getIsSecureConnection(),
@@ -848,6 +893,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected,
             $request->getMethod(),
@@ -861,6 +908,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             'https://www.w3.org',
             $request->getOrigin(),
@@ -871,6 +920,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertNull(
             $request->getOrigin(),
             "'getOrigin()' should return 'null' when 'HTTP_ORIGIN' is not set.",
@@ -878,34 +929,13 @@ final class RequestTest extends TestCase
     }
 
     /**
-     * @param array<mixed>|null $expected
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith(['{"foo":"bar"}', ['foo' => 'bar']])]
-    #[TestWith(['false', null])]
-    public function testGetParsedBodyNormalizesNativeBodyWithoutAdapter(string $rawBody, array|null $expected): void
+    public function testGetParsedBodyReturnsObjectWhenParserReturnsObject(): void
     {
-        $_SERVER['CONTENT_TYPE'] = 'application/json';
+        $body = HelperFactory::createStream();
 
-        $request = new Request();
-
-        $request->parsers = ['application/json' => JsonParser::class];
-
-        $request->setRawBody($rawBody);
-
-        self::assertSame(
-            $expected,
-            $request->getParsedBody(),
-            'Scalar yields `null`; structured body passes through.',
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testGetParsedBodyReturnsObjectForNativeObjectBodyWithoutAdapter(): void
-    {
-        $_SERVER['CONTENT_TYPE'] = 'application/json';
+        $body->write('{"foo":"bar"}');
 
         $request = new Request();
 
@@ -916,50 +946,14 @@ final class RequestTest extends TestCase
             ],
         ];
 
-        $request->setRawBody('{"foo":"bar"}');
+        $request->setPsr7Request(
+            HelperFactory::createRequest('POST', '/', ['Content-Type' => 'application/json'])->withBody($body),
+        );
 
         self::assertInstanceOf(
             stdClass::class,
             $request->getParsedBody(),
             'Object body must pass through.',
-        );
-    }
-
-    public function testGetQueryStringWhenEmpty(): void
-    {
-        $_SERVER['QUERY_STRING'] = '';
-
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getQueryString(),
-            "Query string should be empty when \$_SERVER['QUERY_STRING'] is empty.",
-        );
-    }
-
-    public function testGetQueryStringWhenNotSet(): void
-    {
-        unset($_SERVER['QUERY_STRING']);
-
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getQueryString(),
-            "Query string should be empty when \$_SERVER['QUERY_STRING'] is not set.",
-        );
-    }
-
-    #[DataProviderExternal(RequestProvider::class, 'getQueryString')]
-    public function testGetQueryStringWithVariousParams(string $queryString, string $expectedString): void
-    {
-        $_SERVER['QUERY_STRING'] = $queryString;
-
-        $request = new Request();
-
-        self::assertSame(
-            $expectedString,
-            $request->getQueryString(),
-            "Query string should match the expected value for: '{$queryString}'.",
         );
     }
 
@@ -969,6 +963,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             'servername',
             $request->getServerName(),
@@ -976,6 +972,8 @@ final class RequestTest extends TestCase
         );
 
         unset($_SERVER['SERVER_NAME']);
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertNull(
             $request->getServerName(),
@@ -995,6 +993,8 @@ final class RequestTest extends TestCase
         ];
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             [
@@ -1016,6 +1016,8 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             33,
             $request->getServerPort(),
@@ -1024,19 +1026,11 @@ final class RequestTest extends TestCase
 
         unset($_SERVER['SERVER_PORT']);
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertNull(
             $request->getServerPort(),
             "'getServerPort()' should return 'null' when \$_SERVER['SERVER_PORT'] is not set.",
-        );
-    }
-
-    public function testGetUploadedFiles(): void
-    {
-        $request = new Request();
-
-        self::assertEmpty(
-            $request->getUploadedFiles(),
-            "'getUploadedFiles()' should return an empty array when not set up for PSR7 request handling.",
         );
     }
 
@@ -1049,8 +1043,10 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
-            '/search?q=hello+world&category=books&price[min]=10&price[max]=50',
+            '/search?q=hello+world&category=books&price%5Bmin%5D=10&price%5Bmax%5D=50',
             $request->getUrl(),
             "URL should match the value of 'REQUEST_URI' when it is set.",
         );
@@ -1064,6 +1060,8 @@ final class RequestTest extends TestCase
         $_SERVER['REQUEST_URI'] = '/';
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             '/',
@@ -1096,6 +1094,8 @@ final class RequestTest extends TestCase
             ],
         );
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expected,
             $request->getUserIP(),
@@ -1120,6 +1120,8 @@ final class RequestTest extends TestCase
                 ],
             ],
         );
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
@@ -1153,6 +1155,8 @@ final class RequestTest extends TestCase
                 ],
             ],
         );
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
@@ -1229,9 +1233,11 @@ final class RequestTest extends TestCase
     #[DataProviderExternal(RequestProvider::class, 'httpAuthorizationHeaders')]
     public function testHttpAuthCredentialsFromHttpAuthorizationHeader(string $secret, array $expected): void
     {
+        $_SERVER['HTTP_AUTHORIZATION'] = "Basic {$secret}";
+
         $request = new Request();
 
-        $_SERVER['HTTP_AUTHORIZATION'] = "Basic {$secret}";
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
@@ -1248,25 +1254,34 @@ final class RequestTest extends TestCase
             $request->getAuthPassword(),
             "'getAuthPassword()' should return the expected password from 'HTTP_AUTHORIZATION'.",
         );
+    }
+
+    /**
+     * @param array{string|null, string|null} $expected
+     */
+    #[DataProviderExternal(RequestProvider::class, 'httpAuthorizationHeaders')]
+    public function testHttpAuthCredentialsFromRedirectedAuthorizationHeader(string $secret, array $expected): void
+    {
+        $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = "Basic {$secret}";
 
         $request = new Request();
 
-        $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] = "Basic {$secret}";
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expected,
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return the expected credentials from 'REDIRECT_HTTP_AUTHORIZATION'.",
+            "Credentials must come from 'REDIRECT_HTTP_AUTHORIZATION'.",
         );
         self::assertSame(
             $expected[0],
             $request->getAuthUser(),
-            "'getAuthUser()' should return the expected username from 'REDIRECT_HTTP_AUTHORIZATION'.",
+            "Username must come from 'REDIRECT_HTTP_AUTHORIZATION'.",
         );
         self::assertSame(
             $expected[1],
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the expected password from 'REDIRECT_HTTP_AUTHORIZATION'.",
+            "Password must come from 'REDIRECT_HTTP_AUTHORIZATION'.",
         );
     }
 
@@ -1277,6 +1292,8 @@ final class RequestTest extends TestCase
         [$user, $pw] = ['less-priority', 'than-PHP_AUTH_*'];
 
         $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         $request->getHeaders()->set('Authorization', 'Basic ' . base64_encode('less-priority:than-PHP_AUTH_*'));
 
@@ -1398,6 +1415,8 @@ final class RequestTest extends TestCase
 
         $_SERVER['REQUEST_METHOD'] = 'POST';
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         Yii::$app->security->unmaskToken('');
 
         self::assertFalse(
@@ -1486,6 +1505,8 @@ final class RequestTest extends TestCase
                 ],
             ],
         );
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expectedUserIp,
@@ -1613,10 +1634,53 @@ final class RequestTest extends TestCase
         $_SERVER['REQUEST_METHOD'] = $requestMethod;
         $_POST[$request->methodParam] = $requestOverrideMethod;
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expectedMethod,
             $request->getMethod(),
             "'getMethod()' should return the expected HTTP method after considering override logic.",
+        );
+    }
+
+    public function testRequestStaysAttachedWithUnparsedBodyWhenParserRejectsBody(): void
+    {
+        UploadedFile::reset();
+
+        $body = HelperFactory::createStream();
+
+        $body->write('{"broken":');
+
+        $request = new Request(['parsers' => ['application/json' => JsonParser::class]]);
+
+        $thrown = null;
+
+        try {
+            $request->setPsr7Request(
+                HelperFactory::createRequest('POST', '/api/items?page=2', ['Content-Type' => 'application/json'])
+                    ->withBody($body),
+            );
+        } catch (BadRequestHttpException $e) {
+            $thrown = $e;
+        }
+
+        self::assertInstanceOf(
+            BadRequestHttpException::class,
+            $thrown,
+            'Parser failure must propagate.',
+        );
+        self::assertSame(
+            '/api/items?page=2',
+            $request->getUrl(),
+            'Request must stay readable after the failure.',
+        );
+        self::assertNull(
+            $request->getParsedBody(),
+            'Rejected body must stay unparsed.',
+        );
+        self::assertNull(
+            UploadedFile::getInstanceByName('avatar'),
+            'Uploaded files must be read from the attached request.',
         );
     }
 
@@ -1641,113 +1705,55 @@ final class RequestTest extends TestCase
             ],
         );
 
-        $request = new Request();
-
-        $request->pathInfo = 'posts';
-
-        $_GET['page'] = 1;
-
-        $result = $request->resolve();
-
-        self::assertSame(
-            [
-                'post/list',
-                ['page' => 1],
-            ],
-            $result,
-            "'resolve()' should return the correct route and query parameters when 'page' is set in \$_GET.",
-        );
-        self::assertSame(
-            ['page' => 1],
-            $_GET,
-            "\$_GET should contain only the 'page' parameter after resolving the 'posts' route.",
-        );
-
-        $request->setQueryParams(['page' => 5]);
-        $result = $request->resolve();
-
-        self::assertSame(
-            [
-                'post/list',
-                ['page' => 5],
-            ],
-            $result,
-            "'resolve()' should return the correct route and query parameters when 'page' is set via 'setQueryParams()'.",
-        );
-        self::assertSame(
-            ['page' => 1],
-            $_GET,
-            "\$_GET should remain unchanged after 'setQueryParams()' is used on the request object.",
-        );
-
-        $request->setQueryParams(['custom-page' => 5]);
-        $result = $request->resolve();
-
-        self::assertSame(
-            [
-                'post/list',
-                ['custom-page' => 5],
-            ],
-            $result,
-            "'resolve()' should return the correct route and custom query parameters when 'setQueryParams()' is used.",
-        );
-        self::assertSame(
-            ['page' => 1],
-            $_GET,
-            "\$_GET should not be affected by custom query parameters set via 'setQueryParams()'.",
-        );
-
-        unset($_GET['page']);
+        $_GET = ['id' => 63];
 
         $request = new Request();
 
-        $request->pathInfo = 'post/21';
+        $request->setPsr7Request(HelperFactory::createRequest('GET', '/posts?page=1'));
 
         self::assertSame(
-            [],
-            $_GET,
-            "\$_GET should be empty after unsetting the 'page' parameter and before resolving a new route.",
+            [
+                'post/list',
+                ['page' => '1'],
+            ],
+            $request->resolve(),
+            'Route must carry the query parameters of the attached request.',
+        );
+        self::assertSame(
+            ['page' => '1'],
+            $request->getQueryParams(),
+            'Resolved parameters must become the query parameters.',
         );
 
-        $result = $request->resolve();
+        $request = new Request();
+
+        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21'));
 
         self::assertSame(
             [
                 'post/view',
                 ['id' => '21'],
             ],
-            $result,
-            "'resolve()' should return the correct route and parameters when resolving a path with an 'id'.",
-        );
-        self::assertSame(
-            ['id' => '21'],
-            $_GET,
-            "\$_GET should contain the 'id' parameter after resolving the 'post/21' route.",
+            $request->resolve(),
+            "Route parameter 'id' must be resolved from the path.",
         );
 
-        $_GET['id'] = 42;
+        $request = new Request();
 
-        $result = $request->resolve();
+        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21?id=42'));
 
         self::assertSame(
             [
                 'post/view',
                 ['id' => '21'],
             ],
-            $result,
-            "'resolve()' should return the same route and parameters even if \$_GET['id'] is set to a different "
-            . 'value before resolving.',
-        );
-        self::assertSame(
-            ['id' => '21'],
-            $_GET,
-            "\$_GET should be overwritten with the resolved 'id' parameter after resolving the route.",
+            $request->resolve(),
+            'Route parameter must win over a query parameter of the same name.',
         );
 
-        $_GET['id'] = 63;
+        $request = new Request();
 
-        $request->setQueryParams(['token' => 'secret']);
-        $result = $request->resolve();
+        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21?token=secret'));
 
         self::assertSame(
             [
@@ -1757,14 +1763,13 @@ final class RequestTest extends TestCase
                     'token' => 'secret',
                 ],
             ],
-            $result,
-            "'resolve()' should merge additional query parameters set via 'setQueryParams()' with the resolved route "
-            . 'parameters.',
+            $request->resolve(),
+            'Route parameters must be merged with the query parameters.',
         );
         self::assertSame(
             ['id' => 63],
             $_GET,
-            "\$_GET should remain unchanged by 'setQueryParams()' after resolving the route with extra parameters.",
+            "'\$_GET' must be neither read nor written.",
         );
     }
 
@@ -1804,99 +1809,13 @@ final class RequestTest extends TestCase
         }
     }
 
-    public function testReturnNullFromParentWhenRemoteHostNotSetInServerGlobals(): void
-    {
-        unset($_SERVER['REMOTE_HOST']);
-
-        $request = new Request();
-
-        self::assertNull(
-            $request->getRemoteHost(),
-            "Remote host should return 'null' from parent implementation when PSR-7 adapter is not set and "
-            . "'REMOTE_HOST' is not present in \$_SERVER.",
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testReturnParentGetScriptUrlWhenAdapterIsNull(): void
-    {
-        $request = new Request();
-
-        $_SERVER['SCRIPT_NAME'] = '/test.php';
-        $_SERVER['SCRIPT_FILENAME'] = '/path/to/test.php';
-
-        // verify the method executes without throwing exception when adapter is `null`
-        self::assertSame(
-            '/test.php',
-            $request->getScriptUrl(),
-            "'getScriptUrl()' should return 'SCRIPT_NAME' when adapter is 'null'.",
-        );
-    }
-
-    public function testReturnParentNullWhenAdapterIsNotSetAndServerNameNotPresent(): void
-    {
-        unset($_SERVER['SERVER_NAME']);
-
-        $request = new Request();
-
-        self::assertNull(
-            $request->getServerName(),
-            "Server name should return 'null' from parent implementation when PSR-7 adapter is not set and "
-            . "'SERVER_NAME' is not present in \$_SERVER.",
-        );
-    }
-
-    public function testReturnParentRemoteHostWhenAdapterIsNull(): void
-    {
-        $_SERVER['REMOTE_HOST'] = 'parent.host.com';
-
-        $request = new Request();
-
-        self::assertSame(
-            'parent.host.com',
-            $request->getRemoteHost(),
-            'Remote host should return the value from parent implementation when PSR-7 adapter is not set and '
-            . "'REMOTE_HOST' is present in \$_SERVER.",
-        );
-    }
-
-    public function testReturnParentServerNameWhenAdapterIsNotSet(): void
-    {
-        $_SERVER['SERVER_NAME'] = 'fallback.server.com';
-
-        $request = new Request();
-
-        self::assertSame(
-            'fallback.server.com',
-            $request->getServerName(),
-            "Server name should return 'fallback.server.com' from parent implementation when PSR-7 adapter is not "
-            . "set and 'SERVER_NAME' is present in \$_SERVER.",
-        );
-    }
-
-    /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     */
-    public function testReturnParentUrlWhenAdapterIsNull(): void
-    {
-        $_SERVER['REQUEST_URI'] = '/legacy/path?param=value';
-
-        $request = new Request();
-
-        self::assertSame(
-            '/legacy/path?param=value',
-            $request->getUrl(),
-            "URL should return parent implementation result when adapter is 'null'.",
-        );
-    }
-
     public function testSetHostInfo(): void
     {
         $request = new Request();
 
         unset($_SERVER['SERVER_NAME'], $_SERVER['HTTP_HOST']);
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertNull(
             $request->getHostInfo(),
@@ -1965,18 +1884,16 @@ final class RequestTest extends TestCase
         $request->getPsr7Request();
     }
 
-    public function testThrowExceptionWhenRequestUriIsMissing(): void
+    public function testThrowInvalidConfigExceptionWhenBodyOverrideIsReadBeforeRequestIsAttached(): void
     {
-        ApplicationFactory::web();
-
         $request = new Request();
 
-        $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage(
-            'Unable to determine the request URI.',
-        );
+        $request->setBodyParams(['title' => 'draft']);
 
-        $request->getUrl();
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
+
+        $request->getBodyParams();
     }
 
     public function testThrowInvalidConfigExceptionWhenGetScriptFileItsEmptyServer(): void
@@ -1991,30 +1908,33 @@ final class RequestTest extends TestCase
         $request->getScriptFile();
     }
 
-    public function testThrowInvalidConfigExceptionWhenGetScriptUrlItsEmptyServer(): void
+    /**
+     * @param Closure(Request): mixed $read
+     */
+    #[DataProviderExternal(RequestProvider::class, 'requestDataReaders')]
+    public function testThrowInvalidConfigExceptionWhenRequestIsNotAttached(Closure $read): void
     {
+        // the classic Yii sources hold data, so a value read from them would be returned instead of failing.
+        $_COOKIE = ['theme' => 'dark'];
+        $_GET = ['page' => '1'];
+        $_POST = ['title' => 'draft'];
+        $_SERVER = [
+            'HTTP_HOST' => 'example.com',
+            'REMOTE_ADDR' => '192.168.1.10',
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/classic?page=1',
+            'SCRIPT_FILENAME' => '/app/web/index.php',
+            'SCRIPT_NAME' => '/index.php',
+            'SERVER_NAME' => 'example.com',
+            'SERVER_PORT' => '80',
+        ];
+
         $request = new Request();
 
         $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage(
-            'Unable to determine the entry script file path.',
-        );
+        $this->expectExceptionMessage(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
 
-        $request->getScriptUrl();
-    }
-
-    public function testThrowTypeErrorWhenRemoteHostIsNotStringOrNull(): void
-    {
-        $_SERVER['REMOTE_HOST'] = 456;
-
-        $request = new Request();
-
-        $this->expectException(TypeError::class);
-        $this->expectExceptionMessageMatches(
-            '/getRemoteHost\(\): Return value must be of type \?string/',
-        );
-
-        $request->getRemoteHost();
+        $read($request);
     }
 
     /**
@@ -2041,6 +1961,8 @@ final class RequestTest extends TestCase
 
         $request = new Request($params);
 
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
+
         self::assertSame(
             $expectedUserIp,
             $request->getUserIP(),
@@ -2062,10 +1984,17 @@ final class RequestTest extends TestCase
     ): void {
         $_SERVER['REMOTE_ADDR'] = $remoteAddress;
         $_SERVER['SERVER_PORT'] = $requestPort;
-        $_SERVER['HTTP_X_FORWARDED_PORT'] = $xForwardedPort;
+
+        // a SAPI passes header values as strings; the request creator copies only those.
+        if ($xForwardedPort !== null) {
+            $_SERVER['HTTP_X_FORWARDED_PORT'] = (string) $xForwardedPort;
+        }
+
         $params = ['trustedHosts' => $trustedHosts];
 
         $request = new Request($params);
+
+        $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             $expectedPort,

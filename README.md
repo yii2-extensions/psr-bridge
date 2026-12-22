@@ -62,9 +62,9 @@ See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/
 
 ### Quick start
 
-In an existing Yii application, use this entry script in place of the usual `Application::run()`. The example assumes
-`web/index.php`, Composer dependencies, and the application's `config/web.php` with its routes and secret
-`request.cookieValidationKey` already configured.
+In an existing Yii application served by PHP-FPM or another classic SAPI, use this entry script in place of the usual
+`Application::run()`. The example assumes `web/index.php`, Composer dependencies, and the application's `config/web.php`
+with its routes and secret `request.cookieValidationKey` already configured.
 
 ```php
 <?php
@@ -103,15 +103,16 @@ try {
 }
 ```
 
-`Application` supplies the bridge request, response, and error handler by default. For a worker, create the application
-once and repeat `handle()`, runtime emission, `finalize()`, then `clean()` for each request, and stop the worker when
-`clean()` returns `true`. Keep file streams open until emission completes. A PSR-15 host must arrange these extra
-finalization steps.
+`Application` supplies the bridge request, response, and error handler by default. The bridge request reads only the
+PSR-7 request that `handle()` attaches, never PHP globals; under PHP-FPM, `ServerRequestCreator::createFromGlobals()`
+builds it. For a worker, create the application once and repeat `handle()`, runtime emission, `finalize()`, then
+`clean()` for each request, and stop the worker when `clean()` returns `true`. Keep file streams open until emission
+completes. A PSR-15 host must arrange these extra finalization steps.
 
 ### Worker lifecycle defaults
 
-`useSession=false` skips eager session opening around bootstrap; session IDs are still isolated on every request. Keep
-request-scoped components out of `persistentComponents`.
+The bridge opens no session by itself: the session starts when the application first uses it, and session IDs are
+isolated on every request. Keep request-scoped components out of `persistentComponents`.
 
 ### Smart Body Parsing
 

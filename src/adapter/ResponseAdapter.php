@@ -77,11 +77,14 @@ final class ResponseAdapter
      * - Response body is a {@see ContentStream} over the Yii Response content, or a stream the PSR-7
      *   StreamFactoryInterface creates from the Yii Response file handle.
      *
+     * @param bool $enableCookieValidation Whether to sign outgoing cookie values.
+     * @param string $cookieValidationKey Secret key, required when validation is enabled.
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      *
      * @return ResponseInterface PSR-7 ResponseInterface instance with headers, cookies, and body content.
      */
-    public function toPsr7(): ResponseInterface
+    public function toPsr7(bool $enableCookieValidation, string $cookieValidationKey = ''): ResponseInterface
     {
         // create base response
         $psr7Response = $this->responseFactory->createResponse(
@@ -98,7 +101,7 @@ final class ResponseAdapter
         }
 
         // add cookies with proper formatting
-        foreach ($this->buildCookieHeaders() as $cookieHeader) {
+        foreach ($this->buildCookieHeaders($enableCookieValidation, $cookieValidationKey) as $cookieHeader) {
             $psr7Response = $psr7Response->withAddedHeader('Set-Cookie', $cookieHeader);
         }
 
@@ -111,23 +114,29 @@ final class ResponseAdapter
     /**
      * Formats non-`null` cookie values as separate Set-Cookie headers, including empty or expired values.
      *
+     * @param bool $enableValidation Whether to sign cookie values.
+     * @param string $validationKey Secret key used to sign cookie values.
+     *
      * @throws InvalidConfigException when cookie signing is enabled without a key.
      *
      * @return list<string> Formatted cookie headers.
      */
-    private function buildCookieHeaders(): array
+    private function buildCookieHeaders(bool $enableValidation, string $validationKey): array
     {
         $headers = [];
 
-        if ($this->psrResponse->enableCookieValidation && $this->psrResponse->cookieValidationKey === '') {
+        if ($enableValidation && $validationKey === '') {
             throw new InvalidConfigException(
                 Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
             );
         }
 
+        // an empty key leaves the values unsigned.
+        $signingKey = $enableValidation ? $validationKey : '';
+
         foreach ($this->psrResponse->getCookies() as $cookie) {
             if ($cookie->value !== null) {
-                $headers[] = $this->formatCookieHeader($cookie);
+                $headers[] = $this->formatCookieHeader($cookie, $signingKey);
             }
         }
 
@@ -181,7 +190,9 @@ final class ResponseAdapter
             || isset($stream[1]) === false
             || isset($stream[2]) === false
         ) {
-            throw new InvalidConfigException(Message::RESPONSE_STREAM_FORMAT_INVALID->getMessage());
+            throw new InvalidConfigException(
+                Message::RESPONSE_STREAM_FORMAT_INVALID->getMessage(),
+            );
         }
 
         [$handle, $begin, $end] = $stream;
@@ -196,15 +207,21 @@ final class ResponseAdapter
         }
 
         if ($begin < 0 || $end < $begin) {
-            throw new InvalidConfigException(Message::RESPONSE_STREAM_RANGE_INVALID->getMessage($begin, $end));
+            throw new InvalidConfigException(
+                Message::RESPONSE_STREAM_RANGE_INVALID->getMessage($begin, $end),
+            );
         }
 
         if ($end - $begin === PHP_INT_MAX) {
-            throw new InvalidConfigException(Message::RESPONSE_STREAM_RANGE_OVERFLOW->getMessage());
+            throw new InvalidConfigException(
+                Message::RESPONSE_STREAM_RANGE_OVERFLOW->getMessage(),
+            );
         }
 
         if (is_resource($handle) === false) {
-            throw new InvalidConfigException(Message::RESPONSE_STREAM_HANDLE_INVALID->getMessage());
+            throw new InvalidConfigException(
+                Message::RESPONSE_STREAM_HANDLE_INVALID->getMessage(),
+            );
         }
 
         $seekable = stream_get_meta_data($handle)['seekable'];
@@ -212,7 +229,9 @@ final class ResponseAdapter
         if (($seekable && fseek($handle, $begin) !== 0) || (!$seekable && $begin !== 0)) {
             fclose($handle);
 
-            throw new InvalidConfigException(Message::RESPONSE_STREAM_READ_ERROR->getMessage());
+            throw new InvalidConfigException(
+                Message::RESPONSE_STREAM_READ_ERROR->getMessage(),
+            );
         }
 
         try {
@@ -234,17 +253,18 @@ final class ResponseAdapter
      * Converts the provided {@see Cookie} instance into a formatted Set-Cookie header string, applying Yii Cookie
      * validation if enabled and including all standard cookie attributes (expires, max-age, path, domain, secure,
      * httponly, samesite) as required.
-     * - If cookie validation is enabled and a validation key is provided, the cookie value is hashed using Yii Security
-     *   component for integrity protection.
+     * - If a signing key is provided, the cookie value is hashed using Yii Security component for integrity
+     *   protection.
      * - Expiration is normalized to a UNIX timestamp, supporting numeric, string, and {@see DateTimeInterface} values.
      * - All attributes are appended in compliance with RFC 6265 for interoperability with HTTP clients.
      * - An empty `SameSite` value is omitted instead of being emitted as a bare attribute.
      *
      * @param Cookie $cookie Cookie instance to format.
+     * @param string $signingKey Secret key used to sign the value, or an empty `string` to send it unsigned.
      *
      * @return string Formatted 'Set-Cookie' header string.
      */
-    private function formatCookieHeader(Cookie $cookie): string
+    private function formatCookieHeader(Cookie $cookie, string $signingKey): string
     {
         $value = $cookie->value;
         $expire = $cookie->expire;
@@ -261,15 +281,8 @@ final class ResponseAdapter
             $expire = $expire->getTimestamp();
         }
 
-        if (
-            $this->psrResponse->enableCookieValidation
-            && $this->psrResponse->cookieValidationKey !== ''
-            && ($expire === 0 || $expire >= time())
-        ) {
-            $value = $this->security->hashData(
-                serialize([$cookie->name, $cookie->value]),
-                $this->psrResponse->cookieValidationKey,
-            );
+        if ($signingKey !== '' && ($expire === 0 || $expire >= time())) {
+            $value = $this->security->hashData(serialize([$cookie->name, $cookie->value]), $signingKey);
         }
 
         $header = urlencode($cookie->name) . '=' . urlencode($value);

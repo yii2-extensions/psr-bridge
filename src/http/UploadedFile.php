@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\http;
 
 use Psr\Http\Message\UploadedFileInterface;
-use yii\base\Model;
+use yii\base\{InvalidConfigException, Model};
 use yii\helpers\Html;
 use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
+use yii2\extensions\psrbridge\creator\FullPathUploadedFile;
+use yii2\extensions\psrbridge\exception\Message;
 
 use function fclose;
 use function is_array;
@@ -18,8 +20,11 @@ use function str_starts_with;
 use function substr;
 
 /**
- * Extends Yii uploaded file handling with PSR-7 uploaded files.
+ * Reads Yii uploaded files from the PSR-7 request attached to the bridge {@see Request}.
  *
+ * The lookup methods throw `InvalidConfigException` until a request is attached; `$_FILES` is never read.
+ * `fullPath` is filled when the PSR-7 uploaded file is a {@see FullPathUploadedFile}, as the bridge request creator
+ * builds from `$_FILES`; other PSR-7 uploaded files have no such value and leave it `null`.
  * Successful upload conversion detaches the PSR stream resource for Yii file handling. Failed uploads preserve
  * their error without accessing the stream. {@see reset()} closes retained resources and clears both bridge and
  * parent Yii caches; the bridge application invokes it before attaching each request.
@@ -59,6 +64,8 @@ class UploadedFile extends \yii\web\UploadedFile
      * @param Model $model Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file', 'file[1]').
      *
+     * @throws InvalidConfigException when no PSR request has been attached.
+     *
      * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the attribute.
      */
     public static function getInstance($model, $attribute): self|null
@@ -72,6 +79,8 @@ class UploadedFile extends \yii\web\UploadedFile
      * Returns the instance of the uploaded file for the specified input name.
      *
      * @param string $name Name of the file input field.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the name.
      */
@@ -93,6 +102,8 @@ class UploadedFile extends \yii\web\UploadedFile
      * @param Model $model Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file').
      *
+     * @throws InvalidConfigException when no PSR request has been attached.
+     *
      * @return list<static> Uploaded files for the attribute.
      */
     public static function getInstances($model, $attribute): array
@@ -109,6 +120,8 @@ class UploadedFile extends \yii\web\UploadedFile
      * are prefixed with the input name followed by an opening bracket (for array-style file inputs).
      *
      * @param string $name Name of the file input field or array of files.
+     *
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return list<static> Uploaded files for the input name.
      */
@@ -196,6 +209,7 @@ class UploadedFile extends \yii\web\UploadedFile
     private static function convertPsr7FileToLegacyFormat(UploadedFileInterface $psr7File): array
     {
         $error = $psr7File->getError();
+        $fullPath = $psr7File instanceof FullPathUploadedFile ? $psr7File->getFullPath() : null;
 
         if ($error !== UPLOAD_ERR_OK) {
             return [
@@ -205,7 +219,7 @@ class UploadedFile extends \yii\web\UploadedFile
                 'type' => $psr7File->getClientMediaType() ?? '',
                 'size' => (int) $psr7File->getSize(),
                 'error' => $error,
-                'fullPath' => null,
+                'fullPath' => $fullPath,
             ];
         }
 
@@ -219,15 +233,14 @@ class UploadedFile extends \yii\web\UploadedFile
             'type' => $psr7File->getClientMediaType() ?? '',
             'size' => (int) $psr7File->getSize(),
             'error' => $error,
-            'fullPath' => null,
+            'fullPath' => $fullPath,
         ];
     }
 
     /**
-     * Loads and returns the internal uploaded files cache.
+     * Loads the uploaded files of the attached PSR-7 request into the cache on first use and returns the cache.
      *
-     * Populates the internal file cache from either the PSR-7 adapter or the legacy $_FILES global, depending on the
-     * current configuration and state.
+     * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return array<
      *   string,
@@ -244,122 +257,19 @@ class UploadedFile extends \yii\web\UploadedFile
      */
     private static function loadFiles(): array
     {
+        $adapter = self::$psr7Adapter
+            ?? throw new InvalidConfigException(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
+
         if (self::$_files === []) {
-            if (self::$psr7Adapter !== null) {
-                self::loadPsr7Files(self::$psr7Adapter);
-            } elseif (self::$psr7Adapter === null) {
-                self::loadLegacyFiles();
+            /** @var array<string, mixed[]|UploadedFileInterface> $uploadedFiles */
+            $uploadedFiles = $adapter->getUploadedFiles();
+
+            foreach ($uploadedFiles as $name => $file) {
+                self::processPsr7File($name, $file);
             }
         }
 
         return self::$_files;
-    }
-
-    /**
-     * Recursive reformats data of uploaded file(s) for legacy compatibility.
-     *
-     * This is a copy of the parent class private method to maintain compatibility with legacy $_FILES processing.
-     *
-     * The method handles both single files and array structures, preserving the original Yii logic.
-     *
-     * @param string $key Key for identifying uploaded file (sub-array index).
-     * @param string|string[] $names File name(s) provided by PHP.
-     * @param string|string[] $tempNames Temporary file name(s) provided by PHP.
-     * @param string|string[] $types File type(s) provided by PHP.
-     * @param int|int[] $sizes File size(s) provided by PHP.
-     * @param int|int[] $errors Uploading issue(s) provided by PHP.
-     * @param mixed[]|string|null $fullPaths Full path(s) as submitted by the browser/PHP.
-     * @param mixed|mixed[] $tempResources Resource(s) of temporary file(s) provided by PHP.
-     */
-    private static function loadFilesRecursiveInternal(
-        string $key,
-        array|string $names,
-        array|string $tempNames,
-        array|string $types,
-        array|int $sizes,
-        array|int $errors,
-        array|string|null $fullPaths,
-        mixed $tempResources,
-    ): void {
-        if (is_array($names)) {
-            foreach ($names as $i => $name) {
-                self::loadFilesRecursiveInternal(
-                    $key . '[' . $i . ']',
-                    $name,
-                    $tempNames[$i] ?? '',
-                    $types[$i] ?? '',
-                    $sizes[$i] ?? 0,
-                    $errors[$i] ?? UPLOAD_ERR_NO_FILE,
-                    isset($fullPaths[$i]) && is_string($fullPaths[$i]) ? $fullPaths[$i] : null,
-                    (is_array($tempResources) && isset($tempResources[$i])) ? $tempResources[$i] : null,
-                );
-            }
-        } elseif ($errors !== UPLOAD_ERR_NO_FILE) {
-            self::$_files[$key] = [
-                'name' => $names,
-                'tempName' => is_array($tempNames) ? '' : $tempNames,
-                'tempResource' => is_resource($tempResources) ? $tempResources : null,
-                'type' => is_array($types) ? '' : $types,
-                'size' => is_array($sizes) ? 0 : $sizes,
-                'error' => is_array($errors) ? UPLOAD_ERR_NO_FILE : $errors,
-                'fullPath' => is_string($fullPaths) ? $fullPaths : null,
-            ];
-        }
-    }
-
-    /**
-     * Loads uploaded files from legacy $_FILES global array.
-     *
-     * Provides fallback functionality for traditional SAPI environments where PSR-7 is not available.
-     */
-    private static function loadLegacyFiles(): void
-    {
-        /**
-         * @var array<
-         *   string,
-         *     array{
-         *       name: string|string[],
-         *       tmp_name: string|string[],
-         *       type: string|string[],
-         *       size: int|int[],
-         *       error: int|int[],
-         *       full_path?: string|string[]|null,
-         *       tmp_resource?: resource|array<mixed>|null,
-         *    }
-         * > $_FILES
-         */
-        foreach ($_FILES as $key => $info) {
-            self::loadFilesRecursiveInternal(
-                $key,
-                $info['name'],
-                $info['tmp_name'],
-                $info['type'],
-                $info['size'],
-                $info['error'],
-                $info['full_path'] ?? null,
-                $info['tmp_resource'] ?? null,
-            );
-        }
-    }
-
-    /**
-     * Loads uploaded files from PSR-7 UploadedFileInterface instances.
-     *
-     * Converts PSR-7 UploadedFileInterface data to Yii compatible format and populates the internal file cache
-     * directly, avoiding global $_FILES manipulation while maintaining full compatibility with Yii file handling
-     * expectations.
-     *
-     * Handles both simple file uploads and complex nested file arrays, ensuring proper structure preservation for
-     * form-based file uploads with array notation.
-     */
-    private static function loadPsr7Files(ServerRequestAdapter $adapter): void
-    {
-        /** @var array<string, mixed[]|UploadedFileInterface> */
-        $uploadedFiles = $adapter->getUploadedFiles();
-
-        foreach ($uploadedFiles as $name => $file) {
-            self::processPsr7File($name, $file);
-        }
     }
 
     /**
