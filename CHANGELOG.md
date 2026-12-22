@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - perf: keep `string` response bodies in an in-memory `ContentStream` and match exact `persistentComponents` IDs without `fnmatch()`.
 - perf: prepare each request with fewer component lookups and config reads, cutting about 4% of the CPU time of a small request.
 - feat: add `Application::$gcInterval` to space out the reference cycle collections that `clean()` forces after each request.
+- feat: restore the URL parts and rules of a URL manager listed in `persistentComponents` before each request, so it can be kept safely.
 
 ## 0.5.1 December 4, 2026
 
