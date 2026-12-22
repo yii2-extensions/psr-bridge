@@ -679,6 +679,37 @@ final class ApplicationReinitializationTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testReinitializationRestoresApplicationAliasWhenBasePathIsUnchanged(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $basePath = $app->getBasePath();
+
+        // alias an action changes for the current visitor only; the base path stays as configured.
+        Yii::setAlias('@app', '/changed');
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $basePath,
+            Yii::getAlias('@app'),
+            "Alias '@app' must point to the base path again.",
+        );
+        self::assertSame(
+            $basePath,
+            $app->getBasePath(),
+            'Base path must stay as configured.',
+        );
+
+        $app->finalize();
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testReinitializationRestoresConfiguredPathsAndAliases(): void
     {
         $basePath = dirname(__DIR__, 3);
