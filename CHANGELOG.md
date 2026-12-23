@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat!: replace Yii's container in the worker with a faster one that implements PSR-11; `replaceContainer=false` keeps Yii's.
 - feat: add `rbac\DbManager`, whose cache stays consistent when several workers read and change RBAC data at the same time.
 - fix!: create RBAC managers again for each request, even when `persistentComponents` lists them; `rbac\DbManager` keeps the structure per worker.
+- chore: update workflow actions to version `2.0.11` and remove `composer-require-checker` dependency.
 
 ## 0.5.1 December 4, 2026
 
