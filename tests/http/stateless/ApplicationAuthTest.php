@@ -34,7 +34,7 @@ final class ApplicationAuthTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -66,7 +66,7 @@ final class ApplicationAuthTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,

@@ -254,7 +254,7 @@ final class ApplicationConfigTest extends TestCase
             ],
         ]);
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         $this->assertSiteIndexJsonResponse(
             $response,

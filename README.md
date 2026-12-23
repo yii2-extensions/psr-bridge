@@ -71,9 +71,9 @@ with its routes and secret `request.cookieValidationKey` already configured.
 
 declare(strict_types=1);
 
-use HttpSoft\Message\{ResponseFactory, ServerRequestFactory, StreamFactory, UploadedFileFactory};
+use HttpSoft\Message\{ResponseFactory, StreamFactory, UploadedFileFactory};
 use Psr\Http\Message\{ResponseFactoryInterface, StreamFactoryInterface};
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
+use yii2\extensions\psrbridge\creator\ServerRequest;
 use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\http\Application;
 
@@ -88,9 +88,8 @@ $config['container']['definitions'][ResponseFactoryInterface::class] = ResponseF
 $config['container']['definitions'][StreamFactoryInterface::class] = StreamFactory::class;
 
 $app = new Application($config);
-$creator = new ServerRequestCreator(new ServerRequestFactory(), new StreamFactory(), new UploadedFileFactory());
 
-$request = $creator->createFromGlobals();
+$request = ServerRequest::fromGlobals(new StreamFactory(), new UploadedFileFactory());
 $response = $app->handle($request);
 
 $emitted = false;
@@ -104,10 +103,10 @@ try {
 ```
 
 `Application` supplies the bridge request, response, and error handler by default. The bridge request reads only the
-PSR-7 request that `handle()` attaches, never PHP globals; under PHP-FPM, `ServerRequestCreator::createFromGlobals()`
-builds it. For a worker, create the application once and repeat `handle()`, runtime emission, `finalize()`, then
-`clean()` for each request, and stop the worker when `clean()` returns `true`. Keep file streams open until emission
-completes. A PSR-15 host must arrange these extra finalization steps.
+PSR-7 request that `handle()` attaches, never PHP globals; under PHP-FPM, `ServerRequest::fromGlobals()` creates it. For
+a worker, create the application once and repeat `handle()`, runtime emission, `finalize()`, then `clean()` for each
+request, and stop the worker when `clean()` returns `true`. Keep file streams open until emission completes. A PSR-15
+host must arrange these extra finalization steps.
 
 ### Worker lifecycle defaults
 

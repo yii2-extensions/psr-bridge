@@ -48,6 +48,7 @@
         "php-forge/baseline": "^0.2",
         "php-forge/coding-standard": "^0.3",
         "php-forge/support": "^0.3",
+        "php-http/psr7-integration-tests": "^1.4",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan-strict-rules": "^2.0.3",
         "phpunit/phpunit": "^10.5",

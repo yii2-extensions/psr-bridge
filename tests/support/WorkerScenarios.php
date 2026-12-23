@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\support\scenario;
 
 use Closure;
-use HttpSoft\Message\{ResponseFactory, ServerRequest, ServerRequestFactory, StreamFactory, UploadedFileFactory};
+use HttpSoft\Message\{ResponseFactory, ServerRequest, StreamFactory, UploadedFileFactory};
 use InvalidArgumentException;
 use RuntimeException;
 use WeakReference;
 use Yii;
 use yii\web\{Cookie, ForbiddenHttpException, JsonParser};
 use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
+use yii2\extensions\psrbridge\creator\ServerRequest as NativeRequest;
 use yii2\extensions\psrbridge\http\{Application, Request, Response, UploadedFile};
 use yii2\extensions\psrbridge\tests\support\stub\Identity;
 
@@ -483,9 +483,7 @@ function run(string $scenario): array
             'CONTENT_LENGTH' => '2',
         ];
 
-        $creator = new ServerRequestCreator(new ServerRequestFactory(), new StreamFactory(), new UploadedFileFactory());
-
-        $psr = $creator->createFromGlobals();
+        $psr = NativeRequest::fromGlobals(new StreamFactory(), new UploadedFileFactory());
 
         return [
             'contentType' => $psr->getHeaderLine('Content-Type'),

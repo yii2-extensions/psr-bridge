@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\creator;
 
-use HttpSoft\Message\{ServerRequestFactory, StreamFactory, UploadedFileFactory};
 use PHPUnit\Framework\Attributes\TestWith;
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
-use yii2\extensions\psrbridge\tests\support\TestCase;
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 /**
  * Checks the native parsed-body truth table independently of worker subprocesses.
@@ -20,11 +18,9 @@ final class CreatorBoundaryTest extends TestCase
         $_GET = $_COOKIE = $_FILES = [];
         $_SERVER = ['REQUEST_METHOD' => 'PUT', 'REQUEST_URI' => '/', 'CONTENT_TYPE' => 'application/json'];
 
-        $creator = new ServerRequestCreator(new ServerRequestFactory(), new StreamFactory(), new UploadedFileFactory());
-
         self::assertSame(
             $_POST,
-            $creator->createFromGlobals()->getParsedBody(),
+            HelperFactory::createRequestFromGlobals()->getParsedBody(),
             'Existing form data must be preserved.',
         );
     }
@@ -44,8 +40,8 @@ final class CreatorBoundaryTest extends TestCase
     {
         $_POST = $_GET = $_COOKIE = $_FILES = [];
         $_SERVER = ['REQUEST_METHOD' => $method, 'REQUEST_URI' => '/', 'CONTENT_TYPE' => $type, 'CONTENT_LENGTH' => '0'];
-        $creator = new ServerRequestCreator(new ServerRequestFactory(), new StreamFactory(), new UploadedFileFactory());
-        $request = $creator->createFromGlobals();
+
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             $expected,

@@ -8,7 +8,6 @@ use HttpSoft\Message\{
     Response,
     ResponseFactory,
     ServerRequest,
-    ServerRequestFactory,
     Stream,
     StreamFactory,
     UploadedFile,
@@ -25,7 +24,7 @@ use Psr\Http\Message\{
     UploadedFileInterface,
     UriInterface,
 };
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
+use yii2\extensions\psrbridge\creator\ServerRequest as NativeRequest;
 
 use function parse_str;
 
@@ -76,7 +75,7 @@ final class HelperFactory
      */
     public static function createRequestFromGlobals(): ServerRequestInterface
     {
-        return self::createServerRequestCreator()->createFromGlobals();
+        return NativeRequest::fromGlobals(self::createStreamFactory(), self::createUploadedFileFactory());
     }
 
     /**
@@ -116,30 +115,6 @@ final class HelperFactory
     public static function createResponseFactory(): ResponseFactoryInterface
     {
         return new ResponseFactory();
-    }
-
-    /**
-     * Creates a PSR-17 {@see ServerRequestCreator} instance.
-     *
-     * @return ServerRequestCreator PSR-17 server request creator instance.
-     */
-    public static function createServerRequestCreator(): ServerRequestCreator
-    {
-        return new ServerRequestCreator(
-            self::createServerRequestFactory(),
-            self::createStreamFactory(),
-            self::createUploadedFileFactory(),
-        );
-    }
-
-    /**
-     * Creates a PSR-17 {@see ServerRequestFactory} instance.
-     *
-     * @return ServerRequestFactory PSR-17 server request factory instance.
-     */
-    public static function createServerRequestFactory(): ServerRequestFactory
-    {
-        return new ServerRequestFactory();
     }
 
     /**

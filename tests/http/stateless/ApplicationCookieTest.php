@@ -118,7 +118,7 @@ final class ApplicationCookieTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -151,7 +151,7 @@ final class ApplicationCookieTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
