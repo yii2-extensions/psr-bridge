@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\rbac;
 
 use PHPUnit\Framework\Attributes\Group;
+use RuntimeException;
 use yii\base\InvalidConfigException;
 use yii\db\{Connection, Exception};
 use yii\rbac\{Permission, Role};
+use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\rbac\DbManager;
 use yii2\extensions\psrbridge\tests\support\stub\InterleavingCache;
 use yii2\extensions\psrbridge\tests\support\TestCase;
@@ -66,6 +68,34 @@ final class DbManagerTest extends TestCase
             $db->hasEventHandlers(Connection::EVENT_ROLLBACK_TRANSACTION),
             'Rollback handler must be detached.',
         );
+    }
+
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
+    public function testAccessForgetsAssignmentRolledBackToSavepoint(): void
+    {
+        $writer = $this->createManager();
+        $db = $this->connection($writer);
+
+        $transaction = $db->beginTransaction();
+        $savepoint = $db->beginTransaction();
+
+        $writer->assign($this->role($writer, 'roleA'), 3);
+
+        self::assertTrue(
+            $writer->checkAccess(3, 'edit'),
+            'Writer must see the assignment it made inside the savepoint.',
+        );
+
+        $savepoint->rollBack();
+
+        self::assertFalse(
+            $writer->checkAccess(3, 'edit'),
+            'Assignment rolled back to the savepoint must not grant access.',
+        );
+
+        $transaction->rollBack();
     }
 
     /**
@@ -194,15 +224,10 @@ final class DbManagerTest extends TestCase
 
         $first = $manager->cacheKey;
 
-        self::assertStringStartsWith(
-            'custom',
+        self::assertMatchesRegularExpression(
+            '/^custom[0-9a-f]{16}$/',
             $first,
-            'Cache key must start with its configured value.',
-        );
-        self::assertNotSame(
-            'custom',
-            $first,
-            'Cache key must gain a version.',
+            "Cache key must gain a version of '16' hexadecimal digits after its configured value.",
         );
         self::assertSame(
             $first,
@@ -253,6 +278,25 @@ final class DbManagerTest extends TestCase
         );
     }
 
+    public function testManagerResolvesConnectionGivenAsConfiguration(): void
+    {
+        $manager = new DbManager(
+            [
+                'db' => [
+                    'class' => Connection::class,
+                    'dsn' => "sqlite:{$this->database}",
+                ],
+                'cache' => $this->cache(),
+            ],
+        );
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($manager->getRolesByUser(1)),
+            'Connection must be created from its configuration.',
+        );
+    }
+
     public function testManagerWithoutCacheReadsTheDatabase(): void
     {
         $manager = $this->createManager(['cache' => null]);
@@ -273,6 +317,17 @@ final class DbManagerTest extends TestCase
             'rbac',
             $manager->cacheKey,
             'Cache key must stay as configured without a cache.',
+        );
+    }
+
+    public function testReadsUseTheDatabaseWhenTheCacheCannotStoreTheVersion(): void
+    {
+        $this->cache()->rejected = 'version';
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($this->createManager()->getRolesByUser(1)),
+            'Roles must still be read when the cache refuses the version.',
         );
     }
 
@@ -353,6 +408,22 @@ final class DbManagerTest extends TestCase
             $this->createManager()->checkAccess(1, 'edit'),
             'Structure stored after the change from an earlier read must not be served.',
         );
+    }
+
+    public function testThrowRuntimeExceptionWhenInvalidationCannotStoreTheVersion(): void
+    {
+        $manager = $this->createManager();
+
+        $manager->getRolesByUser(1);
+
+        $this->cache()->rejected = 'version';
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
+        );
+
+        $manager->revokeAll(1);
     }
 
     public function testVersionIsStartedAgainWhenTheCacheLosesIt(): void

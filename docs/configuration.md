@@ -192,7 +192,8 @@ $config['components']['authManager'] = [
 ```
 
 Every cache key carries a version that changes on each invalidation, so data read before a change is never served after
-it. A change made inside a database transaction reaches the shared cache when the transaction commits. Keep
+it. A change made inside a database transaction reaches the shared cache when the transaction commits. A change throws
+`RuntimeException` when the cache does not store the new version, because the earlier data would stay reachable. Keep
 `authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers change.
 Entries of earlier versions that could not be deleted expire with the `defaultDuration` of the cache component, so give
 it one.

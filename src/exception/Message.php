@@ -178,6 +178,11 @@ enum Message: string
     case RANGE_STREAM_SEEK_POSITION_INVALID = 'Cannot seek before the beginning of the stream range.';
 
     /**
+     * Error when the cache refuses the version that invalidates the RBAC data cached so far.
+     */
+    case RBAC_CACHE_VERSION_NOT_STORED = 'The RBAC cache could not be invalidated: the cache did not store the new version.';
+
+    /**
      * Error when a request-scoped singleton has no definition, or a prebuilt instance, in the container configuration.
      */
     case REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED = "Request-scoped singleton '%s' must be defined in "

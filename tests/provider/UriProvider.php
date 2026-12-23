@@ -225,6 +225,12 @@ final class UriProvider
                 'b',
                 '',
             ],
+            'number sign inside the fragment' => [
+                '/p?q#a#b',
+                '/p',
+                'q',
+                'a%23b',
+            ],
             'query with a percent sign' => [
                 '/a??b=%',
                 '/a',

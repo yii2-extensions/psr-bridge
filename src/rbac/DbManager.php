@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\rbac;
 
 use Closure;
+use Override;
+use RuntimeException;
 use yii\caching\CacheInterface;
 use yii\db\Connection;
+use yii2\extensions\psrbridge\exception\Message;
 
 use function bin2hex;
 use function is_string;
@@ -44,11 +47,33 @@ class DbManager extends \yii\rbac\DbManager
      */
     private string|null $version = null;
 
+    /**
+     * Checks the permission without the assignments remembered from an earlier check while a change of this manager
+     * waits in an open transaction, where a rollback to a savepoint can take them back unnoticed.
+     *
+     * @param int|string $userId
+     * @param string $permissionName Name of the permission to check.
+     * @param array<mixed> $params Parameters passed to the rules of the roles and permissions.
+     *
+     * @return bool Whether the user has the permission.
+     */
+    #[Override]
+    public function checkAccess($userId, $permissionName, $params = [])
+    {
+        if ($this->uncommitted !== null) {
+            $this->checkAccessAssignments = [];
+        }
+
+        return parent::checkAccess($userId, $permissionName, $params);
+    }
+
+    #[Override]
     public function getRolesByUser($userId)
     {
         return $this->withCache(fn(): array => parent::getRolesByUser($userId));
     }
 
+    #[Override]
     public function init(): void
     {
         parent::init();
@@ -62,7 +87,11 @@ class DbManager extends \yii\rbac\DbManager
      * Inside an open database transaction the shared cache is left aside until the transaction ends, and the cache is
      * invalidated again when it commits, so nothing cached in between from the data visible before the commit
      * survives it.
+     *
+     * @throws RuntimeException when the cache does not store the new version, which leaves the earlier data reachable
+     * for the other managers.
      */
+    #[Override]
     public function invalidateCache(): void
     {
         // deletes what this version cached and forgets the data held in memory.
@@ -72,10 +101,17 @@ class DbManager extends \yii\rbac\DbManager
             return;
         }
 
-        $this->startVersion($this->cache);
+        if (!$this->startVersion($this->cache)) {
+            throw new RuntimeException(
+                Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
+            );
+        }
 
         if ($this->uncommitted === null && $this->db instanceof Connection && $this->db->getTransaction() !== null) {
-            $this->uncommitted = [$this->afterCommit(...), $this->afterRollback(...)];
+            $this->uncommitted = [
+                $this->afterCommit(...),
+                $this->afterRollback(...),
+            ];
 
             $this->db->on(
                 Connection::EVENT_COMMIT_TRANSACTION,
@@ -88,6 +124,7 @@ class DbManager extends \yii\rbac\DbManager
         }
     }
 
+    #[Override]
     public function loadFromCache(): void
     {
         $this->withCache(parent::loadFromCache(...));
@@ -135,14 +172,16 @@ class DbManager extends \yii\rbac\DbManager
 
     /**
      * Starts a new version, which every manager that uses the cache from now on reads.
+     *
+     * @return bool Whether the cache stored the version; when it did not, the other managers keep the earlier one.
      */
-    private function startVersion(CacheInterface $cache): void
+    private function startVersion(CacheInterface $cache): bool
     {
         $this->version = bin2hex(random_bytes(8));
 
         $this->cacheKey = "{$this->baseCacheKey}{$this->version}";
 
-        $cache->set(
+        return $cache->set(
             "{$this->baseCacheKey}version",
             $this->version,
         );
