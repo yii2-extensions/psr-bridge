@@ -11,11 +11,11 @@ upgrading across several releases, apply them in order, oldest first.
 
    ```bash
    # with RoadRunner
-   composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/road-runner:^0.6
+   composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/road-runner:^0.6 yiisoft/yii2:~2.0.56
    # with FrankenPHP
-   composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/franken-php:^0.6
+   composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/franken-php:^0.6 yiisoft/yii2:~2.0.56
    # without a runner, as under PHP-FPM
-   composer require yii2-extensions/psr-bridge:^0.6
+   composer require yii2-extensions/psr-bridge:^0.6 yiisoft/yii2:~2.0.56
    ```
 
    The FrankenPHP runner `0.5` does not start with the bridge `0.6`.
