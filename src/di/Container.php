@@ -17,9 +17,7 @@ use yii2\extensions\psrbridge\exception\{
 use yii2\extensions\psrbridge\worker\YiiInternals;
 
 use function array_key_exists;
-use function array_merge;
 use function array_replace;
-use function call_user_func;
 use function count;
 use function is_array;
 use function is_callable;
@@ -296,7 +294,7 @@ final class Container extends \yii\di\Container implements ContainerInterface
             $params = $this->resolve($params);
 
             /** @var callable(self, array<mixed>, array<mixed>): object $definition */
-            $object = call_user_func($definition, $this, $params, $config);
+            $object = $definition($this, $params, $config);
         }
 
         if (array_key_exists($class, $this->shared)) {

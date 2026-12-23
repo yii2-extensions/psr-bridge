@@ -220,7 +220,7 @@ final class ContainerTest extends TestCase
             [
                 'class' => Color::class,
                 'name' => ['deep' => [Instance::of('engine')]]],
-            );
+        );
 
         $list = $container->get('list');
         $color = $container->get('color');
@@ -512,7 +512,8 @@ final class ContainerTest extends TestCase
             'Class name used as the ID must be the class built.',
         );
         self::assertInstanceOf(
-            Color::class, $color,
+            Color::class,
+            $color,
             "Element '__class' must be read.",
         );
         self::assertSame(
