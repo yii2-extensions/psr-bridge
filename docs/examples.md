@@ -79,7 +79,9 @@ if ($model->validate() && $model->avatar !== null) {
     $path = Yii::getAlias('@runtime/uploads/') . Yii::$app->security->generateRandomString() . '.png';
 
     if (!$model->avatar->saveAs($path)) {
-        throw new RuntimeException('Unable to store the validated upload.');
+        throw new RuntimeException(
+            'Unable to store the validated upload.',
+        );
     }
 }
 ```
@@ -89,6 +91,78 @@ from the validated content policy; do not trust the client filename or MIME type
 root. `fullPath` holds PHP's `full_path` when the request was created with `ServerRequest::fromGlobals()`; otherwise it
 is `null`. Failed PSR uploads retain their PHP error code without opening their stream. Successful conversion detaches
 the PSR stream resource for Yii's upload handling; do not read that PSR upload afterward.
+
+### Directory uploads
+
+A browser sends the path of each file inside a selected directory, and PHP reports it in `full_path`. The bridge copies
+it to `fullPath`, so the application can rebuild the tree. Let the visitor pick a directory:
+
+```php
+echo $form->field($model, 'files[]')->fileInput(['multiple' => true, 'webkitdirectory' => true]);
+```
+
+The path comes from the client, like the filename. Accept only plain relative segments before using it:
+
+```php
+function relativeUploadPath(string $fullPath): string|null
+{
+    $segments = explode('/', $fullPath);
+
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.' || $segment === '..' || strpbrk($segment, "\\\0:") !== false) {
+            return null;
+        }
+    }
+
+    return implode('/', $segments);
+}
+```
+
+It returns `photos/2026/beach.jpg` unchanged and `null` for `../etc/passwd`, `/etc/passwd`, `a//b` or `C:\x`. Store each
+file under a directory the application chose:
+
+```php
+use yii\helpers\FileHelper;
+use yii2\extensions\psrbridge\http\UploadedFile;
+
+$model->files = UploadedFile::getInstances($model, 'files');
+
+if ($model->validate()) {
+    $base = Yii::getAlias('@runtime/uploads/') . Yii::$app->security->generateRandomString();
+
+    foreach ($model->files as $file) {
+        // without a path, as for a file picked on its own, the file goes to the base directory.
+        $relative = relativeUploadPath($file->fullPath ?? $file->name);
+
+        if ($relative === null) {
+            throw new \yii\web\BadRequestHttpException(
+                'Invalid upload path.',
+            );
+        }
+
+        $target = "{$base}/{$relative}";
+
+        FileHelper::createDirectory(dirname($target));
+
+        if (!$file->saveAs($target)) {
+            throw new RuntimeException(
+                'Unable to store the validated upload.',
+            );
+        }
+    }
+}
+```
+
+`fullPath` is `null` when the runtime builds its own PSR-7 request, as RoadRunner does: PSR-7 has no accessor for it. A
+worker or a test that knows the path can carry it by wrapping the PSR-7 file before attaching the request:
+
+```php
+use yii2\extensions\psrbridge\creator\FullPathUploadedFile;
+
+$request = $request->withUploadedFiles(
+    ['UploadForm' => ['files' => [new FullPathUploadedFile($psrFile, 'photos/2026/beach.jpg')]]],
+);
+```
 
 ## Downloads and ranges
 
@@ -117,5 +191,28 @@ without one. Outside `Application::handle()`, call `Request::setPsr7Request()` f
 conversion and needs configured response/stream factories and the bridge `Request` as the `request` component. For a
 response converted outside `Application::handle()`, call `completeSend()` after successful emission. For an
 application-managed response, call `Application::finalize()` so worker cleanup runs as well.
+
+## Tips for workers
+
+- **Leave the session alone on routes that do not need it.** The bridge opens no session by itself, so an API request
+  that never touches `Yii::$app->session` or `Yii::$app->user` gets no session cookie and no session read. A layout or a
+  bootstrap component that reads a flash message opens one for every request.
+- **Keep `urlManager` across requests.** Add it to `persistentComponents` and its rules are compiled once per worker;
+  the bridge restores its request-dependent state before each request. See
+  [Worker state](configuration.md#worker-state).
+- **List singletons that hold request data.** A container singleton that received the request, the user or the response
+  keeps the ones of the request that first resolved it. Add its ID to `requestScopedSingletons`.
+- **Use the container through PSR-11.** `Yii::$container` implements `Psr\Container\ContainerInterface`, so a PSR-11
+  library can receive it as is. Register the classes such a library looks up with `has()`; see
+  [Container](configuration.md#container).
+- **Change a parsed body on the PSR-7 request.** `Application::handle()` attaches the request and discards a value set
+  with `Request::setBodyParams()` before it. Pass `$request->withParsedBody($data)` to `handle()`.
+- **Use `rbac\DbManager` when RBAC data changes at runtime.** With Yii's manager, workers that read and change roles at
+  the same time can keep serving removed roles from the cache. See
+  [RBAC with several workers](configuration.md#rbac-with-several-workers).
+- **Recycle the worker when `clean()` returns `true`.** It reports memory near the limit or a failed cleanup step; a
+  worker that keeps serving after it carries that state into the next request.
+- **Set `gcInterval` to `1` only when a destructor must run right after each request.** The default of `10` collects
+  reference cycles on every tenth request, which saves that work on the other nine.
 
 [Back to documentation](../README.md#documentation)

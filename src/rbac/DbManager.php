@@ -9,11 +9,15 @@ use Override;
 use RuntimeException;
 use yii\caching\CacheInterface;
 use yii\db\Connection;
+use yii\rbac\{Item, Rule};
 use yii2\extensions\psrbridge\exception\Message;
 
+use function array_map;
 use function bin2hex;
 use function is_string;
 use function random_bytes;
+use function serialize;
+use function unserialize;
 
 /**
  * Stores RBAC data in the database as {@see \yii\rbac\DbManager} does, with a cache that stays consistent when several
@@ -26,10 +30,15 @@ use function random_bytes;
  * the shared cache aside, and it invalidates the cache again when the transaction commits.
  *
  * Every worker must use this class and share the cache: a worker that changes RBAC data through
- * `yii\rbac\DbManager` does not start a new version. Keep the component out of `persistentComponents`: the roles and
- * permissions a manager holds in memory are not refreshed. {@see cacheKey} gains the version as a suffix after the
- * first cache access. Entries of an earlier version that this manager cannot delete expire with the `defaultDuration`
- * of the cache component.
+ * `yii\rbac\DbManager` does not start a new version.
+ *
+ * The bridge creates an instance for each request, so a request sees every change committed before it. The worker keeps
+ * the last structure (items, rules and their hierarchy) it read outside a transaction with its version, so a request
+ * that finds the same version does not read it from the shared cache again. Each manager works on its own copies: what
+ * a request changes in an item or a rule object does not reach the next one.
+ *
+ * {@see cacheKey} gains the version as a suffix after the first cache access. Entries of an earlier version that this
+ * manager cannot delete expire with the `defaultDuration` of the cache component.
  */
 class DbManager extends \yii\rbac\DbManager
 {
@@ -37,6 +46,15 @@ class DbManager extends \yii\rbac\DbManager
      * Value of {@see cacheKey} before a version was added to it.
      */
     private string $baseCacheKey = '';
+    /**
+     * Structure the worker read last, as `[cache key with its version, items, serialized rules, parents]`; `null` until
+     * a manager reads one.
+     *
+     * No manager changes these items: each one receives copies.
+     *
+     * @var array{string, array<Item>, string, array<mixed>}|null
+     */
+    private static array|null $structure = null;
     /**
      * Handlers attached to the connection while a change of this manager waits in an open database transaction, as
      * `[on commit, on rollback]`; `null` when no change is waiting.
@@ -131,13 +149,19 @@ class DbManager extends \yii\rbac\DbManager
         }
     }
 
+    /**
+     * Loads the structure from the copy the worker keeps when its version is the current one, from the shared cache or
+     * the database otherwise.
+     */
     #[Override]
     public function loadFromCache(): void
     {
-        // the structure stays in memory once loaded, so the cache is only asked for it the first time.
-        if ($this->items === null) {
-            $this->withCache(parent::loadFromCache(...));
+        // runs on every access check: the structure is loaded already, or the cache is not used.
+        if ($this->items !== null || $this->uncommitted !== null || !$this->cache instanceof CacheInterface) {
+            return;
         }
+
+        $this->withCache($this->loadStructure(...));
     }
 
     /**
@@ -174,6 +198,20 @@ class DbManager extends \yii\rbac\DbManager
     }
 
     /**
+     * Copies an item, including the objects its data holds.
+     */
+    private static function copyItem(Item $item): Item
+    {
+        $copy = clone $item;
+
+        if ($copy->data !== null) {
+            $copy->data = unserialize(serialize($copy->data));
+        }
+
+        return $copy;
+    }
+
+    /**
      * Stops waiting for the transaction and detaches its handlers from the connection.
      */
     private function endTransaction(): void
@@ -190,6 +228,47 @@ class DbManager extends \yii\rbac\DbManager
         }
 
         $this->uncommitted = null;
+    }
+
+    /**
+     * Reads the structure when the worker keeps none of the current version, and takes copies of it. A structure read
+     * inside a database transaction serves this manager only.
+     *
+     * A rule object can hold any state, so the rules are created again from their serialized form, as Yii does when it
+     * reads them.
+     */
+    private function loadStructure(): void
+    {
+        if (self::$structure === null || self::$structure[0] !== $this->cacheKey) {
+            parent::loadFromCache();
+
+            // a transaction can still see the data from before the change that started this version.
+            if ($this->db instanceof Connection && $this->db->pdo?->inTransaction() === true) {
+                return;
+            }
+
+            /** @var array{array<Item>, array<Rule>, array<mixed>} $loaded */
+            $loaded = [
+                $this->items,
+                $this->rules,
+                $this->parents,
+            ];
+
+            self::$structure = [
+                $this->cacheKey,
+                $loaded[0],
+                serialize($loaded[1]), $loaded[2],
+            ];
+        }
+
+        [, $items, $serializedRules, $this->parents] = self::$structure;
+
+        /** @var array<Rule> $rules */
+        $rules = unserialize($serializedRules);
+
+        $this->items = array_map(self::copyItem(...), $items);
+
+        $this->rules = $rules;
     }
 
     /**

@@ -58,6 +58,10 @@ upgrading across several releases, apply them in order, oldest first.
 - **Calls `Request::setBodyParams()` before `Application::handle()`.** `Application::handle()` attaches the request, and
   attaching discards the value. Put the parsed body in the PSR-7 request passed to `Application::handle()`, with
   `withParsedBody()`.
+- **Lists an RBAC manager in `persistentComponents`, or registers one before the first request.** Every
+  `yii\rbac\ManagerInterface` component is now created again for each request. Remove it from the list, and move state
+  that a custom manager must keep to another component. See
+  [RBAC with several workers](docs/configuration.md#rbac-with-several-workers).
 - **Routes on a request target such as `//host/path`.** A target that starts with a slash is always a path; it no longer
   sets the host.
 

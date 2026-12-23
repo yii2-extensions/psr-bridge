@@ -9,7 +9,7 @@ metadata:
 # Integrate the Yii PSR bridge
 
 Use `yii2\extensions\psrbridge` and match the installed revision. The bridge requires PHP 8.3+ and Yii
-`~2.0.55 || ^22.0@dev`; the selected framework may require a newer PHP version. Preserve Composer advisory blocking and
+`~2.0.56 || ^22.0@dev`; the selected framework may require a newer PHP version. Preserve Composer advisory blocking and
 audit the resolved dependencies. Verify the installed bridge's finalization and session-isolation contracts before
 applying the lifecycle guidance below.
 
@@ -50,8 +50,7 @@ runtime can create requests or use `creator\ServerRequest::fromGlobals()`, inclu
 
 Reuse the application across requests, not request-sensitive component instances. `persistentComponents` defaults to
 `db` and `cache` and supports wildcard patterns. Keep request, response, error handler, session, and user out. Request
-preparation always clears upload state; the `resetUploadedFiles` property no longer exists, so remove it from the
-config.
+preparation always clears upload state.
 
 `finalize()` rolls back a transaction left open on a persistent database connection and then runs the `resetters`
 callables, each receiving the application; use them for worker-lifetime state the bridge cannot know. List in
@@ -113,13 +112,16 @@ These look like bugs and are package contracts; do not "fix" them in package or 
 - A component registered with `Yii::$app->set()` while a request is handled is removed before the next request, and
   `language`, `sourceLanguage` and the time zone return to their worker values. Components registered before the first
   request, defined in the config, or matching a `persistentComponents` entry are kept; register worker-lifetime
-  components in one of those three ways.
+  components in one of those three ways. An RBAC manager is the exception: only its definition is kept, and each request
+  creates its own instance. That needs a definition the bridge can build again (a class, a configuration array or a
+  closure): an instance the application built itself is reused, and so is one returned by a container singleton unless
+  `requestScopedSingletons` lists its ID.
 - A `_method` body value or `X-Http-Method-Override` header naming `GET`, `HEAD` or `OPTIONS` is ignored, and
   `getBodyParams()` omits a non-`null` `_method` entry from array bodies; object bodies are returned unchanged. With
   `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport method, so a `POST` overridden to `PUT`
   still needs the header.
-- In PSR mode, a file input submitted without a file yields an `UploadedFile` with `UPLOAD_ERR_NO_FILE` and an empty
-  `tempName`, not `null`; check `error` or `hasError`.
+- A file input submitted without a file yields an `UploadedFile` with `UPLOAD_ERR_NO_FILE` and an empty `tempName`, not
+  `null`; check `error` or `hasError`.
 - `SapiEmitter` throws `OutputAlreadySentException` when an output buffer already holds content and never emits a body
   for `100` to `103`, `204`, `205` or `304` responses.
 
