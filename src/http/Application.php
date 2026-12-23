@@ -11,6 +11,7 @@ use Yii;
 use yii\base\{Component, ExitException, InvalidArgumentException, InvalidCallException, InvalidConfigException};
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
+use yii\rbac\ManagerInterface;
 use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\di\Container;
 use yii2\extensions\psrbridge\exception\Message;
@@ -23,6 +24,7 @@ use yii2\extensions\psrbridge\worker\{
     YiiInternals,
 };
 
+use function array_intersect_key;
 use function array_keys;
 use function array_shift;
 use function fnmatch;
@@ -67,7 +69,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * Keep request-sensitive components (such as `request` or `response`) out of this list. A `yii\web\UrlManager` can
      * be listed: before each request the bridge restores the host info, base URL, script URL, rules and rule cache it
-     * had when it was created.
+     * had when it was created. An RBAC manager (`yii\rbac\ManagerInterface`) is created again for each request even when
+     * listed: it holds roles, permissions and visitor state that must not reach the next request.
      *
      * @var array<int, string>
      */
@@ -586,7 +589,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Reinitializes the application instance for the current request.
      *
      * Components registered while handling the previous request are removed first; components registered before the
-     * first request, defined by the config, or matching {@see persistentComponents} are kept.
+     * first request, defined by the config, or matching {@see persistentComponents} are kept. RBAC managers keep their
+     * definition only, so the request creates its own instance.
      *
      * @throws InvalidConfigException when application configuration is invalid.
      */
@@ -612,6 +616,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         // parent constructor is called because Application uses a custom initialization pattern
         // @phpstan-ignore-next-line
         parent::__construct($this->buildReinitializationConfig());
+
+        $this->releaseAuthManagers();
 
         // the first request defines the worker baseline: components registered before it and those of the config.
         if ($this->workerComponentIds === null) {
@@ -946,6 +952,23 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Drops the RBAC managers still loaded after Yii applied the configuration, and keeps their definitions.
+     *
+     * Those are the managers the configuration does not define, such as one the worker script registered. A manager
+     * answers from the roles and permissions it read before, which another worker can have changed since, and keeps
+     * what the previous visitor left in it, such as default roles or the state of a rule object.
+     */
+    private function releaseAuthManagers(): void
+    {
+        foreach ($this->getComponents(false) as $id => $component) {
+            if ($component instanceof ManagerInterface) {
+                // registering its definition again drops the instance created from it.
+                $this->setComponents(array_intersect_key($this->getComponents(), [$id => true]));
+            }
+        }
+    }
+
+    /**
      * Rolls back transactions left open on loaded persistent database connections and logs each one as an error.
      */
     private function rollBackOpenTransactions(): void
@@ -1020,7 +1043,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Removes the definitions of loaded persistent components, so applying the configuration keeps their instances.
      *
-     * The error handler always keeps its definition: Yii exits when it is missing.
+     * The error handler always keeps its definition: Yii exits when it is missing. An RBAC manager keeps it too, so
+     * applying the configuration drops the instance of the previous request.
      *
      * @param array<mixed> $components Component definitions indexed by ID.
      *
@@ -1028,12 +1052,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private function withoutLoadedPersistentComponents(array $components): array
     {
+        $loaded = $this->getComponents(false);
+
         foreach ($components as $id => $_) {
+            // the pattern match comes last: few of the defined components are loaded at this point.
             if (
                 is_string($id)
+                && isset($loaded[$id])
                 && $id !== 'errorHandler'
+                && !$loaded[$id] instanceof ManagerInterface
                 && $this->isPersistentComponent($id)
-                && $this->has($id, true)
             ) {
                 unset($components[$id]);
             }

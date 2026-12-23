@@ -92,6 +92,9 @@ Only components whose loaded instances are safe to reuse belong in `persistentCo
 wildcard patterns as well as exact IDs. Exclude `request`, `response`, `errorHandler`, `session`, and `user`. Defaults
 retain `db` and `cache`. Reinitialization uses the original constructor config for other components.
 
+An RBAC manager is created again for every request even when its ID is listed; see
+[RBAC with several workers](#rbac-with-several-workers).
+
 A `yii\web\UrlManager` can be listed too, which saves building its rules again for every request:
 
 ```php
@@ -179,7 +182,7 @@ ten more requests. To collect after every request:
 $config['gcInterval'] = 1;
 ```
 
-## RBAC cache with several workers
+## RBAC with several workers
 
 `yii\rbac\DbManager` can serve stale roles and permissions from its cache when several workers read and change RBAC data
 at the same time. Use the bridge manager, which keeps the same tables and API:
@@ -198,11 +201,19 @@ throws `RuntimeException` when the cache does not store the new version.
 
 - Use this class in every worker, with one cache they all share. A worker that changes RBAC data through
   `yii\rbac\DbManager`, or a cache local to each process, leaves the others with earlier data.
-- Keep `authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers
-  change.
 - Commit through Yii's `Transaction`. A commit made on the PDO object directly raises no event, so the manager cannot
   invalidate the cache after it.
 - Give the cache component a `defaultDuration`: entries of earlier versions that could not be deleted expire with it.
+
+The bridge creates every `yii\rbac\ManagerInterface` component again for each request, whatever its class and whether or
+not `persistentComponents` lists it: one that outlived the request would answer from roles and permissions that another
+worker has changed since, and from what the previous visitor left in it. Creating it takes a few microseconds. The cost
+is in reading the roles, permissions, rules and their hierarchy, which the bridge manager keeps in the worker, reads
+again only when the version changes, and copies for each request.
+
+The bridge cannot create again an instance the application built itself, such as an object in the config: define the
+component with a class, a configuration array or a closure. A container singleton that returns the manager keeps the one
+of the request that first resolved it, so list its ID in `requestScopedSingletons`.
 
 ## Request bodies
 
