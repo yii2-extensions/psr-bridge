@@ -179,6 +179,31 @@ ten more requests. To collect after every request:
 $config['gcInterval'] = 1;
 ```
 
+## RBAC cache with several workers
+
+`yii\rbac\DbManager` can serve stale roles and permissions from its cache when several workers read and change RBAC data
+at the same time. Use the bridge manager, which keeps the same tables and API:
+
+```php
+$config['components']['authManager'] = [
+    'class' => \yii2\extensions\psrbridge\rbac\DbManager::class,
+    'cache' => 'cache',
+];
+```
+
+Every cache key carries a version that changes on each invalidation, so data read before a change is never served after
+it. Inside a database transaction the manager reads the shared cache and stores nothing in it, because the transaction
+may see older data than other workers; a change made inside a transaction reaches the cache when it commits. A change
+throws `RuntimeException` when the cache does not store the new version.
+
+- Use this class in every worker, with one cache they all share. A worker that changes RBAC data through
+  `yii\rbac\DbManager`, or a cache local to each process, leaves the others with earlier data.
+- Keep `authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers
+  change.
+- Commit through Yii's `Transaction`. A commit made on the PDO object directly raises no event, so the manager cannot
+  invalidate the cache after it.
+- Give the cache component a `defaultDuration`: entries of earlier versions that could not be deleted expire with it.
+
 ## Request bodies
 
 Configure a parser for the payloads the application accepts:

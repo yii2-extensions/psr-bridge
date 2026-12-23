@@ -216,7 +216,10 @@ final class ServerRequestTest extends TestCase
         $uri = new Uri('http://example.com:8080/path');
 
         self::assertSame(
-            ['Host' => ['example.com:8080'], 'X-One' => ['a']],
+            [
+                'Host' => ['example.com:8080'],
+                'X-One' => ['a'],
+            ],
             (new ServerRequest(uri: $uri, headers: ['X-One' => 'a']))->getHeaders(),
             'Missing header must be the first one.',
         );
@@ -229,6 +232,34 @@ final class ServerRequestTest extends TestCase
             'example.com',
             (new ServerRequest(uri: 'http://example.com/path'))->getHeaderLine('Host'),
             'Target in absolute form must give the host.',
+        );
+    }
+
+    public function testFromGlobalsKeepsHostOfAbsoluteTargetOnlyWithoutHostHeader(): void
+    {
+        $_SERVER = [
+            'REQUEST_URI' => 'http://example.com/path',
+            'HTTP_X_ONE' => 'a',
+        ];
+
+        self::assertSame(
+            [
+                'Host' => ['example.com'],
+                'X-One' => ['a'],
+            ],
+            HelperFactory::createRequestFromGlobals()->getHeaders(),
+            'Host of the target must stay, as the first header.',
+        );
+
+        $_SERVER['HTTP_HOST'] = 'given.example';
+
+        self::assertSame(
+            [
+                'X-One' => ['a'],
+                'Host' => ['given.example'],
+            ],
+            HelperFactory::createRequestFromGlobals()->getHeaders(),
+            'Received header must replace the host of the target.',
         );
     }
 
@@ -314,6 +345,30 @@ final class ServerRequestTest extends TestCase
         );
     }
 
+    public function testHeaderNameCacheKeepsEveryNameBelowItsLimit(): void
+    {
+        $cache = new ReflectionProperty(ServerRequest::class, 'httpVariables');
+
+        $cache->setValue(
+            null,
+            [],
+        );
+
+        $_SERVER = [
+            'HTTP_X_ONE' => '1',
+            'HTTP_X_TWO' => '2',
+            'HTTP_X_THREE' => '3',
+        ];
+
+        HelperFactory::createRequestFromGlobals();
+
+        self::assertSame(
+            ['HTTP_X_ONE', 'HTTP_X_TWO', 'HTTP_X_THREE'],
+            array_keys((array) $cache->getValue()),
+            'Names must accumulate until the limit is reached.',
+        );
+    }
+
     public function testHeadersAcceptEveryByteExceptControlCharacters(): void
     {
         self::assertSame(
@@ -324,6 +379,27 @@ final class ServerRequestTest extends TestCase
             ],
             (new ServerRequest())->withHeader('X-One', ["\ta\tb ", "!\x20~\x80\xFF", " \t"])->getHeader('X-One'),
             'Values must be kept, without the spaces and tabs around them.',
+        );
+    }
+
+    public function testHeaderValuesFromGlobalsAreTrimmed(): void
+    {
+        $_SERVER = [
+            'HTTP_X_ONE' => " \ta b\t ",
+            'CONTENT_TYPE' => "\t text/plain ",
+        ];
+
+        $request = HelperFactory::createRequestFromGlobals();
+
+        self::assertSame(
+            'a b',
+            $request->getHeaderLine('X-One'),
+            'Spaces and tabs around a client header value must be removed.',
+        );
+        self::assertSame(
+            'text/plain',
+            $request->getHeaderLine('Content-Type'),
+            'Spaces and tabs around a server header value must be removed.',
         );
     }
 
@@ -338,6 +414,17 @@ final class ServerRequestTest extends TestCase
             $expected,
             (new ServerRequest(headers: $headers))->withUri(new HttpSoftUri($uri), $preserveHost)->getHeaders(),
             'Host header must follow the PSR-7 rules.',
+        );
+    }
+
+    public function testHostHeaderFollowsUriByDefault(): void
+    {
+        self::assertSame(
+            'new.example',
+            (new ServerRequest(headers: ['Host' => 'old.example']))
+                ->withUri(new HttpSoftUri('http://new.example/'))
+                ->getHeaderLine('Host'),
+            'Host header must be replaced unless asked to keep it.',
         );
     }
 
@@ -505,7 +592,13 @@ final class ServerRequestTest extends TestCase
     #[DataProviderExternal(ServerRequestProvider::class, 'invalidHeaderVariables')]
     public function testThrowInvalidArgumentExceptionForHeaderValueFromGlobals(string $variable): void
     {
-        $_SERVER = ['HTTP_ACCEPT' => '*/*', $variable => "a\r\nX-Injected: b", 'HTTP_X_LAST' => 'valid'];
+        // valid values follow the invalid one in every group of variables, so each value has to be checked.
+        $_SERVER = ['HTTP_ACCEPT' => '*/*', $variable => "a\r\nX-Injected: b", 'HTTP_X_LAST' => 'valid'] + [
+            'CONTENT_LENGTH' => '1',
+            'CONTENT_TYPE' => 'text/plain',
+            'CONTENT_MD5' => 'valid',
+            'REDIRECT_HTTP_AUTHORIZATION' => 'Basic valid',
+        ];
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(

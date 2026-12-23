@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - perf: run Yii's `preInit()` in full for the first request only and restore paths, aliases and time zone on later ones.
 - perf!: replace `ServerRequestCreator` with `ServerRequest::fromGlobals()`, which creates the PSR-7 request from PHP globals in one step.
 - feat!: replace Yii's container in the worker with a faster one that implements PSR-11; `replaceContainer=false` keeps Yii's.
+- feat: add `rbac\DbManager`, whose cache stays consistent when several workers read and change RBAC data at the same time.
 
 ## 0.5.1 December 4, 2026
 

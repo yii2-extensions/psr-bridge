@@ -3,7 +3,7 @@
 ## Dependencies
 
 The package requires PHP 8.3+, the `filter` and `mbstring` extensions, PSR HTTP interfaces, and Yii
-`~2.0.55 || ^22.0@dev`: Yii 2.0.55 or later within the 2.0 line, or Yii 22. Older Yii 2.0 releases are no longer
+`~2.0.56 || ^22.0@dev`: Yii 2.0.56 or later within the 2.0 line, or Yii 22. Older Yii 2.0 releases are no longer
 supported. The selected framework release may require a newer PHP version; check its resolved requirements. Keep
 Composer's security advisory blocking enabled and run `composer audit` after resolving dependencies.
 

@@ -20,6 +20,15 @@ use yii2\extensions\psrbridge\tests\support\TestCase;
 #[Group('creator')]
 final class UriTest extends TestCase
 {
+    public function testAuthorityIsEmptyWithoutHost(): void
+    {
+        self::assertSame(
+            '',
+            (new Uri())->withUserInfo('user')->withPort(8080)->getAuthority(),
+            'User information and port must not form an authority alone.',
+        );
+    }
+
     /**
      * @param Closure(Uri): Uri $change
      * @param Closure(Uri): (int|string|null) $read
@@ -98,6 +107,15 @@ final class UriTest extends TestCase
             $expected,
             (string) new Uri($uri),
             'String must hold the normalized components.',
+        );
+    }
+
+    public function testStringKeepsSchemeWithoutAuthority(): void
+    {
+        self::assertSame(
+            'https:/a',
+            (string) (new Uri('/a'))->withScheme('https'),
+            'Scheme must precede the path.',
         );
     }
 
