@@ -21,6 +21,14 @@
   call `Yii::$app->session->open()` first.
 - `Application::$gcInterval` defaults to `10`: `clean()` collects reference cycles on every tenth request, so the
   destructor of an object in a cycle can run up to ten requests later. Set it to `1` for the previous behavior.
+- `creator\ServerRequestCreator` is removed. Call
+  `creator\ServerRequest::fromGlobals($streamFactory, $uploadedFileFactory)`, and upgrade `yii2-extensions/franken-php`
+  together with the bridge.
+- The request created from PHP globals is always a `creator\ServerRequest`; a `ServerRequestFactoryInterface` definition
+  in the container is no longer used. To use another PSR-7 implementation, create the request with it and pass it to
+  `Application::handle()`.
+- A request target that starts with a slash is always a path: `//host/path` no longer gives the URI and the `Host`
+  header a host. Do not rely on it to route a request.
 - Three `exception\Message` cases are renamed, with the same text: `RANGE_STREAM_READ_LENGTH_INVALID` to
   `STREAM_READ_LENGTH_INVALID`, `RANGE_STREAM_SEEK_MODE_INVALID` to `STREAM_SEEK_MODE_INVALID`, and
   `RANGE_STREAM_UNAVAILABLE` to `STREAM_UNAVAILABLE`.

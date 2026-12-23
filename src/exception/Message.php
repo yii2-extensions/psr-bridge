@@ -80,6 +80,17 @@ enum Message: string
         . 'a failed emission.';
 
     /**
+     * Error when a header name is not an HTTP token.
+     */
+    case HEADER_NAME_INVALID = 'A header name must be a valid HTTP token.';
+
+    /**
+     * Error when a header value is empty, has an unsupported type or holds a control character.
+     */
+    case HEADER_VALUE_INVALID = "A header value must be a 'string', a number, or a non-empty 'array' of them, without "
+        . 'control characters.';
+
+    /**
      * Error when the fallback request parser is invalid.
      */
     case INVALID_FALLBACK_REQUEST_PARSER = "Fallback request parser is invalid. It must implement the '%s'.";
@@ -99,6 +110,11 @@ enum Message: string
      * Error when the maximum nesting depth for file uploads is exceeded.
      */
     case MAXIMUM_NESTING_DEPTH_EXCEEDED = "Maximum nesting depth exceeded for file uploads (limit: '%d').";
+
+    /**
+     * Error when a request method is not an HTTP token.
+     */
+    case METHOD_INVALID = 'The request method must be a valid HTTP token.';
 
     /**
      * Error when the array structure for errors does not match the expected format.
@@ -132,6 +148,16 @@ enum Message: string
     case PAGE_NOT_FOUND = 'Page not found.';
 
     /**
+     * Error when a parsed body has a scalar type.
+     */
+    case PARSED_BODY_INVALID = "The parsed body must be 'null', an 'array' or an 'object'; received '%s'.";
+
+    /**
+     * Error when the HTTP protocol version is not supported.
+     */
+    case PROTOCOL_VERSION_UNSUPPORTED = "The HTTP protocol version must be '1.0', '1.1', '2', '2.0', '3' or '3.0'.";
+
+    /**
      * Error when the PSR-7 request adapter is not set.
      */
     case PSR7_REQUEST_ADAPTER_NOT_SET = 'PSR-7 request adapter is not set.';
@@ -156,6 +182,11 @@ enum Message: string
      */
     case REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED = "Request-scoped singleton '%s' must be defined in "
         . "'container.singletons' as a class, a configuration array or a closure.";
+
+    /**
+     * Error when a request target contains whitespace.
+     */
+    case REQUEST_TARGET_INVALID = 'The request target must not contain whitespace.';
 
     /**
      * Error when the response stream is not in the expected format.
@@ -223,6 +254,26 @@ enum Message: string
      * Error when headers have already been sent.
      */
     case UNABLE_TO_EMIT_RESPONSE_HEADERS_ALREADY_SENT = 'Unable to emit response; headers already sent.';
+
+    /**
+     * Error when a tree of uploaded files holds something else.
+     */
+    case UPLOADED_FILES_INVALID = "Uploaded files must be a tree of '%s' instances; received '%s'.";
+
+    /**
+     * Error when a URI cannot be parsed.
+     */
+    case URI_MALFORMED = 'The URI is malformed.';
+
+    /**
+     * Error when a URI port is outside the valid range.
+     */
+    case URI_PORT_INVALID = "The URI port must be between '1' and '65535'; received '%d'.";
+
+    /**
+     * Error when a URI scheme is not supported.
+     */
+    case URI_SCHEME_UNSUPPORTED = "The URI scheme must be 'http', 'https' or empty.";
 
     /**
      * Returns the formatted message string for the error case.

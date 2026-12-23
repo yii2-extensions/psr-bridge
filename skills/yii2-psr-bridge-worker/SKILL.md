@@ -46,7 +46,7 @@ page is unknown. Do not substitute another PSR bridge's API or copy a full API c
 configuration and supply a PSR-7/PSR-17 implementation. The bridge `Request` and `UploadedFile` read only the PSR-7
 request that `handle()` attaches: before one is attached their request data getters and lookups throw
 `InvalidConfigException`, and they never read `$_SERVER`, `$_GET`, `$_POST`, `$_COOKIE`, `$_FILES` or `php://input`. A
-runtime can create requests or use `creator\ServerRequestCreator`, including under PHP-FPM.
+runtime can create requests or use `creator\ServerRequest::fromGlobals()`, including under PHP-FPM.
 
 Reuse the application across requests, not request-sensitive component instances. `persistentComponents` defaults to
 `db` and `cache` and supports wildcard patterns. Keep request, response, error handler, session, and user out. Request
@@ -70,11 +70,11 @@ reject malformed IDs; `useStrictMode` handles well-formed unknown IDs through th
 can serve browser applications; do not disable CSRF or cookie validation for them.
 
 For JSON, configure a Yii parser. Parsing happens only when the PSR parsed body is `null`; a non-`null` parsed body,
-including `[]`, is kept as supplied. `ServerRequestCreator` leaves it `null` for a non-form request with an empty
-`$_POST` and supplies `[]` for a form `POST`. Keep a body the runtime already parsed. Call `withParsedBody(null)` before
-binding only when the runtime supplied a non-`null` placeholder instead of parsed JSON and the body stream can still be
-read from the start. Scalar parser results are discarded. Parsers read the full body; enforce deployment limits before
-accepting large payloads.
+including `[]`, is kept as supplied. `ServerRequest::fromGlobals()` leaves it `null` for a non-form request with an
+empty `$_POST` and supplies `[]` for a form `POST`. Keep a body the runtime already parsed. Call `withParsedBody(null)`
+before binding only when the runtime supplied a non-`null` placeholder instead of parsed JSON and the body stream can
+still be read from the start. Scalar parser results are discarded. Parsers read the full body; enforce deployment limits
+before accepting large payloads.
 
 ## Complete response delivery
 

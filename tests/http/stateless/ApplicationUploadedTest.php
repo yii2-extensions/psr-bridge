@@ -6,7 +6,6 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPUnit\Framework\Attributes\Group;
 use yii\base\InvalidConfigException;
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
 use yii2\extensions\psrbridge\http\UploadedFile;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
@@ -41,15 +40,9 @@ final class ApplicationUploadedTest extends TestCase
             'SERVER_PROTOCOL' => 'HTTP/1.1',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle($creator->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         $this->assertSitePostUploadJsonResponse(
             $response,

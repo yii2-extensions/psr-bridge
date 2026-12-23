@@ -687,7 +687,7 @@ final class ApplicationErrorHandlerTest extends TestCase
             ],
         );
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             500,

@@ -145,7 +145,7 @@ final class ApplicationSessionTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -195,7 +195,7 @@ final class ApplicationSessionTest extends TestCase
             'QUERY_STRING' => 'refresh=1',
         ];
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -258,7 +258,7 @@ final class ApplicationSessionTest extends TestCase
             'REQUEST_URI' => $url,
         ];
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
         $imageContent = $response->getBody()->getContents();
 
         self::assertSame(
@@ -556,7 +556,7 @@ final class ApplicationSessionTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
         $sessionName = $app->session->getName();
 
         self::assertSame(
@@ -590,7 +590,7 @@ final class ApplicationSessionTest extends TestCase
             'REQUEST_URI' => 'site/getflash',
         ];
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         $flashData = Json::decode($response->getBody()->getContents());
 
@@ -684,7 +684,7 @@ final class ApplicationSessionTest extends TestCase
                 'REQUEST_URI' => 'site/setsessiondata',
             ];
 
-            $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+            $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
             self::assertSame(
                 200,
@@ -714,7 +714,7 @@ final class ApplicationSessionTest extends TestCase
                 'REQUEST_URI' => 'site/getsessiondata',
             ];
 
-            $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+            $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
             self::assertSame(
                 200,
@@ -903,7 +903,7 @@ final class ApplicationSessionTest extends TestCase
         $app = ApplicationFactory::stateless();
 
         // first request - set session data
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -928,7 +928,7 @@ final class ApplicationSessionTest extends TestCase
         ];
 
         // second request - same session ID should retrieve the data
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -986,7 +986,7 @@ final class ApplicationSessionTest extends TestCase
         $app = ApplicationFactory::stateless();
 
         // first request - set a session value
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -1011,7 +1011,7 @@ final class ApplicationSessionTest extends TestCase
         ];
 
         // second request - different session
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -1053,7 +1053,7 @@ final class ApplicationSessionTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -1151,7 +1151,7 @@ final class ApplicationSessionTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -1198,7 +1198,7 @@ final class ApplicationSessionTest extends TestCase
             'REQUEST_URI' => 'site/checkauth',
         ];
 
-        $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             200,
@@ -1290,7 +1290,7 @@ final class ApplicationSessionTest extends TestCase
             'REQUEST_URI' => $route,
         ];
 
-        return HelperFactory::createServerRequestCreator()->createFromGlobals()->withCookieParams($cookies);
+        return HelperFactory::createRequestFromGlobals()->withCookieParams($cookies);
     }
 
     /**

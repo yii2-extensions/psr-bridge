@@ -57,7 +57,7 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertFalse($app->clean(), $assertionMessage);
 
@@ -249,7 +249,7 @@ final class ApplicationMemoryTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         $currentUsage = memory_get_usage(true);
 
@@ -279,7 +279,7 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertGreaterThanOrEqual(
             3,
@@ -311,7 +311,7 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         if ($alreadyUnregistered) {
             $app->errorHandler->unregister();
@@ -361,7 +361,7 @@ final class ApplicationMemoryTest extends TestCase
                 'REQUEST_URI' => "site/index?iteration={$i}",
             ];
 
-            $response = $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+            $response = $app->handle(HelperFactory::createRequestFromGlobals());
 
             $obj1 = new stdClass();
             $obj2 = new stdClass();
@@ -417,7 +417,7 @@ final class ApplicationMemoryTest extends TestCase
             "Before 'handle()' memory limit should be PHP_INT_MAX when set to '-1' (unlimited).",
         );
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
         $app->clean();
 
         self::assertSame(
@@ -460,7 +460,7 @@ final class ApplicationMemoryTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         $firstMemoryLimit = $app->getMemoryLimit();
         $memoryGuard = ReflectionHelper::inaccessibleProperty($app, 'memoryGuard');
@@ -539,7 +539,7 @@ final class ApplicationMemoryTest extends TestCase
             $assertionMessage,
         );
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         $limitAfterRequest = $app->getMemoryLimit();
 

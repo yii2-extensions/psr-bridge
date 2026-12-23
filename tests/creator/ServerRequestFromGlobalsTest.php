@@ -7,7 +7,7 @@ namespace yii2\extensions\psrbridge\tests\creator;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use Psr\Http\Message\{StreamFactoryInterface, StreamInterface, UploadedFileInterface};
 use RuntimeException;
-use yii2\extensions\psrbridge\creator\ServerRequestCreator;
+use yii2\extensions\psrbridge\creator\ServerRequest;
 use yii2\extensions\psrbridge\tests\provider\RequestProvider;
 use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\StreamFactorySpy;
@@ -20,11 +20,11 @@ use const UPLOAD_ERR_NO_FILE;
 use const UPLOAD_ERR_OK;
 
 /**
- * Unit tests for {@see ServerRequestCreator} global-request creation behavior.
+ * Unit tests for {@see ServerRequest::fromGlobals()} global-request creation behavior.
  */
 #[Group('http')]
 #[Group('creator')]
-final class ServerRequestCreatorTest extends TestCase
+final class ServerRequestFromGlobalsTest extends TestCase
 {
     /**
      * @param array<string, mixed> $server
@@ -33,9 +33,12 @@ final class ServerRequestCreatorTest extends TestCase
     #[DataProviderExternal(RequestProvider::class, 'redirectedHeaders')]
     public function testCreateFromGlobalsReadsRedirectedHeaders(array $server, array $expected): void
     {
-        $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/'] + $server;
+        $_SERVER = [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/',
+        ] + $server;
 
-        $request = HelperFactory::createServerRequestCreator()->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         $headers = [];
 
@@ -60,13 +63,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/api/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'Authorization',
@@ -102,16 +99,14 @@ final class ServerRequestCreatorTest extends TestCase
 
     public function testCreateFromGlobalsWithBodyStream(): void
     {
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $body = $request->getBody();
 
-        self::assertTrue($body->isReadable(), "'Body' stream should be readable.");
+        self::assertTrue(
+            $body->isReadable(),
+            "'Body' stream should be readable.",
+        );
     }
 
     public function testCreateFromGlobalsWithBodyStreamException(): void
@@ -136,13 +131,7 @@ final class ServerRequestCreatorTest extends TestCase
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['REQUEST_URI'] = '/test';
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            $failingStreamFactory,
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = ServerRequest::fromGlobals($failingStreamFactory, HelperFactory::createUploadedFileFactory());
 
         self::assertSame(
             'POST',
@@ -166,13 +155,8 @@ final class ServerRequestCreatorTest extends TestCase
         $_SERVER['REQUEST_METHOD'] = 'POST';
         $_SERVER['REQUEST_URI'] = '/test-body-attachment';
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $body = $request->getBody();
 
         self::assertTrue(
@@ -201,7 +185,9 @@ final class ServerRequestCreatorTest extends TestCase
                 fclose($streamResource);
             }
         } else {
-            self::fail("Body stream should have a valid resource when successfully attached from 'php://input'.");
+            self::fail(
+                "Body stream should have a valid resource when successfully attached from 'php://input'.",
+            );
         }
     }
 
@@ -215,13 +201,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'Authorization',
@@ -256,13 +236,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'X-Custom-Header',
@@ -329,13 +303,7 @@ final class ServerRequestCreatorTest extends TestCase
             ],
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             'PUT',
@@ -414,13 +382,8 @@ final class ServerRequestCreatorTest extends TestCase
             'theme' => 'dark',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $cookieParams = $request->getCookieParams();
 
         self::assertCount(
@@ -447,13 +410,7 @@ final class ServerRequestCreatorTest extends TestCase
 
     public function testCreateFromGlobalsWithDefaultValues(): void
     {
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             'GET',
@@ -492,13 +449,8 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $headers = $request->getHeaders();
 
         self::assertArrayHasKey(
@@ -533,13 +485,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'X-Api-Version',
@@ -583,13 +529,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/form-submit',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertSame(
             'Basic dXNlcjpwYXNzd29yZA==',
@@ -612,13 +552,7 @@ final class ServerRequestCreatorTest extends TestCase
     {
         $_SERVER['REQUEST_METHOD'] = null;
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             'GET',
@@ -631,13 +565,7 @@ final class ServerRequestCreatorTest extends TestCase
     {
         $_SERVER['REQUEST_URI'] = null;
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             '/',
@@ -660,13 +588,7 @@ final class ServerRequestCreatorTest extends TestCase
             123 => 'numeric-key',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'Authorization',
@@ -706,13 +628,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'X-Forwarded-Proto',
@@ -783,13 +699,8 @@ final class ServerRequestCreatorTest extends TestCase
             ],
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $uploadedFiles = $request->getUploadedFiles();
 
         self::assertCount(
@@ -872,14 +783,8 @@ final class ServerRequestCreatorTest extends TestCase
             'SERVER_NAME' => 'example.com',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
         self::assertEmpty(
-            $creator->createFromGlobals()->getHeaders(),
+            HelperFactory::createRequestFromGlobals()->getHeaders(),
             "Should have empty headers array when no 'HTTP_*' entries in '\$_SERVER'.",
         );
     }
@@ -894,13 +799,7 @@ final class ServerRequestCreatorTest extends TestCase
             '' => 'empty-string-key-value',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'Authorization',
@@ -930,13 +829,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/api/test',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $headers = $creator->createFromGlobals()->getHeaders();
+        $headers = HelperFactory::createRequestFromGlobals()->getHeaders();
 
         self::assertArrayHasKey(
             'Authorization',
@@ -972,13 +865,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => [],
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertSame(
             'GET',
@@ -994,13 +881,7 @@ final class ServerRequestCreatorTest extends TestCase
 
     public function testCreateFromGlobalsWithNoUploadedFiles(): void
     {
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertEmpty(
             $request->getUploadedFiles(),
@@ -1016,13 +897,7 @@ final class ServerRequestCreatorTest extends TestCase
             'username' => 'john_doe',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
         $parsedBody = $request->getParsedBody();
 
         self::assertIsArray(
@@ -1060,13 +935,7 @@ final class ServerRequestCreatorTest extends TestCase
             'sort' => 'price_asc',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
         $queryParams = $request->getQueryParams();
 
         self::assertCount(
@@ -1105,13 +974,7 @@ final class ServerRequestCreatorTest extends TestCase
             'REQUEST_URI' => '/api/users?page=1',
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
-
-        $request = $creator->createFromGlobals();
+        $request = HelperFactory::createRequestFromGlobals();
 
         self::assertArrayHasKey(
             'HTTP_HOST',
@@ -1150,13 +1013,8 @@ final class ServerRequestCreatorTest extends TestCase
             'size' => 1024,
         ];
 
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            HelperFactory::createStreamFactory(),
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = HelperFactory::createRequestFromGlobals();
 
-        $request = $creator->createFromGlobals();
         $uploadedFiles = $request->getUploadedFiles();
 
         self::assertCount(
@@ -1213,13 +1071,8 @@ final class ServerRequestCreatorTest extends TestCase
         $streamFactory = new StreamFactorySpy(
             HelperFactory::createStreamFactory(),
         );
-        $creator = new ServerRequestCreator(
-            HelperFactory::createServerRequestFactory(),
-            $streamFactory,
-            HelperFactory::createUploadedFileFactory(),
-        );
+        $request = ServerRequest::fromGlobals($streamFactory, HelperFactory::createUploadedFileFactory());
 
-        $request = $creator->createFromGlobals();
         $uploadedFile = $request->getUploadedFiles()['avatar'] ?? null;
 
         self::assertInstanceOf(

@@ -16,8 +16,10 @@ $config['container']['definitions'][ResponseFactoryInterface::class] = ResponseF
 $config['container']['definitions'][StreamFactoryInterface::class] = StreamFactory::class;
 ```
 
-`ServerRequestCreator` receives server-request, stream, and uploaded-file factories directly. Container configuration is
-applied once at bridge construction; application bootstrap runs for each request.
+`ServerRequest::fromGlobals()` receives the stream and uploaded-file factories directly and creates the bridge's own
+PSR-7 request; it uses no server-request factory. To use the request class of another implementation, create the request
+with that implementation and pass it to `Application::handle()`. Container configuration is applied once at bridge
+construction; application bootstrap runs for each request.
 
 ## Container
 
@@ -191,9 +193,9 @@ When the PSR request's parsed body is `null`, binding it selects an exact Conten
 rejects the body, for example `JsonParser` on malformed JSON, the request stays bound so the error response and the log
 entry are built from it; do not rely on its parsed body in an error handler.
 
-`ServerRequestCreator::createFromGlobals()` imports CGI `CONTENT_TYPE` and `CONTENT_LENGTH` as headers. It preserves
-nonempty `$_POST` and native POST form bodies, while leaving unparsed bodies such as JSON as `null` for the configured
-parser. Without a configured parser, urlencoded bodies are parsed for PUT, PATCH and DELETE as well. See the
+`ServerRequest::fromGlobals()` imports CGI `CONTENT_TYPE` and `CONTENT_LENGTH` as headers. It preserves nonempty
+`$_POST` and native POST form bodies, while leaving unparsed bodies such as JSON as `null` for the configured parser.
+Without a configured parser, urlencoded bodies are parsed for PUT, PATCH and DELETE as well. See the
 [JSON example](examples.md#json-from-sapi). Avoid automatic multipart parsing in workers without enforced body/upload
 size limits; PSR uploaded files already carry upload data.
 

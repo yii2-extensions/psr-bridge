@@ -57,14 +57,14 @@ Configure the JSON parser before creating and handling the request:
 ```php
 $config['components']['request']['parsers']['application/json'] = \yii\web\JsonParser::class;
 
-// Construct $app with $config and $creator with the factories shown in configuration.
-$request = $creator->createFromGlobals();
+// Construct $app with $config, and import the classes the README entry script uses.
+$request = ServerRequest::fromGlobals(new StreamFactory(), new UploadedFileFactory());
 $response = $app->handle($request);
 ```
 
-The creator carries `CONTENT_TYPE` into the PSR headers and leaves unparsed JSON as `null`, enabling the configured
-parser without a manual adjustment. A worker's existing non-`null` parsed body is preserved. Use the
-emission/finalization block from the README afterward.
+The request carries `CONTENT_TYPE` in its headers and leaves unparsed JSON as `null`, enabling the configured parser
+without a manual adjustment. A worker's existing non-`null` parsed body is preserved. Use the emission/finalization
+block from the README afterward.
 
 ## Uploads
 
@@ -86,9 +86,9 @@ if ($model->validate() && $model->avatar !== null) {
 
 This fragment assumes the model requires and verifies PNG content and the target directory exists. Choose the extension
 from the validated content policy; do not trust the client filename or MIME type. Store private uploads outside the web
-root. `fullPath` holds PHP's `full_path` when the request was built with `ServerRequestCreator::createFromGlobals()`;
-otherwise it is `null`. Failed PSR uploads retain their PHP error code without opening their stream. Successful
-conversion detaches the PSR stream resource for Yii's upload handling; do not read that PSR upload afterward.
+root. `fullPath` holds PHP's `full_path` when the request was created with `ServerRequest::fromGlobals()`; otherwise it
+is `null`. Failed PSR uploads retain their PHP error code without opening their stream. Successful conversion detaches
+the PSR stream resource for Yii's upload handling; do not read that PSR upload afterward.
 
 ## Downloads and ranges
 
@@ -112,10 +112,10 @@ no-body status codes. Any output before emission can cause `HeadersAlreadySentEx
 ## Low-level conversion
 
 The bridge `Request` and `UploadedFile` read only an attached PSR-7 request and throw `yii\base\InvalidConfigException`
-without one. Outside `Application::handle()`, call `Request::setPsr7Request()` first; build the request with
-`ServerRequestCreator::createFromGlobals()` when the data comes from PHP globals. `Response::getPsr7Response()` performs
-pre-send conversion and needs configured response/stream factories and the bridge `Request` as the `request` component.
-For a response converted outside `Application::handle()`, call `completeSend()` after successful emission. For an
+without one. Outside `Application::handle()`, call `Request::setPsr7Request()` first; create the request with
+`ServerRequest::fromGlobals()` when the data comes from PHP globals. `Response::getPsr7Response()` performs pre-send
+conversion and needs configured response/stream factories and the bridge `Request` as the `request` component. For a
+response converted outside `Application::handle()`, call `completeSend()` after successful emission. For an
 application-managed response, call `Application::finalize()` so worker cleanup runs as well.
 
 [Back to documentation](../README.md#documentation)

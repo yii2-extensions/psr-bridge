@@ -507,7 +507,7 @@ final class ApplicationCoreTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createServerRequestCreator()->createFromGlobals());
+        $app->handle(HelperFactory::createRequestFromGlobals());
 
         self::assertSame(
             [
