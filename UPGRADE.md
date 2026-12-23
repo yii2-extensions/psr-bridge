@@ -24,6 +24,15 @@
 - Three `exception\Message` cases are renamed, with the same text: `RANGE_STREAM_READ_LENGTH_INVALID` to
   `STREAM_READ_LENGTH_INVALID`, `RANGE_STREAM_SEEK_MODE_INVALID` to `STREAM_SEEK_MODE_INVALID`, and
   `RANGE_STREAM_UNAVAILABLE` to `STREAM_UNAVAILABLE`.
+- Creating the application replaces Yii's container in `Yii::$container` with `di\Container`, a final subclass that
+  holds the same entries. Read `Yii::$container` instead of keeping a reference taken before, or set `replaceContainer`
+  to `false` to keep Yii's container.
+- The new container evaluates a constructor default such as `new NullLogger()` for each object, where Yii shares one
+  between all of them. Pass the object in the definition to share it.
+- When such a parameter is typed with a class, the new container uses the default if the class is not registered and
+  cannot be created, and throws the error of a registered entry that fails. Yii throws a `TypeError` in both cases.
+- The new container raises `TypeError` for an ID that is not a string, including `Instance::of(null)`, and for `null` as
+  the `$params` or `$config` of `get()`. Pass a string and arrays.
 
 ## 0.5.0
 

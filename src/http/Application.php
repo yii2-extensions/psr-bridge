@@ -12,6 +12,7 @@ use yii\base\{Component, ExitException, InvalidArgumentException, InvalidCallExc
 use yii\db\Connection;
 use yii\di\NotInstantiableException;
 use yii\web\IdentityInterface;
+use yii2\extensions\psrbridge\di\Container;
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\worker\{
     ComponentBaselines,
@@ -71,6 +72,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @var array<int, string>
      */
     public array $persistentComponents = ['db', 'cache'];
+    /**
+     * Replaces Yii's container in `Yii::$container` with the faster {@see Container} when the worker starts.
+     *
+     * Applies to the constructor config and to the default of a subclass; a later change has no effect. The entries
+     * registered before carry over. A subclass of Yii's container is never replaced. Code that kept a reference to the
+     * replaced container still holds it, so read `Yii::$container` instead of keeping one.
+     */
+    public bool $replaceContainer = true;
     /**
      * Lists `Yii::$container` singleton IDs that must not outlive a request.
      *
@@ -728,10 +737,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Applies `container` configuration to `Yii::$container` once per worker lifecycle.
+     * Installs the bridge container and applies `container` configuration to it once per worker lifecycle.
+     *
+     * Yii has not applied the config yet, so {@see replaceContainer} is read from it when it is there.
      */
     private function bootstrapContainer(): void
     {
+        $replace = $this->config['replaceContainer'] ?? $this->replaceContainer;
+
+        if ($replace === true && Yii::$container::class === \yii\di\Container::class) {
+            Yii::$container = Container::from(Yii::$container);
+        }
+
         $container = $this->config['container'] ?? [];
 
         if (is_array($container) && $container !== []) {
