@@ -464,6 +464,32 @@ final class DbManagerTest extends TestCase
         $transaction->rollBack();
     }
 
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
+    public function testRolesComeFromDatabaseWhileOwnChangeIsUncommitted(): void
+    {
+        $writer = $this->createManager();
+
+        $transaction = $this->connection($writer)->beginTransaction();
+
+        $writer->revokeAll(1);
+        $writer->assign($this->role($writer, 'roleB'), 1);
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($this->createManager()->getRolesByUser(1)),
+            'Precondition: another connection must cache the committed role.',
+        );
+        self::assertSame(
+            ['roleB'],
+            array_keys($writer->getRolesByUser(1)),
+            'Writer must read its own uncommitted change.',
+        );
+
+        $transaction->rollBack();
+    }
+
     public function testRolesFollowAssignmentChangedWhileAnotherManagerWasCachingThem(): void
     {
         $reader = $this->createManager();

@@ -613,11 +613,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
         }
 
+        $this->releaseAuthManagers();
+
         // parent constructor is called because Application uses a custom initialization pattern
         // @phpstan-ignore-next-line
         parent::__construct($this->buildReinitializationConfig());
-
-        $this->releaseAuthManagers();
 
         // the first request defines the worker baseline: components registered before it and those of the config.
         if ($this->workerComponentIds === null) {
@@ -952,18 +952,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Drops the RBAC managers still loaded after Yii applied the configuration, and keeps their definitions.
+     * Drops the RBAC managers the previous request left loaded, before the configuration is applied, and keeps their
+     * definitions.
      *
-     * Those are the managers the configuration does not define, such as one the worker script registered. A manager
-     * answers from the roles and permissions it read before, which another worker can have changed since, and keeps
-     * what the previous visitor left in it, such as default roles or the state of a rule object.
+     * A manager answers from the roles and permissions it read before, which another worker can have changed since, and
+     * keeps what the previous visitor left in it, such as default roles or the state of a rule object.
      */
     private function releaseAuthManagers(): void
     {
         foreach ($this->getComponents(false) as $id => $component) {
             if ($component instanceof ManagerInterface) {
                 // registering its definition again drops the instance created from it.
-                $this->setComponents(array_intersect_key($this->getComponents(), [$id => true]));
+                $this->setComponents(array_intersect_key($this->getComponents(), [$id => $component]));
             }
         }
     }

@@ -192,6 +192,51 @@ final class ApplicationAuthManagerTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testManagerLoadedByBootstrapServesItsRequest(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'bootstrap' => [
+                    static function (Application $app): void {
+                        $manager = $app->authManager;
+
+                        if ($manager instanceof PhpManager) {
+                            $manager->defaultRoles = ['bootstrapped'];
+                        }
+                    },
+                ],
+                'components' => [
+                    'authManager' => [
+                        'class' => PhpManager::class,
+                        ...$this->createPhpManagerFiles(),
+                    ],
+                ],
+            ],
+        );
+
+        for ($i = 0; $i < 2; $i++) {
+            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            $manager = $app->authManager;
+
+            self::assertInstanceOf(
+                PhpManager::class,
+                $manager,
+                "Request #{$i} must have the configured manager.",
+            );
+            self::assertSame(
+                ['bootstrapped'],
+                $manager->defaultRoles,
+                "Request #{$i} must use the manager its bootstrap prepared.",
+            );
+
+            $app->finalize();
+        }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testManagerRegisteredBeforeFirstRequestIsCreatedAgainForEveryRequest(): void
     {
         $app = ApplicationFactory::stateless();
@@ -267,6 +312,34 @@ final class ApplicationAuthManagerTest extends TestCase
         self::assertFalse(
             $this->canEdit($app, '102'),
             'Configured manager must be back.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testOtherPersistentComponentsAreKeptWhenManagerIsCreatedAgain(): void
+    {
+        $app = $this->createApplication(DbManager::class);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $manager = $this->manager($app);
+
+        $cache = $app->cache;
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertNotSame(
+            $manager,
+            $this->manager($app),
+            'Precondition: request must create its own manager.',
+        );
+        self::assertSame(
+            $cache,
+            $app->cache,
+            'Listed component of another kind must be kept.',
         );
     }
 
