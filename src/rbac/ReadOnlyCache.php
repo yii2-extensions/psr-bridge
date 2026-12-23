@@ -21,7 +21,7 @@ final class ReadOnlyCache implements CacheInterface
      */
     public function __construct(private readonly CacheInterface $cache) {}
 
-    public function add($key, $value, $duration = 0, $dependency = null): bool
+    public function add($key, $value, $duration = null, $dependency = null): bool
     {
         return false;
     }
@@ -68,7 +68,7 @@ final class ReadOnlyCache implements CacheInterface
      *
      * @return array<mixed> Keys of the items, none of which was stored.
      */
-    public function multiAdd($items, $duration = 0, $dependency = null): array
+    public function multiAdd($items, $duration = null, $dependency = null): array
     {
         return array_keys($items);
     }

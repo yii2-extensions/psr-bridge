@@ -539,6 +539,19 @@ final class DbManagerTest extends TestCase
         );
     }
 
+    public function testRolesFollowRemovalOfEveryAssignment(): void
+    {
+        $this->createManager()->getRolesByUser(1);
+
+        $this->createManager()->removeAllAssignments();
+
+        self::assertSame(
+            [],
+            array_keys($this->createManager()->getRolesByUser(1)),
+            'Roles cached before every assignment was removed must not be served.',
+        );
+    }
+
     /**
      * @throws Exception if the database cannot be changed.
      */

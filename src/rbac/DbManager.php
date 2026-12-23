@@ -141,6 +141,18 @@ class DbManager extends \yii\rbac\DbManager
     }
 
     /**
+     * Removes every assignment and invalidates the cache, which {@see \yii\rbac\DbManager} leaves holding the roles of
+     * the users it cached.
+     */
+    #[Override]
+    public function removeAllAssignments(): void
+    {
+        parent::removeAllAssignments();
+
+        $this->invalidateCache();
+    }
+
+    /**
      * Invalidates the cache again once the changes are visible to the other connections.
      */
     private function afterCommit(): void

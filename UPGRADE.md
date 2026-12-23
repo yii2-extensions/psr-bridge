@@ -7,12 +7,15 @@ upgrading across several releases, apply them in order, oldest first.
 
 ### Every application (0.6.0)
 
-1. Update the bridge and the runner together, and Yii to `2.0.56` or later:
+1. Update the bridge, together with the runner when the application uses one, and Yii to `2.0.56` or later:
 
    ```bash
+   # with RoadRunner
    composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/road-runner:^0.6
-   # or
+   # with FrankenPHP
    composer require yii2-extensions/psr-bridge:^0.6 yii2-extensions/franken-php:^0.6
+   # without a runner, as under PHP-FPM
+   composer require yii2-extensions/psr-bridge:^0.6
    ```
 
    The FrankenPHP runner `0.5` does not start with the bridge `0.6`.
@@ -98,12 +101,15 @@ upgrading across several releases, apply them in order, oldest first.
 
 ### Every application (0.5.0)
 
-1. Update the bridge and the runner together:
+1. Update the bridge, together with the runner when the application uses one:
 
    ```bash
+   # with RoadRunner
    composer require yii2-extensions/psr-bridge:^0.5 yii2-extensions/road-runner:^0.5
-   # or
+   # with FrankenPHP
    composer require yii2-extensions/psr-bridge:^0.5 yii2-extensions/franken-php:^0.5
+   # without a runner, as under PHP-FPM
+   composer require yii2-extensions/psr-bridge:^0.5
    ```
 
 2. Remove `resetUploadedFiles` from the application config. The property no longer exists, and while the key is there
@@ -135,12 +141,15 @@ upgrading across several releases, apply them in order, oldest first.
 
 1. Upgrade PHP to 8.3 or later and Yii to `~2.0.55 || ^22.0@dev`.
 
-2. Update the bridge and the runner together:
+2. Update the bridge, together with the runner when the application uses one:
 
    ```bash
+   # with RoadRunner
    composer require yii2-extensions/psr-bridge:^0.4 yii2-extensions/road-runner:^0.4
-   # or
+   # with FrankenPHP
    composer require yii2-extensions/psr-bridge:^0.4 yii2-extensions/franken-php:^0.4
+   # without a runner, as under PHP-FPM
+   composer require yii2-extensions/psr-bridge:^0.4
    ```
 
 3. Keep cookie validation with a secret key and disable native session cookies, as shown in
