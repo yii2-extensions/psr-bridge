@@ -28,6 +28,7 @@ final class UriTest extends TestCase
             'User information and port must not form an authority alone.',
         );
     }
+
     /**
      * @param Closure(Uri): Uri $change
      * @param Closure(Uri): (int|string|null) $read
