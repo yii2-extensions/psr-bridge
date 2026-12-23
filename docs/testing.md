@@ -139,12 +139,12 @@ composer static -- --memory-limit=512M
 
 ## CI matrix and Yii resolution
 
-CI runs PHP 8.3, 8.4, and 8.5 separately with Yii `2.0.55` (the minimum supported release) and `22.0.x-dev`. To repeat
+CI runs PHP 8.3, 8.4, and 8.5 separately with Yii `2.0.56` (the minimum supported release) and `22.0.x-dev`. To repeat
 either resolution locally, use separate disposable checkouts so their dependencies and lock files cannot affect each
 other:
 
 ```bash
-composer update --with yiisoft/yii2:2.0.55 --with-all-dependencies
+composer update --with yiisoft/yii2:2.0.56 --with-all-dependencies
 composer tests
 composer audit
 ```

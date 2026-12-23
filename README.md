@@ -113,6 +113,16 @@ host must arrange these extra finalization steps.
 The bridge opens no session by itself: the session starts when the application first uses it, and session IDs are
 isolated on every request. Keep request-scoped components out of `persistentComponents`.
 
+Two things are easy to forget in a worker, and both show one visitor what belongs to another or to an earlier state:
+
+- A container singleton that received the request, the user or the response keeps the ones of the request that first
+  resolved it. List its ID in
+  [`requestScopedSingletons`](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/configuration.md#worker-state).
+- With `yii\rbac\DbManager` and a cache, workers that read and change roles at the same time can keep granting a removed
+  role. Use
+  [`rbac\DbManager`](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/configuration.md#rbac-with-several-workers)
+  from the bridge.
+
 ### Smart Body Parsing
 
 See the configuration guide before changing lifecycle settings or handling JSON bodies created from SAPI globals.

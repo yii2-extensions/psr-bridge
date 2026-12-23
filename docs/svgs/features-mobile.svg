@@ -1,5 +1,5 @@
 <!-- Mobile version - Single column -->
-<svg viewBox="0 0 620 592" width="100%" height="592" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 620 784" width="100%" height="784" xmlns="http://www.w3.org/2000/svg">
     <style>
         text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
         .box-bg { fill: #e6f4ea; stroke: #a7cdb3; stroke-width: 1; }
@@ -22,25 +22,37 @@
     <g>
         <rect class="box-bg" x="16" y="208" width="588" height="80" rx="6"/>
         <rect x="16" y="208" width="4" height="80" fill="#1f883d"/>
-        <text class="title" x="32" y="238">PSR-7 Request/Response Bridge</text>
-        <text class="content" x="32" y="264">Auto-conversion &#8226; Content-Range &#8226; Type safe responses</text>
+        <text class="title" x="32" y="238">Persistent Components</text>
+        <text class="content" x="32" y="264">Reused database and cache &#8226; URL manager restored &#8226; RBAC data per worker</text>
     </g>
     <g>
         <rect class="box-bg" x="16" y="304" width="588" height="80" rx="6"/>
         <rect x="16" y="304" width="4" height="80" fill="#1f883d"/>
-        <text class="title" x="32" y="334">Smart File Upload Processing</text>
-        <text class="content" x="32" y="360">Memory efficient &#8226; Multiple files &#8226; PSR-7 UploadedFileInterface</text>
+        <text class="title" x="32" y="334">PSR-11 Container</text>
+        <text class="content" x="32" y="360">Replaces Yii's in the worker &#8226; Faster resolution &#8226; Request-scoped singletons</text>
     </g>
     <g>
         <rect class="box-bg" x="16" y="400" width="588" height="80" rx="6"/>
         <rect x="16" y="400" width="4" height="80" fill="#1f883d"/>
-        <text class="title" x="32" y="430">Stateless Application Support</text>
-        <text class="content" x="32" y="456">Memory cleanup &#8226; Event tracking &#8226; Request-scoped lifecycle</text>
+        <text class="title" x="32" y="430">PSR-7 Request/Response Bridge</text>
+        <text class="content" x="32" y="456">Auto-conversion &#8226; Content-Range &#8226; Type safe responses</text>
     </g>
     <g>
         <rect class="box-bg" x="16" y="496" width="588" height="80" rx="6"/>
         <rect x="16" y="496" width="4" height="80" fill="#1f883d"/>
-        <text class="title" x="32" y="526">Worker Mode Compatibility</text>
-        <text class="content" x="32" y="552">RoadRunner &#8226; FrankenPHP &#8226; Zero state contamination</text>
+        <text class="title" x="32" y="526">Smart File Upload Processing</text>
+        <text class="content" x="32" y="552">Memory efficient &#8226; Multiple files &#8226; PSR-7 UploadedFileInterface</text>
+    </g>
+    <g>
+        <rect class="box-bg" x="16" y="592" width="588" height="80" rx="6"/>
+        <rect x="16" y="592" width="4" height="80" fill="#1f883d"/>
+        <text class="title" x="32" y="622">Stateless Application Support</text>
+        <text class="content" x="32" y="648">Memory cleanup &#8226; Event tracking &#8226; Request-scoped lifecycle</text>
+    </g>
+    <g>
+        <rect class="box-bg" x="16" y="688" width="588" height="80" rx="6"/>
+        <rect x="16" y="688" width="4" height="80" fill="#1f883d"/>
+        <text class="title" x="32" y="718">Worker Mode Compatibility</text>
+        <text class="content" x="32" y="744">RoadRunner &#8226; FrankenPHP &#8226; Zero state contamination</text>
     </g>
 </svg>
