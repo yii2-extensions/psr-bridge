@@ -113,7 +113,9 @@ These look like bugs and are package contracts; do not "fix" them in package or 
   `language`, `sourceLanguage` and the time zone return to their worker values. Components registered before the first
   request, defined in the config, or matching a `persistentComponents` entry are kept; register worker-lifetime
   components in one of those three ways. An RBAC manager is the exception: only its definition is kept, and each request
-  creates its own instance.
+  creates its own instance. That needs a definition the bridge can build again (a class, a configuration array or a
+  closure): an instance the application built itself is reused, and so is one returned by a container singleton unless
+  `requestScopedSingletons` lists its ID.
 - A `_method` body value or `X-Http-Method-Override` header naming `GET`, `HEAD` or `OPTIONS` is ignored, and
   `getBodyParams()` omits a non-`null` `_method` entry from array bodies; object bodies are returned unchanged. With
   `validateCsrfHeaderOnly`, the CSRF header requirement follows the transport method, so a `POST` overridden to `PUT`
