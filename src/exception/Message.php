@@ -19,6 +19,21 @@ enum Message: string
     case BUFFER_LENGTH_INVALID = "Buffer length for '%s' must be greater than zero; received '%d'.";
 
     /**
+     * Error when container constructor arguments are indexed by name and by position. The text is Yii's.
+     */
+    case CONTAINER_ARGUMENTS_MIXED = 'Dependencies indexed by name and by position in the same array are not allowed.';
+
+    /**
+     * Error when the container is asked for an ID that is neither an entry nor a class. The text is Yii's.
+     */
+    case CONTAINER_CLASS_NOT_FOUND = 'Failed to instantiate component or class "%s".';
+
+    /**
+     * Error when the container has to create an interface or an abstract class. The text is Yii's.
+     */
+    case CONTAINER_CLASS_NOT_INSTANTIABLE = 'Can not instantiate %s.';
+
+    /**
      * Error when a seek target lies outside the contents of a content stream.
      */
     case CONTENT_STREAM_SEEK_POSITION_INVALID = 'Cannot seek outside the stream contents.';
