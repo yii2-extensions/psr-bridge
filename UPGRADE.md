@@ -18,6 +18,8 @@ upgrading across several releases, apply them in order, oldest first.
    composer require yii2-extensions/psr-bridge:^0.6 yiisoft/yii2:~2.0.56
    ```
 
+   An application on Yii 22 replaces `yiisoft/yii2:~2.0.56` with `yiisoft/yii2:^22.0@dev`.
+
    The FrankenPHP runner `0.5` does not start with the bridge `0.6`.
 
 2. Remove these keys from the application config. They no longer exist and raise `yii\base\UnknownPropertyException` on
@@ -53,8 +55,10 @@ upgrading across several releases, apply them in order, oldest first.
 - **Needs a destructor to run right after each request.** `Application::$gcInterval` defaults to `10`, so an object in a
   reference cycle can live for up to ten more requests. Set `gcInterval` to `1`.
 - **Calls `Request::setRawBody()`.** It has no effect; put the body in the PSR-7 request before attaching it.
-- **Calls `Request::setBodyParams()` before the request is attached.** Attaching the request discards the value; call it
-  after `Application::handle()` attached the request, or after `Request::setPsr7Request()`.
+- **Calls `Request::setBodyParams()` before `Application::handle()`.** `Application::handle()` attaches the request, and
+  attaching discards the value. Put the parsed body in the PSR-7 request passed to `Application::handle()`, or call
+  `Request::setBodyParams()` in an `Application::EVENT_BEFORE_REQUEST` handler, which runs after the request is
+  attached.
 - **Routes on a request target such as `//host/path`.** A target that starts with a slash is always a path; it no longer
   sets the host.
 
