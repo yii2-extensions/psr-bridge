@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace yii2\extensions\psrbridge\rbac;
+
+use Closure;
+use yii\caching\CacheInterface;
+use yii\db\Connection;
+
+use function bin2hex;
+use function is_string;
+use function random_bytes;
+
+/**
+ * Stores RBAC data in the database as {@see \yii\rbac\DbManager} does, with a cache that stays consistent when several
+ * workers read and change it at the same time.
+ *
+ * Every cache key carries a version that changes on each invalidation, so an entry written from data read before a
+ * change is never read again, and invalidation no longer depends on a shared list of cached users. While a change made
+ * through this manager waits in an open database transaction, the manager neither reads nor writes the shared cache,
+ * and it invalidates the cache again when the transaction commits.
+ *
+ * The version is read once per instance, so keep the component out of `persistentComponents`: a manager that outlives
+ * the request does not see the changes other workers make. {@see cacheKey} gains the version as a suffix after the
+ * first cache access. Entries of an earlier version that this manager cannot delete expire with the `defaultDuration`
+ * of the cache component.
+ */
+class DbManager extends \yii\rbac\DbManager
+{
+    /**
+     * Value of {@see cacheKey} before a version was added to it.
+     */
+    private string $baseCacheKey = '';
+    /**
+     * Handlers attached to the connection while a change of this manager waits in an open database transaction, as
+     * `[on commit, on rollback]`; `null` when no change is waiting.
+     *
+     * @var array{Closure(): void, Closure(): void}|null
+     */
+    private array|null $uncommitted = null;
+    /**
+     * Version of the cache this manager reads and writes; `null` until the cache is first used.
+     */
+    private string|null $version = null;
+
+    public function getRolesByUser($userId)
+    {
+        return $this->withCache(fn(): array => parent::getRolesByUser($userId));
+    }
+
+    public function init(): void
+    {
+        parent::init();
+
+        $this->baseCacheKey = $this->cacheKey;
+    }
+
+    /**
+     * Makes the data cached so far unreachable, for this manager and for every other one that shares the cache.
+     *
+     * Inside an open database transaction the shared cache is left aside until the transaction ends, and the cache is
+     * invalidated again when it commits, so nothing cached in between from the data visible before the commit
+     * survives it.
+     */
+    public function invalidateCache(): void
+    {
+        // deletes what this version cached and forgets the data held in memory.
+        parent::invalidateCache();
+
+        if (!$this->cache instanceof CacheInterface) {
+            return;
+        }
+
+        $this->startVersion($this->cache);
+
+        if ($this->uncommitted === null && $this->db instanceof Connection && $this->db->getTransaction() !== null) {
+            $this->uncommitted = [$this->afterCommit(...), $this->afterRollback(...)];
+
+            $this->db->on(
+                Connection::EVENT_COMMIT_TRANSACTION,
+                $this->uncommitted[0],
+            );
+            $this->db->on(
+                Connection::EVENT_ROLLBACK_TRANSACTION,
+                $this->uncommitted[1],
+            );
+        }
+    }
+
+    public function loadFromCache(): void
+    {
+        $this->withCache(parent::loadFromCache(...));
+    }
+
+    /**
+     * Invalidates the cache again once the changes are visible to the other connections.
+     */
+    private function afterCommit(): void
+    {
+        $this->endTransaction();
+        $this->invalidateCache();
+    }
+
+    /**
+     * Forgets the assignments read inside the transaction, which the database no longer holds.
+     *
+     * The structure was not kept in memory: without the cache it is read from the database on every check.
+     */
+    private function afterRollback(): void
+    {
+        $this->endTransaction();
+
+        $this->checkAccessAssignments = [];
+    }
+
+    /**
+     * Stops waiting for the transaction and detaches its handlers from the connection.
+     */
+    private function endTransaction(): void
+    {
+        if ($this->uncommitted !== null && $this->db instanceof Connection) {
+            $this->db->off(
+                Connection::EVENT_COMMIT_TRANSACTION,
+                $this->uncommitted[0],
+            );
+            $this->db->off(
+                Connection::EVENT_ROLLBACK_TRANSACTION,
+                $this->uncommitted[1],
+            );
+        }
+
+        $this->uncommitted = null;
+    }
+
+    /**
+     * Starts a new version, which every manager that uses the cache from now on reads.
+     */
+    private function startVersion(CacheInterface $cache): void
+    {
+        $this->version = bin2hex(random_bytes(8));
+
+        $this->cacheKey = "{$this->baseCacheKey}{$this->version}";
+
+        $cache->set(
+            "{$this->baseCacheKey}version",
+            $this->version,
+        );
+    }
+
+    /**
+     * Runs a read of the parent class against the current version of the cache, or without the cache while a change
+     * of this manager waits in an open transaction.
+     *
+     * @template T
+     *
+     * @param Closure(): T $read Read to run.
+     *
+     * @return T Result of the read.
+     */
+    private function withCache(Closure $read): mixed
+    {
+        $cache = $this->cache;
+
+        if (!$cache instanceof CacheInterface) {
+            return $read();
+        }
+
+        if ($this->uncommitted !== null) {
+            $this->cache = null;
+
+            try {
+                return $read();
+            } finally {
+                $this->cache = $cache;
+            }
+        }
+
+        if ($this->version === null) {
+            $version = $cache->get($this->baseCacheKey . 'version');
+
+            if (is_string($version)) {
+                $this->version = $version;
+                $this->cacheKey = $this->baseCacheKey . $version;
+            } else {
+                $this->startVersion($cache);
+            }
+        }
+
+        return $read();
+    }
+}

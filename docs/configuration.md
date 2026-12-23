@@ -179,6 +179,24 @@ ten more requests. To collect after every request:
 $config['gcInterval'] = 1;
 ```
 
+## RBAC cache with several workers
+
+`yii\rbac\DbManager` can serve stale roles and permissions from its cache when several workers read and change RBAC data
+at the same time. Use the bridge manager, which keeps the same tables and API:
+
+```php
+$config['components']['authManager'] = [
+    'class' => \yii2\extensions\psrbridge\rbac\DbManager::class,
+    'cache' => 'cache',
+];
+```
+
+Every cache key carries a version that changes on each invalidation, so data read before a change is never served after
+it. A change made inside a database transaction reaches the shared cache when the transaction commits. Keep
+`authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers change.
+Entries of earlier versions that could not be deleted expire with the `defaultDuration` of the cache component, so give
+it one.
+
 ## Request bodies
 
 Configure a parser for the payloads the application accepts:
