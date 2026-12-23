@@ -135,7 +135,7 @@ Practical guides and complete examples for PSR-7 integration and the worker life
 - ⚙️
   [Configuration and Request Isolation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/configuration.md)
 - 💡
-  [Worker Lifecycle, JSON, Uploads, and Downloads](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/examples.md)
+  [Worker Lifecycle, JSON, Uploads, Directory Uploads, Downloads, and Worker Tips](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/examples.md)
 - 🔄 [Upgrade Guide](UPGRADE.md) and
   [Migration Checks](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/migration.md)
 - 🧪 [Testing Guide](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/testing.md)
