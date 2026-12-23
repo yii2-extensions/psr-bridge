@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace yii2\extensions\psrbridge\rbac;
+
+use yii\caching\CacheInterface;
+
+use function array_keys;
+
+/**
+ * Reads from another cache and stores nothing in it.
+ *
+ * {@see DbManager} reads through it while its database connection is inside a transaction: the transaction may see
+ * data older than what other workers already committed, and such data must not reach the cache they share.
+ */
+final class ReadOnlyCache implements CacheInterface
+{
+    /**
+     * @param CacheInterface $cache Cache to read from.
+     */
+    public function __construct(private readonly CacheInterface $cache) {}
+
+    public function add($key, $value, $duration = 0, $dependency = null): bool
+    {
+        return false;
+    }
+
+    public function buildKey($key): string
+    {
+        return $this->cache->buildKey($key);
+    }
+
+    public function delete($key): bool
+    {
+        return false;
+    }
+
+    public function exists($key): bool
+    {
+        return $this->cache->exists($key);
+    }
+
+    public function flush(): bool
+    {
+        return false;
+    }
+
+    public function get($key): mixed
+    {
+        return $this->cache->get($key);
+    }
+
+    /**
+     * Returns the cached value, or the result of the callable without storing it.
+     */
+    public function getOrSet($key, $callable, $duration = null, $dependency = null): mixed
+    {
+        $value = $this->cache->get($key);
+
+        return $value === false
+            ? $callable()
+            : $value;
+    }
+
+    /**
+     * @param array<mixed> $items Items that are not stored.
+     *
+     * @return array<mixed> Keys of the items, none of which was stored.
+     */
+    public function multiAdd($items, $duration = 0, $dependency = null): array
+    {
+        return array_keys($items);
+    }
+
+    /**
+     * @return array<mixed> Cached values indexed by key.
+     */
+    public function multiGet($keys): array
+    {
+        return $this->cache->multiGet($keys);
+    }
+
+    /**
+     * @param array<mixed> $items Items that are not stored.
+     *
+     * @return array<mixed> Keys of the items, none of which was stored.
+     */
+    public function multiSet($items, $duration = null, $dependency = null): array
+    {
+        return array_keys($items);
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return $this->cache->exists($offset);
+    }
+
+    public function offsetGet(mixed $offset): mixed
+    {
+        return $this->cache->get($offset);
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): void {}
+
+    public function offsetUnset(mixed $offset): void {}
+
+    public function set($key, $value, $duration = null, $dependency = null): bool
+    {
+        return false;
+    }
+}

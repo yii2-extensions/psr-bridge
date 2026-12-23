@@ -90,25 +90,10 @@ final class Uri implements UriInterface
      */
     public function __construct(string $uri = '')
     {
-        if ($uri === '') {
-            return;
+        // an empty reference has no component, which is how `fromRequestTarget()` starts for every request.
+        if ($uri !== '') {
+            $this->parse($uri);
         }
-
-        $parts = parse_url($uri);
-
-        if ($parts === false) {
-            throw new InvalidArgumentException(
-                Message::URI_MALFORMED->getMessage(),
-            );
-        }
-
-        $this->scheme = self::normalizeScheme($parts['scheme'] ?? '');
-        $this->userInfo = self::normalizeUserInfo($parts['user'] ?? '', $parts['pass'] ?? null);
-        $this->host = strtolower($parts['host'] ?? '');
-        $this->port = self::validatePort($parts['port'] ?? null);
-        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN);
-        $this->query = self::normalizeQuery($parts['query'] ?? '');
-        $this->fragment = self::normalizeFragment($parts['fragment'] ?? '');
     }
 
     /**
@@ -169,18 +154,16 @@ final class Uri implements UriInterface
             $uri->path = $parts[0];
 
             $uri->query = ltrim($parts[1] ?? '', '?');
+        } else {
+            $parts = explode('#', $target, 2);
 
-            return $uri;
+            $uri->fragment = self::normalizeFragment($parts[1] ?? '');
+
+            $parts = explode('?', $parts[0], 2);
+
+            $uri->path = self::encode($parts[0], self::PATH_PATTERN);
+            $uri->query = self::normalizeQuery($parts[1] ?? '');
         }
-
-        $parts = explode('#', $target, 2);
-
-        $uri->fragment = self::normalizeFragment($parts[1] ?? '');
-
-        $parts = explode('?', $parts[0], 2);
-
-        $uri->path = self::encode($parts[0], self::PATH_PATTERN);
-        $uri->query = self::normalizeQuery($parts[1] ?? '');
 
         return $uri;
     }
@@ -394,6 +377,30 @@ final class Uri implements UriInterface
         return $password === null
             ? $userInfo
             : $userInfo . ':' . self::encode($password, self::USER_INFO_PATTERN);
+    }
+
+    /**
+     * Sets every component from a URI reference.
+     *
+     * @throws InvalidArgumentException when the URI is malformed or its scheme or port is not supported.
+     */
+    private function parse(string $uri): void
+    {
+        $parts = parse_url($uri);
+
+        if ($parts === false) {
+            throw new InvalidArgumentException(
+                Message::URI_MALFORMED->getMessage(),
+            );
+        }
+
+        $this->scheme = self::normalizeScheme($parts['scheme'] ?? '');
+        $this->userInfo = self::normalizeUserInfo($parts['user'] ?? '', $parts['pass'] ?? null);
+        $this->host = strtolower($parts['host'] ?? '');
+        $this->port = self::validatePort($parts['port'] ?? null);
+        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN);
+        $this->query = self::normalizeQuery($parts['query'] ?? '');
+        $this->fragment = self::normalizeFragment($parts['fragment'] ?? '');
     }
 
     /**

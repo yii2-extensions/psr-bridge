@@ -6,7 +6,7 @@ namespace yii2\extensions\psrbridge\tests\rbac;
 
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
-use yii\base\InvalidConfigException;
+use yii\base\{Event, InvalidConfigException};
 use yii\db\{Connection, Exception};
 use yii\rbac\{Permission, Role};
 use yii2\extensions\psrbridge\exception\Message;
@@ -73,6 +73,39 @@ final class DbManagerTest extends TestCase
     /**
      * @throws Exception if the database cannot be changed.
      */
+    public function testAccessFollowsCommitWhenAnEarlierListenerStopsTheEvent(): void
+    {
+        $writer = $this->createManager();
+        $db = $this->connection($writer);
+
+        // attached before the manager changes anything, and it keeps later listeners from running.
+        $db->on(
+            Connection::EVENT_COMMIT_TRANSACTION,
+            static function (Event $event): void {
+                $event->handled = true;
+            },
+        );
+
+        $transaction = $db->beginTransaction();
+
+        $writer->removeChild($this->role($writer, 'roleA'), $this->permission($writer));
+
+        self::assertTrue(
+            $this->createManager()->checkAccess(1, 'edit'),
+            'Another connection must still see the committed permission.',
+        );
+
+        $transaction->commit();
+
+        self::assertFalse(
+            $this->createManager()->checkAccess(1, 'edit'),
+            'Structure cached before the commit must not survive it.',
+        );
+    }
+
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
     public function testAccessForgetsAssignmentRolledBackToSavepoint(): void
     {
         $writer = $this->createManager();
@@ -96,6 +129,62 @@ final class DbManagerTest extends TestCase
         );
 
         $transaction->rollBack();
+    }
+
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
+    public function testAccessForgetsRolledBackAssignmentWhenTheCacheRefusedTheVersion(): void
+    {
+        $writer = $this->createManager();
+        $db = $this->connection($writer);
+
+        $writer->getRolesByUser(3);
+
+        // attached before the manager changes anything, and it keeps later listeners from running.
+        $db->on(
+            Connection::EVENT_ROLLBACK_TRANSACTION,
+            static function (Event $event): void {
+                $event->handled = true;
+            },
+        );
+
+        $transaction = $db->beginTransaction();
+
+        $this->cache()->rejected = 'version';
+
+        try {
+            $writer->assign($this->role($writer, 'roleA'), 3);
+
+            self::fail('Refused version must stop the assignment from returning normally.');
+        } catch (RuntimeException) {
+            // the assignment is in the database; the manager must still follow the transaction.
+        }
+
+        self::assertTrue(
+            $writer->checkAccess(3, 'edit'),
+            'Writer must see the assignment it made inside the transaction.',
+        );
+
+        $transaction->rollBack();
+
+        self::assertFalse(
+            $writer->checkAccess(3, 'edit'),
+            'Rolled back assignment must not grant access.',
+        );
+
+        $this->cache()->rejected = null;
+
+        $this->createManager()->getRolesByUser(2);
+
+        // removed behind the managers, so only the shared cache still holds the role.
+        $db->createCommand()->delete('auth_assignment', ['user_id' => '2'])->execute();
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($writer->getRolesByUser(2)),
+            'Writer must read the shared cache again once its transaction is rolled back.',
+        );
     }
 
     /**
@@ -259,22 +348,42 @@ final class DbManagerTest extends TestCase
         );
     }
 
-    public function testManagerKeepsItsVersionUntilItInvalidatesTheCache(): void
+    public function testCacheKeyChangedAfterConstructionIsUsed(): void
     {
         $manager = $this->createManager();
 
+        $manager->cacheKey = 'tenant';
+
         $manager->getRolesByUser(1);
 
-        $version = $manager->cacheKey;
+        self::assertSame(
+            'tenant' . $this->version('tenant'),
+            $manager->cacheKey,
+            'Key set after construction must be the one the version is added to.',
+        );
 
-        $this->createManager()->invalidateCache();
+        $manager->cacheKey = 'other';
 
-        $manager->getRolesByUser(2);
+        $manager->invalidateCache();
 
         self::assertSame(
-            $version,
+            'other' . $this->version('other'),
             $manager->cacheKey,
-            'Version must be read once for the lifetime of the manager.',
+            'Key set after the cache was used must replace the earlier one.',
+        );
+        self::assertFalse(
+            $this->cache()->get('rbacversion'),
+            'Key the manager was constructed with must not be used.',
+        );
+
+        $manager->cacheKey = 'third';
+
+        $manager->getRolesByUser(1);
+
+        self::assertSame(
+            'third' . $this->version('third'),
+            $manager->cacheKey,
+            'Key set between two reads must replace the earlier one.',
         );
     }
 
@@ -331,6 +440,30 @@ final class DbManagerTest extends TestCase
         );
     }
 
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
+    public function testRolesCachedByOthersAreReadInsideATransaction(): void
+    {
+        $this->createManager()->getRolesByUser(1);
+
+        $reader = $this->createManager();
+        $db = $this->connection($reader);
+
+        // removed behind the managers, so only the shared cache still holds the role.
+        $db->createCommand()->delete('auth_assignment', ['user_id' => '1'])->execute();
+
+        $transaction = $db->beginTransaction();
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($reader->getRolesByUser(1)),
+            'Shared cache must still be read inside a transaction.',
+        );
+
+        $transaction->rollBack();
+    }
+
     public function testRolesFollowAssignmentChangedWhileAnotherManagerWasCachingThem(): void
     {
         $reader = $this->createManager();
@@ -384,6 +517,77 @@ final class DbManagerTest extends TestCase
         );
     }
 
+    public function testRolesFollowChangeMadeByAnotherManagerDuringTheRequest(): void
+    {
+        $reader = $this->createManager();
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($reader->getRolesByUser(1)),
+            'Reader must cache the roles it read.',
+        );
+
+        $writer = $this->createManager();
+
+        $writer->revokeAll(1);
+        $writer->assign($this->role($writer, 'roleB'), 1);
+
+        self::assertSame(
+            ['roleB'],
+            array_keys($reader->getRolesByUser(1)),
+            'Reader must leave the version another manager replaced.',
+        );
+    }
+
+    /**
+     * @throws Exception if the database cannot be changed.
+     */
+    public function testRolesReadInsideAnEarlierSnapshotAreNotStoredForOtherManagers(): void
+    {
+        $reader = $this->createManager();
+        $db = $this->connection($reader);
+
+        // readers keep the data they saw when their transaction started, as under `REPEATABLE READ`.
+        $db->createCommand('PRAGMA journal_mode=WAL')->queryScalar();
+
+        $transaction = $db->beginTransaction();
+
+        $db->createCommand('SELECT COUNT(*) FROM auth_assignment')->queryScalar();
+
+        $writer = $this->createManager();
+
+        $writer->revokeAll(1);
+        $writer->assign($this->role($writer, 'roleB'), 1);
+        $writer->removeChild($this->role($writer, 'roleA'), $this->permission($writer));
+
+        self::assertSame(
+            ['roleA'],
+            array_keys($reader->getRolesByUser(1)),
+            'Reader must see the roles of its own snapshot.',
+        );
+        self::assertTrue(
+            $reader->checkAccess(2, 'edit'),
+            'Reader must see the structure of its own snapshot.',
+        );
+
+        $transaction->commit();
+
+        self::assertSame(
+            $this->cache(),
+            $reader->cache,
+            'Reader must write to the shared cache again after its transaction.',
+        );
+        self::assertSame(
+            ['roleB'],
+            array_keys($this->createManager()->getRolesByUser(1)),
+            'Roles read from an earlier snapshot must not be served to other managers.',
+        );
+        self::assertFalse(
+            $this->createManager()->checkAccess(2, 'edit'),
+            'Structure read from an earlier snapshot must not be served to other managers.',
+        );
+    }
+
     public function testStructureFollowsChangeMadeWhileAnotherManagerWasCachingIt(): void
     {
         $reader = $this->createManager();
@@ -418,12 +622,30 @@ final class DbManagerTest extends TestCase
 
         $this->cache()->rejected = 'version';
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage(
-            Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
+        try {
+            $manager->revokeAll(1);
+
+            self::fail('Refused version must stop the revocation from returning normally.');
+        } catch (RuntimeException $e) {
+            self::assertSame(
+                Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
+                $e->getMessage(),
+                'Exception must say that the cache was not invalidated.',
+            );
+        }
+
+        self::assertFalse(
+            $this->cache()->get('rbacversion'),
+            'Version the other managers read must be discarded.',
         );
 
-        $manager->revokeAll(1);
+        $this->cache()->rejected = null;
+
+        self::assertSame(
+            [],
+            array_keys($this->createManager()->getRolesByUser(1)),
+            'Other managers must read the database again.',
+        );
     }
 
     public function testVersionIsStartedAgainWhenTheCacheLosesIt(): void

@@ -20,12 +20,14 @@ use function random_bytes;
  * workers read and change it at the same time.
  *
  * Every cache key carries a version that changes on each invalidation, so an entry written from data read before a
- * change is never read again, and invalidation no longer depends on a shared list of cached users. While a change made
- * through this manager waits in an open database transaction, the manager neither reads nor writes the shared cache,
- * and it invalidates the cache again when the transaction commits.
+ * change is never read again, and invalidation no longer depends on a shared list of cached users. Inside a database
+ * transaction the manager reads the shared cache and stores nothing in it, because the transaction may see older data
+ * than the other workers. While a change made through this manager waits in an open transaction, the manager leaves
+ * the shared cache aside, and it invalidates the cache again when the transaction commits.
  *
- * The version is read once per instance, so keep the component out of `persistentComponents`: a manager that outlives
- * the request does not see the changes other workers make. {@see cacheKey} gains the version as a suffix after the
+ * Every worker must use this class and share the cache: a worker that changes RBAC data through
+ * `yii\rbac\DbManager` does not start a new version. Keep the component out of `persistentComponents`: the roles and
+ * permissions a manager holds in memory are not refreshed. {@see cacheKey} gains the version as a suffix after the
  * first cache access. Entries of an earlier version that this manager cannot delete expire with the `defaultDuration`
  * of the cache component.
  */
@@ -73,14 +75,6 @@ class DbManager extends \yii\rbac\DbManager
         return $this->withCache(fn(): array => parent::getRolesByUser($userId));
     }
 
-    #[Override]
-    public function init(): void
-    {
-        parent::init();
-
-        $this->baseCacheKey = $this->cacheKey;
-    }
-
     /**
      * Makes the data cached so far unreachable, for this manager and for every other one that shares the cache.
      *
@@ -97,16 +91,14 @@ class DbManager extends \yii\rbac\DbManager
         // deletes what this version cached and forgets the data held in memory.
         parent::invalidateCache();
 
-        if (!$this->cache instanceof CacheInterface) {
+        $cache = $this->cache;
+
+        if (!$cache instanceof CacheInterface) {
             return;
         }
 
-        if (!$this->startVersion($this->cache)) {
-            throw new RuntimeException(
-                Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
-            );
-        }
-
+        // attached before the version is stored, so the transaction is followed even when the cache refuses it, and
+        // ahead of the other listeners, so none of them can keep these from running.
         if ($this->uncommitted === null && $this->db instanceof Connection && $this->db->getTransaction() !== null) {
             $this->uncommitted = [
                 $this->afterCommit(...),
@@ -116,10 +108,25 @@ class DbManager extends \yii\rbac\DbManager
             $this->db->on(
                 Connection::EVENT_COMMIT_TRANSACTION,
                 $this->uncommitted[0],
+                null,
+                false,
             );
             $this->db->on(
                 Connection::EVENT_ROLLBACK_TRANSACTION,
                 $this->uncommitted[1],
+                null,
+                false,
+            );
+        }
+
+        $this->selectBaseCacheKey();
+
+        if (!$this->startVersion($cache)) {
+            // without a version the other managers start a new one, which also leaves the earlier data behind.
+            $cache->delete("{$this->baseCacheKey}version");
+
+            throw new RuntimeException(
+                Message::RBAC_CACHE_VERSION_NOT_STORED->getMessage(),
             );
         }
     }
@@ -127,7 +134,10 @@ class DbManager extends \yii\rbac\DbManager
     #[Override]
     public function loadFromCache(): void
     {
-        $this->withCache(parent::loadFromCache(...));
+        // the structure stays in memory once loaded, so the cache is only asked for it the first time.
+        if ($this->items === null) {
+            $this->withCache(parent::loadFromCache(...));
+        }
     }
 
     /**
@@ -168,6 +178,17 @@ class DbManager extends \yii\rbac\DbManager
         }
 
         $this->uncommitted = null;
+    }
+
+    /**
+     * Takes {@see cacheKey} as the key the version is added to when the application set it, on construction or later.
+     */
+    private function selectBaseCacheKey(): void
+    {
+        if ($this->cacheKey !== "{$this->baseCacheKey}{$this->version}") {
+            $this->baseCacheKey = $this->cacheKey;
+            $this->version = null;
+        }
     }
 
     /**
@@ -215,14 +236,26 @@ class DbManager extends \yii\rbac\DbManager
             }
         }
 
-        if ($this->version === null) {
-            $version = $cache->get($this->baseCacheKey . 'version');
+        $this->selectBaseCacheKey();
 
-            if (is_string($version)) {
-                $this->version = $version;
-                $this->cacheKey = $this->baseCacheKey . $version;
-            } else {
-                $this->startVersion($cache);
+        // read on every use: another manager may have replaced the version since the last one.
+        $version = $cache->get("{$this->baseCacheKey}version");
+
+        if (is_string($version)) {
+            $this->version = $version;
+            $this->cacheKey = "{$this->baseCacheKey}{$version}";
+        } else {
+            $this->startVersion($cache);
+        }
+
+        if ($this->db instanceof Connection && $this->db->pdo?->inTransaction() === true) {
+            // the transaction may see data older than what other workers committed, so nothing it reads is stored.
+            $this->cache = new ReadOnlyCache($cache);
+
+            try {
+                return $read();
+            } finally {
+                $this->cache = $cache;
             }
         }
 

@@ -192,11 +192,17 @@ $config['components']['authManager'] = [
 ```
 
 Every cache key carries a version that changes on each invalidation, so data read before a change is never served after
-it. A change made inside a database transaction reaches the shared cache when the transaction commits. A change throws
-`RuntimeException` when the cache does not store the new version, because the earlier data would stay reachable. Keep
-`authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers change.
-Entries of earlier versions that could not be deleted expire with the `defaultDuration` of the cache component, so give
-it one.
+it. Inside a database transaction the manager reads the shared cache and stores nothing in it, because the transaction
+may see older data than other workers; a change made inside a transaction reaches the cache when it commits. A change
+throws `RuntimeException` when the cache does not store the new version.
+
+- Use this class in every worker, with one cache they all share. A worker that changes RBAC data through
+  `yii\rbac\DbManager`, or a cache local to each process, leaves the others with earlier data.
+- Keep `authManager` out of `persistentComponents`: a manager that outlives the request does not see what other workers
+  change.
+- Commit through Yii's `Transaction`. A commit made on the PDO object directly raises no event, so the manager cannot
+  invalidate the cache after it.
+- Give the cache component a `defaultDuration`: entries of earlier versions that could not be deleted expire with it.
 
 ## Request bodies
 
