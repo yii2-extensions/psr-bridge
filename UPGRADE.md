@@ -52,8 +52,9 @@ upgrading across several releases, apply them in order, oldest first.
   `Application::handle()`.
 - **Needs a destructor to run right after each request.** `Application::$gcInterval` defaults to `10`, so an object in a
   reference cycle can live for up to ten more requests. Set `gcInterval` to `1`.
-- **Calls `Request::setRawBody()`.** It has no effect; put the body in the PSR-7 request before attaching it. Call
-  `Request::setBodyParams()` after the request is attached.
+- **Calls `Request::setRawBody()`.** It has no effect; put the body in the PSR-7 request before attaching it.
+- **Calls `Request::setBodyParams()` before the request is attached.** Attaching the request discards the value; call it
+  after `Application::handle()` attached the request, or after `Request::setPsr7Request()`.
 - **Routes on a request target such as `//host/path`.** A target that starts with a slash is always a path; it no longer
   sets the host.
 

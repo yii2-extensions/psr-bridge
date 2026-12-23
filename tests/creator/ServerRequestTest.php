@@ -216,7 +216,10 @@ final class ServerRequestTest extends TestCase
         $uri = new Uri('http://example.com:8080/path');
 
         self::assertSame(
-            ['Host' => ['example.com:8080'], 'X-One' => ['a']],
+            [
+                'Host' => ['example.com:8080'],
+                'X-One' => ['a'],
+            ],
             (new ServerRequest(uri: $uri, headers: ['X-One' => 'a']))->getHeaders(),
             'Missing header must be the first one.',
         );
@@ -229,6 +232,34 @@ final class ServerRequestTest extends TestCase
             'example.com',
             (new ServerRequest(uri: 'http://example.com/path'))->getHeaderLine('Host'),
             'Target in absolute form must give the host.',
+        );
+    }
+
+    public function testFromGlobalsKeepsHostOfAbsoluteTargetOnlyWithoutHostHeader(): void
+    {
+        $_SERVER = [
+            'REQUEST_URI' => 'http://example.com/path',
+            'HTTP_X_ONE' => 'a',
+        ];
+
+        self::assertSame(
+            [
+                'Host' => ['example.com'],
+                'X-One' => ['a'],
+            ],
+            HelperFactory::createRequestFromGlobals()->getHeaders(),
+            'Host of the target must stay, as the first header.',
+        );
+
+        $_SERVER['HTTP_HOST'] = 'given.example';
+
+        self::assertSame(
+            [
+                'X-One' => ['a'],
+                'Host' => ['given.example'],
+            ],
+            HelperFactory::createRequestFromGlobals()->getHeaders(),
+            'Received header must replace the host of the target.',
         );
     }
 
