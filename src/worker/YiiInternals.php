@@ -9,6 +9,7 @@ use ReflectionProperty;
 use WeakMap;
 use yii\base\{Component, Widget};
 use yii\data\BaseDataProvider;
+use yii\di\Container;
 use yii\web\UrlManager;
 use yii\widgets\Pjax;
 
@@ -32,6 +33,32 @@ final class YiiInternals
         '_scriptUrl',
         'rules',
     ];
+
+    /**
+     * Reads what an application registered in a container, which has getters for the definitions only.
+     *
+     * @return array{array<string, mixed>, array<string, array<mixed>>, array<string, object|null>, bool} Definitions,
+     * constructor arguments and singletons indexed by entry ID, then whether references inside arrays are resolved.
+     */
+    public static function containerState(Container $container): array
+    {
+        /** @var array<string, mixed> $definitions */
+        $definitions = $container->getDefinitions();
+
+        /** @var array<string, array<mixed>> $params */
+        $params = (new ReflectionProperty(Container::class, '_params'))->getValue($container);
+        /** @var array<string, object|null> $singletons */
+        $singletons = (new ReflectionProperty(Container::class, '_singletons'))->getValue($container);
+        /** @var bool $resolveArrays */
+        $resolveArrays = (new ReflectionProperty(Container::class, '_resolveArrays'))->getValue($container);
+
+        return [
+            $definitions,
+            $params,
+            $singletons,
+            $resolveArrays,
+        ];
+    }
 
     /**
      * Reads the event handler tables of a component.

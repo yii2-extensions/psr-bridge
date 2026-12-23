@@ -21,6 +21,22 @@ PSR-7 request; it uses no server-request factory. To use the request class of an
 with that implementation and pass it to `Application::handle()`. Container configuration is applied once at bridge
 construction; application bootstrap runs for each request.
 
+## Container
+
+When the application is created, the bridge replaces Yii's container in `Yii::$container` with `di\Container`. It
+accepts the same definitions and builds the same objects with less work for each one. Entries registered before carry
+over. A subclass of `yii\di\Container` that the application installed itself is never replaced.
+
+It also implements `Psr\Container\ContainerInterface`. As in Yii, `has()` returns `true` for registered entries only,
+while `get()` also creates a class that is not registered: register the classes a PSR-11 library looks up with `has()`.
+
+Code that kept a reference to `Yii::$container` before the application was created still holds the replaced container.
+To keep Yii's container:
+
+```php
+$config['replaceContainer'] = false;
+```
+
 ## Browser cookies and lazy sessions
 
 Load `COOKIE_VALIDATION_KEY` through the application's secret configuration. Fail on a missing value rather than falling

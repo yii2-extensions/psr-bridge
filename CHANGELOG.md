@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - refactor!: read `Request` and `UploadedFile` only from the attached PSR-7 request, keep `fullPath`, move worker state resets to `worker` classes.
 - perf: run Yii's `preInit()` in full for the first request only and restore paths, aliases and time zone on later ones.
 - perf!: replace `ServerRequestCreator` with `ServerRequest::fromGlobals()`, which creates the PSR-7 request from PHP globals in one step.
+- feat!: replace Yii's container in the worker with a faster one that implements PSR-11; `replaceContainer=false` keeps Yii's.
 
 ## 0.5.1 December 4, 2026
 
