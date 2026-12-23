@@ -290,7 +290,6 @@ final class Container extends \yii\di\Container implements ContainerInterface
         } elseif (is_object($definition) && !is_callable($definition)) {
             return $this->shared[$class] = $definition;
         } else {
-            // resolved in its own statement: PHP checks the callable before it evaluates the arguments of the call.
             $params = $this->resolve($params);
 
             /** @var callable(self, array<mixed>, array<mixed>): object $definition */
@@ -363,8 +362,8 @@ final class Container extends \yii\di\Container implements ContainerInterface
         $object = $metadata->reflection->newInstanceArgs($arguments);
 
         return $config === []
-            ? $object :
-            Yii::configure($object, $config);
+            ? $object
+            : Yii::configure($object, $config);
     }
 
     /**

@@ -33,6 +33,8 @@
   cannot be created, and throws the error of a registered entry that fails. Yii throws a `TypeError` in both cases.
 - The new container raises `TypeError` for an ID that is not a string, including `Instance::of(null)`, and for `null` as
   the `$params` or `$config` of `get()`. Pass a string and arrays.
+- A registered factory that names a missing method or function raises PHP's `Error` when the entry is requested, where
+  Yii raises a `TypeError`.
 
 ## 0.5.0
 

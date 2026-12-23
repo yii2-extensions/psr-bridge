@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\di;
 
+use Error;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use ReflectionException;
 use RuntimeException;
 use stdClass;
-use TypeError;
 use yii\base\InvalidConfigException;
 use yii\db\Connection;
 use yii\di\Instance;
@@ -1027,6 +1027,23 @@ final class ContainerTest extends TestCase
         $container->get(Toolbox::class);
     }
 
+    public function testThrowErrorForFactoryThatDoesNotExist(): void
+    {
+        $container = new Container();
+
+        $container->set(
+            'entry',
+            [Engine::class, 'missing'],
+        );
+
+        $this->expectException(Error::class);
+        $this->expectExceptionMessage(
+            'Call to undefined method',
+        );
+
+        $container->get('entry');
+    }
+
     public function testThrowInvalidConfigExceptionForDefinitionWithoutClass(): void
     {
         $container = new Container();
@@ -1109,22 +1126,5 @@ final class ContainerTest extends TestCase
         );
 
         $container->get(Toolbox::class);
-    }
-
-    public function testThrowTypeErrorForFactoryThatDoesNotExist(): void
-    {
-        $container = new Container();
-
-        $container->set(
-            'entry',
-            [Engine::class, 'missing'],
-        );
-
-        $this->expectException(TypeError::class);
-        $this->expectExceptionMessage(
-            'must be a valid callback',
-        );
-
-        $container->get('entry');
     }
 }
