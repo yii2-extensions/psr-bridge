@@ -5,7 +5,7 @@ upgrading across several releases, apply them in order, oldest first.
 
 ## 0.6.0
 
-### Every application
+### Every application (0.6.0)
 
 1. Update the bridge and the runner together, and Yii to `2.0.56` or later:
 
@@ -33,7 +33,7 @@ upgrading across several releases, apply them in order, oldest first.
    Keep `cookieValidationKey` and `enableCookieValidation` on the `request` component; the response signs cookies with
    them. The session opens when the application first uses it.
 
-### Only if the application does one of these
+### Only if the application does one of these (0.6.0)
 
 - **Uses the bridge `Request` or `UploadedFile` outside `Application::handle()`**, for example in a test or a console
   command. They read only the PSR-7 request attached with `Request::setPsr7Request()` and throw
@@ -54,7 +54,7 @@ upgrading across several releases, apply them in order, oldest first.
 - **Routes on a request target such as `//host/path`.** A target that starts with a slash is always a path; it no longer
   sets the host.
 
-### Only if the application runs its own worker loop or entry script
+### Only if the application runs its own worker loop or entry script (0.6.0)
 
 - `creator\ServerRequestCreator` no longer exists. In a PHP-FPM entry script copied from the README, or in a custom
   runner, replace the request creation:
@@ -68,7 +68,7 @@ upgrading across several releases, apply them in order, oldest first.
   $request = \yii2\extensions\psrbridge\creator\ServerRequest::fromGlobals(new StreamFactory(), new UploadedFileFactory());
   ```
 
-### Only if the application relies on details of Yii's container
+### Only if the application relies on details of Yii's container (0.6.0)
 
 `di\Container` behaves as `yii\di\Container` except in these cases:
 
@@ -81,7 +81,7 @@ upgrading across several releases, apply them in order, oldest first.
 - A registered factory that names a missing method or function raises PHP's `Error` when the entry is requested. Yii
   raises `TypeError`.
 
-### Only if the application extends or calls bridge classes
+### Only if the application extends or calls bridge classes (0.6.0)
 
 - Removed from `Application`: `$useSession`, `$syncCookieValidation`, `syncCookieValidationState()`,
   `openSessionFromRequestCookies()` and `finalizeSessionState()`. Remove the overrides.
@@ -96,7 +96,7 @@ upgrading across several releases, apply them in order, oldest first.
 
 ## 0.5.0
 
-### Every application
+### Every application (0.5.0)
 
 1. Update the bridge and the runner together:
 
@@ -109,7 +109,7 @@ upgrading across several releases, apply them in order, oldest first.
 2. Remove `resetUploadedFiles` from the application config. The property no longer exists, and while the key is there
    every request is answered with a `500` for `yii\base\UnknownPropertyException`.
 
-### Only if the application does one of these
+### Only if the application does one of these (0.5.0)
 
 - **Leaves a database transaction open at the end of a request.** `Application::finalize()` rolls back a transaction
   left open on a loaded persistent `yii\db\Connection` component and logs an error. Commit inside the request that began
@@ -121,7 +121,7 @@ upgrading across several releases, apply them in order, oldest first.
   and expects them gone on the next request. `finalize()` only detaches the handlers of the application and its
   persistent components. Detach the others in a `resetters` callable.
 
-### Only if the application runs its own worker loop or entry script
+### Only if the application runs its own worker loop or entry script (0.5.0)
 
 - Stop the worker whenever `Application::clean()` returns `true`. It now also does so below the memory threshold, after
   a cleanup step failed in `finalize()`: the stream close, the transaction rollback, a resetter, event cleanup or the
@@ -131,7 +131,7 @@ upgrading across several releases, apply them in order, oldest first.
 
 ## 0.4.0
 
-### Every application
+### Every application (0.4.0)
 
 1. Upgrade PHP to 8.3 or later and Yii to `~2.0.55 || ^22.0@dev`.
 
@@ -147,7 +147,7 @@ upgrading across several releases, apply them in order, oldest first.
    [configuration](docs/configuration.md#browser-cookies-and-lazy-sessions). The session ID now comes from the validated
    request cookie on every request.
 
-### Only if the application does one of these
+### Only if the application does one of these (0.4.0)
 
 - **Sets the session ID from the raw cookie with `session_id()`, or opens the session before checking `user`.** Remove
   that code; the bridge applies the session ID of the validated request cookie on every request.
@@ -157,12 +157,12 @@ upgrading across several releases, apply them in order, oldest first.
   the code that relies on it.
 - **Returns a scalar from a body parser.** Scalar parser results are discarded; return an array or an object.
 
-### Only if the application runs its own worker loop or entry script
+### Only if the application runs its own worker loop or entry script (0.4.0)
 
 - Call `$app->finalize($emitted)` once after emitting each response, passing `false` when emission fails, and let its
   exceptions propagate. `Application::handle()` no longer completes after-send.
 
-### Only if the application extends or calls bridge classes
+### Only if the application extends or calls bridge classes (0.4.0)
 
 - An override of `openSessionFromRequestCookies()` must account for the new `syncSessionIdFromRequestCookies()` hook,
   which runs first; call the parent when overriding it.
@@ -173,13 +173,13 @@ upgrading across several releases, apply them in order, oldest first.
 
 ## 0.2.0
 
-### Every application
+### Every application (0.2.0)
 
 1. Rename `yii2\extensions\psrbridge\http\StatelessApplication` to `yii2\extensions\psrbridge\http\Application` in
    imports, type hints, PHPDoc and instantiations. No alias is provided.
 
 2. Remove `workerMode` from the configuration of the `request` component.
 
-### Only if the application extends or calls bridge classes
+### Only if the application extends or calls bridge classes (0.2.0)
 
 - Rename an overridden `reset()` to `prepareForRequest()`, with the same signature, and update its calls.
