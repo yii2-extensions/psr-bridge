@@ -277,27 +277,27 @@ final class ServerRequestProvider
             'colon and digits before a slash' => [
                 '/x:1/y?a=1',
                 '/x:1/y',
-                'a=1'
+                'a=1',
             ],
             'colon and digits out of the port range' => [
                 '/foo:99999',
                 '/foo:99999',
-                ''
+                '',
             ],
             'control character' => [
                 "/a\x01b",
                 '/a%01b',
-                ''
+                '',
             ],
             'host-like segment' => [
                 '//example.com/admin',
                 '/example.com/admin',
-                ''
+                '',
             ],
             'slashes only' => [
                 '//',
                 '/',
-                ''
+                '',
             ],
             'slashes to encode' => ["//\xC3\xA9?q=\xC3\xA9#top", '/%C3%A9', 'q=%C3%A9'],
         ];
