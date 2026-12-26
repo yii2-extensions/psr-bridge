@@ -13,13 +13,14 @@ use yii\base\Application;
 final class PathRestorationProvider
 {
     /**
+     * Aliases every supported Yii version derives from the paths; `@bower` is left out because Yii 22 does not set it.
+     *
      * @return array<string, array{string}>
      */
     public static function aliases(): array
     {
         return [
             'app' => ['@app'],
-            'bower' => ['@bower'],
             'npm' => ['@npm'],
             'runtime' => ['@runtime'],
             'vendor' => ['@vendor'],
