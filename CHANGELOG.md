@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - perf: resolve the request method without cloning the PSR-7 request and skip repeated lookups, reflection and alias restoration per request.
 - refactor: simplify the persistent component check, the config guards and the worker baseline in `Application`, without behavior changes.
+- feat: add `runtime\RuntimeLogoInterface`, through which a runtime provides the SVG logo that a debugger shows next to its name.
 
 ## 0.6.1 December 26, 2026
 

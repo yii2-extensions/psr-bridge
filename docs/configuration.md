@@ -247,6 +247,26 @@ debugger calls `getDetails()` once per captured request and stores what it retur
 other requests, and give calls to the server a short timeout. A component that the application configures under the ID
 `runtime` replaces the description.
 
+To show the logo of the server in the header of the debugger, also implement `runtime\RuntimeLogoInterface`. Its
+`getLogo()` returns an SVG document in UTF-8 of at most 16 KiB, legible at about 20 pixels on light and dark
+backgrounds:
+
+```php
+use yii2\extensions\psrbridge\runtime\{AbstractRuntime, RuntimeLogoInterface};
+
+final class SocketRuntime extends AbstractRuntime implements RuntimeLogoInterface
+{
+    public function getLogo(): string
+    {
+        return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
+    }
+
+    // getName() and getVersion() as above
+}
+```
+
+A runtime without that interface gets a generic server icon.
+
 ## RBAC with several workers
 
 `yii\rbac\DbManager` can serve stale roles and permissions from its cache when several workers read and change RBAC data
