@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.6.2 Under development
 
+- perf: resolve the request method without cloning the PSR-7 request and skip repeated lookups, reflection and alias restoration per request.
+
 ## 0.6.1 December 26, 2026
 
 - feat: add `runtime\RuntimeInterface`, through which a debugger reads the server, mode, details and statistics of the worker.

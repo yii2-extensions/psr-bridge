@@ -25,6 +25,7 @@ use yii2\extensions\psrbridge\worker\{
     YiiInternals,
 };
 
+use function array_diff_key;
 use function array_intersect_key;
 use function array_keys;
 use function array_shift;
@@ -54,6 +55,17 @@ use function strpbrk;
  */
 class Application extends \yii\web\Application implements RequestHandlerInterface
 {
+    /**
+     * Root aliases Yii derives from the base, vendor and runtime paths.
+     */
+    private const PATH_ALIASES = [
+        '@app' => true,
+        '@bower' => true,
+        '@npm' => true,
+        '@runtime' => true,
+        '@vendor' => true,
+    ];
+
     /**
      * Flushes the logger during {@see finalize()} when set to `true`.
      */
@@ -171,6 +183,12 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Indicates that {@see prepareForRequest()} reached the step that attaches the PSR-7 request being handled.
      */
     private bool $requestAttached = false;
+    /**
+     * Path aliases as {@see preInit()} last left them; `null` until a request after the first restores them.
+     *
+     * @var array<string, mixed>|null
+     */
+    private array|null $restoredAliases = null;
     /**
      * Indicates that {@see prepareForRequest()} isolated the PHP session state for the request being handled.
      */
@@ -345,7 +363,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                         $this->lastResponse = null;
 
                         if ($this->has('errorHandler', true)) {
-                            $this->errorHandler->releaseResponse();
+                            $this->get('errorHandler')->releaseResponse();
                         }
                     }
                 }
@@ -375,7 +393,16 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $component = parent::get($id, $throwException);
 
-        if ($component instanceof Component && $this->isPersistentComponent($id)) {
+        // the exact match is repeated here: most lookups are for request components, and this saves them a call.
+        if (
+            $component instanceof Component
+            && (
+                $this->indexedComponents === $this->persistentComponents
+                    ? isset($this->persistentIds[$id])
+                        || ($this->persistentPatterns !== [] && $this->isPersistentComponent($id))
+                    : $this->isPersistentComponent($id)
+            )
+        ) {
             $this->baselines->capture($component);
         }
 
@@ -518,8 +545,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * The first request runs Yii's preparation, which resolves the paths on disk, registers their aliases, sets the time
      * zone and merges the core components, and keeps the result. Later requests receive that result from
      * {@see reinitializeApplication()} and only restore what a request can change: the path aliases, the vendor and
-     * runtime paths, the time zone, and the base path when it differs. A base path that is removed or points
-     * elsewhere after the first request is therefore not detected; restart the worker after a deployment.
+     * runtime paths, the time zone, and the base path when it differs. The paths and aliases are set again only when
+     * one of them differs from what the previous restoration left. A base path that is removed or points elsewhere
+     * after the first request is therefore not detected; restart the worker after a deployment.
      *
      * Loaded persistent components are kept out of the configuration in both cases: Yii fills every missing core
      * component ID with its default definition, which would replace a loaded persistent core component, such as
@@ -534,6 +562,18 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         if ($this->preparedPaths !== null) {
             $paths = $this->preparedPaths;
+
+            // nothing to restore when no request changed a path or one of its aliases since they were last set.
+            if (
+                array_intersect_key(Yii::$aliases, self::PATH_ALIASES) === $this->restoredAliases
+                && $this->getBasePath() === $paths['basePath']
+                && ($paths['vendorPath'] === null || $this->getVendorPath() === $paths['vendorPath'])
+                && ($paths['runtimePath'] === null || $this->getRuntimePath() === $paths['runtimePath'])
+            ) {
+                $this->setTimeZone($paths['timeZone']);
+
+                return;
+            }
 
             if ($this->getBasePath() === $paths['basePath']) {
                 Yii::setAlias('@app', $paths['basePath']);
@@ -550,6 +590,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             }
 
             $this->setTimeZone($paths['timeZone']);
+
+            $this->restoredAliases = array_intersect_key(Yii::$aliases, self::PATH_ALIASES);
 
             return;
         }
@@ -591,7 +633,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function attachPsrRequest(ServerRequestInterface $request): void
     {
-        $this->request->setPsr7Request($request);
+        $this->get('request')->setPsr7Request($request);
     }
 
     /**
@@ -599,7 +641,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function prepareErrorHandler(): void
     {
-        $this->errorHandler->setResponse($this->response);
+        $this->get('errorHandler')->setResponse($this->get('response'));
     }
 
     /**
@@ -654,20 +696,28 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function reinitializeApplication(): void
     {
-        if ($this->has('session', true) && $this->session->getIsActive()) {
-            $this->session->close();
+        if ($this->has('session', true)) {
+            /** @var \yii\web\Session $session */
+            $session = $this->get('session');
+
+            if ($session->getIsActive()) {
+                $session->close();
+            }
         }
 
         if ($this->has('errorHandler')) {
-            $this->errorHandler->unregister();
+            $this->get('errorHandler')->unregister();
         }
 
-        $registeredIds = array_keys($this->getComponents());
+        $definitions = $this->getComponents();
 
         // remove components registered while handling the previous request, unless a persistent pattern keeps them.
-        foreach ($registeredIds as $id) {
-            if (!$this->isWorkerComponent((string) $id)) {
-                $this->clear((string) $id);
+        // Every ID belongs to the worker until the first request defines the baseline.
+        if ($this->workerComponentIds !== null) {
+            foreach (array_diff_key($definitions, $this->workerComponentIds) as $id => $_) {
+                if (!$this->isPersistentComponent((string) $id)) {
+                    $this->clear((string) $id);
+                }
             }
         }
 
@@ -682,7 +732,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             $this->workerComponentIds = [];
 
             $ids = [
-                ...$registeredIds,
+                ...array_keys($definitions),
                 ...array_keys($this->getComponents()),
             ];
 
@@ -723,7 +773,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function syncSessionIdFromRequestCookies(): void
     {
-        $session = $this->session;
+        /** @var \yii\web\Session $session */
+        $session = $this->get('session');
 
         $session->close();
 
@@ -734,8 +785,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
         $sessionId = '';
 
-        if (isset($this->request->getPsr7Request()->getCookieParams()[$sessionName])) {
-            $cookieValue = $this->request->getCookies()->get($sessionName)->value ?? '';
+        $request = $this->get('request');
+
+        if (isset($request->getPsr7Request()->getCookieParams()[$sessionName])) {
+            $cookieValue = $request->getCookies()->get($sessionName)->value ?? '';
 
             if ($this->isValidSessionId($cookieValue)) {
                 $sessionId = $cookieValue;
@@ -993,23 +1046,6 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Checks whether a component ID belongs to the worker instead of a single request.
-     *
-     * Every ID does until the first request defines the baseline; afterwards only baseline IDs and IDs matching a
-     * persistent component pattern do.
-     *
-     * @param string $id Component ID to check.
-     *
-     * @return bool Whether the component must survive reinitialization.
-     */
-    private function isWorkerComponent(string $id): bool
-    {
-        return $this->workerComponentIds === null
-            || isset($this->workerComponentIds[$id])
-            || $this->isPersistentComponent($id);
-    }
-
-    /**
      * Drops the RBAC managers the previous request left loaded, before the configuration is applied, and keeps their
      * definitions.
      *
@@ -1084,7 +1120,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             $this->state = self::STATE_HANDLING_REQUEST;
 
             /** @var Response $response */
-            $response = $this->handleRequest($this->request);
+            $response = $this->handleRequest($this->get('request'));
 
             $this->state = self::STATE_AFTER_REQUEST;
 

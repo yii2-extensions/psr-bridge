@@ -121,35 +121,11 @@ final class ServerRequestAdapter
      */
     public function getMethod(string $methodParam = '_method'): string
     {
-        $parsedBody = $this->psrRequest->getParsedBody();
-
-        // check for method override in body
-        if (
-            is_array($parsedBody)
-            && isset($parsedBody[$methodParam])
-            && is_string($parsedBody[$methodParam])
-        ) {
-            $methodOverride = strtoupper($parsedBody[$methodParam]);
-
-            if (in_array($methodOverride, ['GET', 'HEAD', 'OPTIONS'], true) === false) {
-                return $methodOverride;
-            }
-        }
-
-        // check for 'X-Http-Method-Override' header
-        if ($this->psrRequest->hasHeader('X-Http-Method-Override')) {
-            $overrideHeader = $this->psrRequest->getHeaderLine('X-Http-Method-Override');
-
-            if ($overrideHeader !== '') {
-                $methodOverride = strtoupper($overrideHeader);
-
-                if (in_array($methodOverride, ['GET', 'HEAD', 'OPTIONS'], true) === false) {
-                    return $methodOverride;
-                }
-            }
-        }
-
-        return $this->psrRequest->getMethod();
+        return $this->resolveMethod(
+            $this->psrRequest->getParsedBody(),
+            $this->psrRequest->getHeaderLine('X-Http-Method-Override'),
+            $methodParam,
+        );
     }
 
     /**
@@ -240,6 +216,46 @@ final class ServerRequestAdapter
         }
 
         return $url;
+    }
+
+    /**
+     * Resolves the HTTP method from a parsed body and an override header value, read from this request or elsewhere.
+     *
+     * The body parameter is checked first, then the header value. An override of `GET`, `HEAD` or `OPTIONS` is
+     * ignored, and so is an empty header value; the method of the PSR-7 request is returned then.
+     *
+     * @param array<mixed>|object|null $parsedBody Parsed body to look for `$methodParam` in.
+     * @param string $headerOverride Value of the `X-Http-Method-Override` header, or `''` when there is none.
+     * @param string $methodParam Name of the HTTP method override parameter to check in the body.
+     *
+     * @return string Resolved HTTP method, in uppercase when it comes from an override.
+     */
+    public function resolveMethod(
+        array|object|null $parsedBody,
+        string $headerOverride,
+        string $methodParam = '_method',
+    ): string {
+        if (
+            is_array($parsedBody)
+            && isset($parsedBody[$methodParam])
+            && is_string($parsedBody[$methodParam])
+        ) {
+            $methodOverride = strtoupper($parsedBody[$methodParam]);
+
+            if (in_array($methodOverride, ['GET', 'HEAD', 'OPTIONS'], true) === false) {
+                return $methodOverride;
+            }
+        }
+
+        if ($headerOverride !== '') {
+            $methodOverride = strtoupper($headerOverride);
+
+            if (in_array($methodOverride, ['GET', 'HEAD', 'OPTIONS'], true) === false) {
+                return $methodOverride;
+            }
+        }
+
+        return $this->psrRequest->getMethod();
     }
 
     /**

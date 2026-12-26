@@ -35,6 +35,19 @@ final class YiiInternals
     ];
 
     /**
+     * Reflected properties built so far, indexed by class name and property name.
+     *
+     * @var array<class-string, array<string, ReflectionProperty>>
+     */
+    private static array $properties = [];
+    /**
+     * Reflected classes built so far, indexed by class name.
+     *
+     * @var array<class-string, ReflectionClass<object>>
+     */
+    private static array $reflections = [];
+
+    /**
      * Reads what an application registered in a container, which has getters for the definitions only.
      *
      * @return array{array<string, mixed>, array<string, array<mixed>>, array<string, object|null>, bool} Definitions,
@@ -68,9 +81,9 @@ final class YiiInternals
     public static function eventTables(Component $component): array
     {
         /** @var array<mixed> $events */
-        $events = (new ReflectionProperty(Component::class, '_events'))->getValue($component);
+        $events = self::property(Component::class, '_events')->getValue($component);
         /** @var array<mixed> $wildcards */
-        $wildcards = (new ReflectionProperty(Component::class, '_eventWildcards'))->getValue($component);
+        $wildcards = self::property(Component::class, '_eventWildcards')->getValue($component);
 
         return [
             $events,
@@ -87,10 +100,10 @@ final class YiiInternals
      */
     public static function resetStaticCounters(): void
     {
-        (new ReflectionClass(BaseDataProvider::class))->setStaticPropertyValue('counter', 0);
-        (new ReflectionClass(Pjax::class))->setStaticPropertyValue('counter', 0);
+        self::reflection(BaseDataProvider::class)->setStaticPropertyValue('counter', 0);
+        self::reflection(Pjax::class)->setStaticPropertyValue('counter', 0);
 
-        $widget = new ReflectionClass(Widget::class);
+        $widget = self::reflection(Widget::class);
 
         $widget->setStaticPropertyValue('counter', 0);
         $widget->setStaticPropertyValue('stack', []);
@@ -108,11 +121,11 @@ final class YiiInternals
     public static function restoreEvents(WeakMap $tables, Component $application): void
     {
         foreach ($tables as $component => [$events, $wildcards]) {
-            (new ReflectionProperty(Component::class, '_events'))->setValue($component, $events);
-            (new ReflectionProperty(Component::class, '_eventWildcards'))->setValue($component, $wildcards);
+            self::property(Component::class, '_events')->setValue($component, $events);
+            self::property(Component::class, '_eventWildcards')->setValue($component, $wildcards);
         }
 
-        (new ReflectionProperty(Component::class, '_behaviors'))->setValue($application, null);
+        self::property(Component::class, '_behaviors')->setValue($application, null);
     }
 
     /**
@@ -123,7 +136,7 @@ final class YiiInternals
     public static function restoreUrlManagerState(UrlManager $urlManager, array $state): void
     {
         foreach ($state as $name => $value) {
-            (new ReflectionProperty(UrlManager::class, $name))->setValue($urlManager, $value);
+            self::property(UrlManager::class, $name)->setValue($urlManager, $value);
         }
     }
 
@@ -137,9 +150,32 @@ final class YiiInternals
         $state = [];
 
         foreach (self::URL_MANAGER_STATE as $name) {
-            $state[$name] = (new ReflectionProperty(UrlManager::class, $name))->getValue($urlManager);
+            $state[$name] = self::property(UrlManager::class, $name)->getValue($urlManager);
         }
 
         return $state;
+    }
+
+    /**
+     * Returns the reflection of a property, built once per worker: the same ones are used for every request.
+     *
+     * @param class-string $class Class that declares the property.
+     * @param string $name Property name.
+     */
+    private static function property(string $class, string $name): ReflectionProperty
+    {
+        return self::$properties[$class][$name] ??= new ReflectionProperty($class, $name);
+    }
+
+    /**
+     * Returns the reflection of a class, built once per worker.
+     *
+     * @param class-string $class Class name.
+     *
+     * @return ReflectionClass<object>
+     */
+    private static function reflection(string $class): ReflectionClass
+    {
+        return self::$reflections[$class] ??= new ReflectionClass($class);
     }
 }

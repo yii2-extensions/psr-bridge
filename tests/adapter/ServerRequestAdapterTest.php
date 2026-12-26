@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use stdClass;
 use yii\base\InvalidConfigException;
 use yii\web\{JsonParser, RequestParserInterface};
+use yii2\extensions\psrbridge\adapter\ServerRequestAdapter;
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\Request;
 use yii2\extensions\psrbridge\tests\provider\RequestProvider;
@@ -348,6 +349,25 @@ final class ServerRequestAdapterTest extends TestCase
         );
     }
 
+    public function testReturnHttpMethodFromAdapterWithBodyAndHeaderOverrides(): void
+    {
+        $adapter = new ServerRequestAdapter(
+            HelperFactory::createRequest('POST', '/test', ['X-Http-Method-Override' => 'DELETE'])
+                ->withParsedBody(['_method' => 'put']),
+        );
+
+        self::assertSame(
+            'PUT',
+            $adapter->getMethod(),
+            'Body override must take precedence over the header.',
+        );
+        self::assertSame(
+            'DELETE',
+            $adapter->getMethod('custom_method'),
+            'Header override must apply when the body lacks the method parameter.',
+        );
+    }
+
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -425,6 +445,26 @@ final class ServerRequestAdapterTest extends TestCase
             'PATCH',
             $request->getMethod(),
             'HTTP method should be overridden by custom method parameter when adapter is set.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReturnHttpMethodWithHeaderOverrideSurroundedByWhitespace(): void
+    {
+        $request = new Request();
+
+        $request->setPsr7Request(
+            HelperFactory::createRequest('POST', '/test'),
+        );
+
+        $request->getHeaders()->set('X-Http-Method-Override', " put\t");
+
+        self::assertSame(
+            'PUT',
+            $request->getMethod(),
+            'Surrounding spaces and tabs must be ignored.',
         );
     }
 

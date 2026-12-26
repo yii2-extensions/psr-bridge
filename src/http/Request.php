@@ -27,6 +27,7 @@ use function mb_substr;
 use function str_starts_with;
 use function strncasecmp;
 use function strtoupper;
+use function trim;
 
 use const UPLOAD_ERR_OK;
 
@@ -253,6 +254,9 @@ class Request extends \yii\web\Request
     /**
      * Returns the HTTP method of the attached request, honoring a body or header method override.
      *
+     * The body parameter named by `methodParam` is read first, then the `X-Http-Method-Override` header. An override
+     * of `GET`, `HEAD` or `OPTIONS` is ignored.
+     *
      * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return string Resolved HTTP method for the current request.
@@ -261,13 +265,14 @@ class Request extends \yii\web\Request
     {
         $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-        $methodOverride = $this->getHeaders()->get('X-Http-Method-Override');
+        $header = $this->getHeaders()->get('X-Http-Method-Override');
 
-        $request = $adapter->psrRequest
-            ->withParsedBody($this->bodyParams ?? $adapter->getParsedBody())
-            ->withHeader('X-Http-Method-Override', is_string($methodOverride) ? $methodOverride : '');
-
-        return (new ServerRequestAdapter($request))->getMethod($this->methodParam);
+        return $adapter->resolveMethod(
+            $this->bodyParams ?? $adapter->getParsedBody(),
+            // trimmed as a PSR-7 message trims a header value.
+            is_string($header) ? trim($header, " \t") : '',
+            $this->methodParam,
+        );
     }
 
     /**
