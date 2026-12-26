@@ -117,7 +117,11 @@ final class ApplicationWorkerStatsTest extends TestCase
             'Peak of the current request must be read.',
         );
 
-        self::assertSame(33_554_432, strlen($block), 'Block must stay allocated until here.');
+        self::assertSame(
+            33_554_432,
+            strlen($block),
+            'Block must stay allocated until here.',
+        );
 
         unset($block);
 
@@ -128,6 +132,42 @@ final class ApplicationWorkerStatsTest extends TestCase
             $usage,
             $app->getWorkerStats()['memoryPeak'] ?? null,
             'Peak of an earlier request must be kept.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testPeakCoversMemoryUsedBetweenRequests(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'on beforeRequest' => static function (): void {
+                    memory_reset_peak_usage();
+                },
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->finalize();
+
+        $block = str_repeat('x', 33_554_432);
+        $usage = memory_get_usage();
+
+        self::assertSame(
+            33_554_432,
+            strlen($block),
+            'Block must stay allocated until here.',
+        );
+
+        unset($block);
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertGreaterThanOrEqual(
+            $usage,
+            $app->getWorkerStats()['memoryPeak'] ?? null,
+            'Peak must be read before the application resets it.',
         );
     }
 
@@ -145,6 +185,9 @@ final class ApplicationWorkerStatsTest extends TestCase
                 ],
             ],
         );
+
+        // an earlier test can leave a higher peak, which would satisfy the assertion without the sampling.
+        memory_reset_peak_usage();
 
         $app->handle(HelperFactory::createRequest('GET', 'site/index'));
 
@@ -259,7 +302,10 @@ final class ApplicationWorkerStatsTest extends TestCase
 
         $app = ApplicationFactory::stateless(
             [
-                'persistentComponents' => [3 => 'db', 7 => 'redis*'],
+                'persistentComponents' => [
+                    3 => 'db',
+                    7 => 'redis*',
+                ],
                 'resetters' => [
                     'tenant' => static fn(): null => null,
                     'locale' => static fn(): null => null,

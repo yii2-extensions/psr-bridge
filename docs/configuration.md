@@ -192,11 +192,16 @@ handles its first request, then:
 | `requests`             | Requests handled, the current one and failed ones included                                        |
 | `startedAt`            | Unix timestamp, as a `float`, of the moment the application was created                           |
 | `memoryBaseline`       | Bytes in use when the application was created                                                     |
-| `memoryPeak`           | Highest number of bytes in use since then, also when `memory_reset_peak_usage()` runs per request |
+| `memoryPeak`           | Highest number of bytes seen in use since then, at the sampling points described below            |
 | `memoryLimit`          | Allocated bytes at which `clean()` asks for a recycle; missing when the memory limit is unlimited |
 | `gcInterval`           | Requests between two forced collections of reference cycles                                       |
 | `persistentComponents` | The configured component IDs and patterns                                                         |
 | `resetters`            | Number of configured resetters                                                                    |
+
+The bridge samples the peak PHP reports when a request starts, before the resetters run and when the statistics are
+read, so a resetter that calls `memory_reset_peak_usage()` does not lower `memoryPeak`. A peak that application code
+erases with that function during a request, before the next sampling point, is not seen. Recycling is not affected: it
+compares the memory in use, not the peak.
 
 A metrics action can return them:
 

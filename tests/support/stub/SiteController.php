@@ -209,6 +209,16 @@ final class SiteController extends Controller
     }
 
     /**
+     * @return array{code: mixed}
+     */
+    public function actionGetcaptchacode(): array
+    {
+        $this->response->format = Response::FORMAT_JSON;
+
+        return ['code' => Yii::$app->session->get('__captcha/site/captcha')];
+    }
+
+    /**
      * @return Cookie[]
      */
     public function actionGetcookies(): array
