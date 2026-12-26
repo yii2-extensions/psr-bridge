@@ -26,6 +26,7 @@ use yii2\extensions\psrbridge\worker\{
 };
 
 use function array_diff_key;
+use function array_flip;
 use function array_intersect_key;
 use function array_keys;
 use function array_shift;
@@ -206,9 +207,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private readonly WorkerUsage $usage;
     /**
-     * Component IDs that belong to the worker: registered before the first request or defined by the config.
+     * Component IDs that belong to the worker, as keys: registered before the first request or defined by the config.
      *
-     * @var array<string, true>|null
+     * @var array<array-key, int>|null
      */
     private array|null $workerComponentIds = null;
 
@@ -393,17 +394,17 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $component = parent::get($id, $throwException);
 
-        // the exact match is repeated here: most lookups are for request components, and this saves them a call.
-        if (
-            $component instanceof Component
-            && (
-                $this->indexedComponents === $this->persistentComponents
-                    ? isset($this->persistentIds[$id])
-                        || ($this->persistentPatterns !== [] && $this->isPersistentComponent($id))
-                    : $this->isPersistentComponent($id)
-            )
-        ) {
-            $this->baselines->capture($component);
+        if ($component instanceof Component) {
+            // the exact match is repeated here: most lookups are for request components, and this saves them a call.
+            if ($this->indexedComponents === $this->persistentComponents && $this->persistentPatterns === []) {
+                $persistent = isset($this->persistentIds[$id]);
+            } else {
+                $persistent = $this->isPersistentComponent($id);
+            }
+
+            if ($persistent) {
+                $this->baselines->capture($component);
+            }
         }
 
         return $component;
@@ -607,8 +608,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         ];
 
         // Yii always defines the core components at this point, so the list is never missing.
-        if (isset($config['components']) && is_array($config['components'])) {
-            $config['components'] = $this->withoutLoadedPersistentComponents($config['components']);
+        $components = $config['components'] ?? [];
+
+        if (is_array($components)) {
+            $config['components'] = $this->withoutLoadedPersistentComponents($components);
         }
     }
 
@@ -705,12 +708,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             $this->get('errorHandler')->unregister();
         }
 
-        $definitions = $this->getComponents();
-
         // remove components registered while handling the previous request, unless a persistent pattern keeps them.
         // Every ID belongs to the worker until the first request defines the baseline.
         if ($this->workerComponentIds !== null) {
-            foreach (array_diff_key($definitions, $this->workerComponentIds) as $id => $_) {
+            foreach (array_diff_key($this->getComponents(), $this->workerComponentIds) as $id => $_) {
                 if (!$this->isPersistentComponent((string) $id)) {
                     $this->clear((string) $id);
                 }
@@ -723,18 +724,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         // @phpstan-ignore-next-line
         parent::__construct($this->buildReinitializationConfig());
 
-        // the first request defines the worker baseline: components registered before it and those of the config.
+        // the first request defines the worker baseline: the components registered once the configuration is applied,
+        // which are those of the configuration and those registered before the request.
         if ($this->workerComponentIds === null) {
-            $this->workerComponentIds = [];
-
-            $ids = [
-                ...array_keys($definitions),
-                ...array_keys($this->getComponents()),
-            ];
-
-            foreach ($ids as $id) {
-                $this->workerComponentIds[(string) $id] = true;
-            }
+            $this->workerComponentIds = array_flip(array_keys($this->getComponents()));
         }
     }
 
@@ -892,8 +885,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             return $config;
         }
 
-        if (isset($config['components']) && is_array($config['components'])) {
-            $config['components'] = $this->withoutLoadedPersistentComponents($config['components']);
+        // the prepared configuration always holds the component list: Yii defined the core components in it.
+        $components = $config['components'] ?? [];
+
+        if (is_array($components)) {
+            $config['components'] = $this->withoutLoadedPersistentComponents($components);
         }
 
         return $config;
