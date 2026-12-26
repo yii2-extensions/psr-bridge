@@ -46,7 +46,9 @@ final class AbstractRuntimeTest extends TestCase
 
         $runtime->register();
 
-        foreach ([1, 2] as $requests) {
+        $requestCounts = [1, 2];
+
+        foreach ($requestCounts as $requests) {
             $app->handle(HelperFactory::createRequest('GET', 'site/index'));
             $app->finalize();
 

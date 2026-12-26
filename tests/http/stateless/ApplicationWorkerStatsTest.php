@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\{Group, TestWith};
 use yii\base\{InvalidCallException, InvalidConfigException};
 use yii\web\Application as WebApplication;
 use yii2\extensions\psrbridge\http\Application;
+use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_diff_key;
@@ -39,7 +40,13 @@ final class ApplicationWorkerStatsTest extends TestCase
             $counts[] = $app->getWorkerStats()['requests'] ?? null;
         };
 
-        foreach (['site/index', 'site/missing-action', 'site/index'] as $route) {
+        $routes = [
+            'site/index',
+            'site/missing-action',
+            'site/index',
+        ];
+
+        foreach ($routes as $route) {
             $app->handle(HelperFactory::createRequest('GET', $route));
             $app->finalize();
             $app->clean();
@@ -127,6 +134,106 @@ final class ApplicationWorkerStatsTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testPeakNeverDecreasesWhenResetterResetsIt(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'resetters' => [
+                    static function (): void {
+                        memory_reset_peak_usage();
+                    },
+                ],
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $block = str_repeat('x', 33_554_432);
+        $usage = memory_get_usage();
+
+        self::assertSame(
+            33_554_432,
+            strlen($block),
+            'Block must stay allocated until here.',
+        );
+
+        unset($block);
+
+        $app->finalize();
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertGreaterThanOrEqual(
+            $usage,
+            $app->getWorkerStats()['memoryPeak'] ?? null,
+            'Peak must be read before the resetters run.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReportedPeakIsKeptAfterReset(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $block = str_repeat('x', 33_554_432);
+
+        self::assertSame(
+            33_554_432,
+            strlen($block),
+            'Block must stay allocated until here.',
+        );
+
+        $reported = $app->getWorkerStats()['memoryPeak'] ?? 0;
+
+        unset($block);
+        memory_reset_peak_usage();
+
+        self::assertSame(
+            $reported,
+            $app->getWorkerStats()['memoryPeak'] ?? null,
+            'A reported peak must not decrease later.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testReportedThresholdIsWhereRecyclingStarts(): void
+    {
+        $app = ApplicationFactory::stateless();
+
+        // 90% of this limit is 16777216.8 bytes.
+        $app->setMemoryLimit(18_641_352);
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $threshold = $app->getWorkerStats()['memoryLimit'] ?? 0;
+
+        MockerFunctions::setMemoryUsage($threshold - 1);
+
+        $before = $app->clean();
+
+        MockerFunctions::setMemoryUsage($threshold);
+
+        $at = $app->clean();
+
+        MockerFunctions::setMemoryUsage(null);
+
+        self::assertFalse(
+            $before,
+            'One byte below the threshold must keep the worker.',
+        );
+        self::assertTrue(
+            $at,
+            'The threshold must recycle the worker.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     #[TestWith([-1, 1])]
     #[TestWith([1, 1])]
     #[TestWith([25, 25])]
@@ -153,7 +260,10 @@ final class ApplicationWorkerStatsTest extends TestCase
         $app = ApplicationFactory::stateless(
             [
                 'persistentComponents' => [3 => 'db', 7 => 'redis*'],
-                'resetters' => ['tenant' => static fn(): null => null, 'locale' => static fn(): null => null],
+                'resetters' => [
+                    'tenant' => static fn(): null => null,
+                    'locale' => static fn(): null => null,
+                ],
             ],
         );
 
@@ -168,9 +278,12 @@ final class ApplicationWorkerStatsTest extends TestCase
             [
                 'requests' => 1,
                 'gcInterval' => 10,
-                'persistentComponents' => ['db', 'redis*'],
+                'persistentComponents' => [
+                    'db',
+                    'redis*',
+                ],
                 'resetters' => 2,
-                'memoryLimit' => 120_795_955,
+                'memoryLimit' => 120_795_956,
             ],
             array_diff_key($stats, array_flip(['startedAt', 'memoryBaseline', 'memoryPeak'])),
             'Settings of the application must be reported, with 90% of the memory limit.',

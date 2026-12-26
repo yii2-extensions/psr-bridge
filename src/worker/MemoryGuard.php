@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\worker;
 
+use function ceil;
 use function gc_collect_cycles;
 use function ini_get;
 use function sscanf;
@@ -91,7 +92,7 @@ final class MemoryGuard
     }
 
     /**
-     * Returns the allocated memory at which {@see clean()} asks for a recycle.
+     * Returns the lowest allocated memory, in whole bytes, at which {@see clean()} asks for a recycle.
      *
      * @return int|null Threshold in bytes, or `null` when the limit is unlimited.
      */
@@ -99,7 +100,7 @@ final class MemoryGuard
     {
         $limit = $this->getMemoryLimit();
 
-        return $limit === PHP_INT_MAX ? null : (int) ($limit * self::RECYCLE_RATIO);
+        return $limit === PHP_INT_MAX ? null : (int) ceil($limit * self::RECYCLE_RATIO);
     }
 
     /**

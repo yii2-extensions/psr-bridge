@@ -330,6 +330,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                         [
                             fn(): null => $this->lastResponse?->closeStream(),
                             $this->rollBackOpenTransactions(...),
+                            // a resetter can reset the peak memory PHP reports.
+                            $this->usage->recordPeak(...),
                             ...$this->resetters,
                             $this->baselines->restoreEvents(...),
                         ],

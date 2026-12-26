@@ -18,7 +18,7 @@ final class WorkerUsage
      */
     private readonly int $memoryBaseline;
     /**
-     * Highest peak read at the start of a request, in bytes.
+     * Highest peak read so far, in bytes.
      */
     private int $memoryPeak = 0;
     /**
@@ -45,7 +45,8 @@ final class WorkerUsage
     public function countRequest(): void
     {
         $this->requests++;
-        $this->memoryPeak = $this->readMemoryPeak();
+
+        $this->recordPeak();
     }
 
     /**
@@ -64,17 +65,17 @@ final class WorkerUsage
             'requests' => $this->requests,
             'startedAt' => $this->startedAt,
             'memoryBaseline' => $this->memoryBaseline,
-            'memoryPeak' => $this->readMemoryPeak(),
+            'memoryPeak' => $this->recordPeak(),
         ];
     }
 
     /**
-     * Returns the highest of the kept peak and the one PHP reports now.
+     * Keeps the peak PHP reports when it is the highest so far; call it before code that can reset the peak.
      *
      * @return int Peak memory of the worker in bytes.
      */
-    private function readMemoryPeak(): int
+    public function recordPeak(): int
     {
-        return max($this->memoryPeak, memory_get_peak_usage());
+        return $this->memoryPeak = max($this->memoryPeak, memory_get_peak_usage());
     }
 }
