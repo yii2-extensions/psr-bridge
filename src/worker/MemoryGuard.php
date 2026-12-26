@@ -9,6 +9,8 @@ use function ini_get;
 use function sscanf;
 use function strtoupper;
 
+use const PHP_INT_MAX;
+
 /**
  * Decides when a worker collects reference cycles and when its memory usage asks for a recycle.
  *
@@ -21,6 +23,10 @@ final class MemoryGuard
      * Growth of allocated memory, in bytes, that makes {@see clean()} collect before the interval is reached.
      */
     private const GC_MEMORY_GROWTH = 8_388_608;
+    /**
+     * Share of the memory limit that allocated memory reaches when the worker asks for a recycle.
+     */
+    private const RECYCLE_RATIO = 0.9;
 
     /**
      * Counts {@see clean()} calls since the last forced collection of reference cycles.
@@ -64,7 +70,7 @@ final class MemoryGuard
 
         // read inline: this runs after every request, and a cached limit needs no recalculation.
         // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= ($this->memoryLimit ?? $this->getMemoryLimit()) * 0.9;
+        return memory_get_usage(true) >= ($this->memoryLimit ?? $this->getMemoryLimit()) * self::RECYCLE_RATIO;
         // @codeCoverageIgnoreEnd
     }
 
@@ -82,6 +88,18 @@ final class MemoryGuard
         }
 
         return $this->memoryLimit;
+    }
+
+    /**
+     * Returns the allocated memory at which {@see clean()} asks for a recycle.
+     *
+     * @return int|null Threshold in bytes, or `null` when the limit is unlimited.
+     */
+    public function getRecycleThreshold(): int|null
+    {
+        $limit = $this->getMemoryLimit();
+
+        return $limit === PHP_INT_MAX ? null : (int) ($limit * self::RECYCLE_RATIO);
     }
 
     /**
@@ -108,7 +126,7 @@ final class MemoryGuard
     private function isMemoryThresholdReached(): bool
     {
         // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= $this->getMemoryLimit() * 0.9;
+        return memory_get_usage(true) >= $this->getMemoryLimit() * self::RECYCLE_RATIO;
         // @codeCoverageIgnoreEnd
     }
 

@@ -13,6 +13,8 @@ use yii\di\NotInstantiableException;
 final class ParameterDefault
 {
     /**
+     * Stores the parameter and optional class to resolve before evaluating its default.
+     *
      * @param ReflectionParameter $parameter Parameter that declares the default value.
      * @param string|null $class Class the container is asked for before the default applies, if any.
      */

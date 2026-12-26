@@ -14,6 +14,8 @@ use yii\di\NotInstantiableException;
 final class EntryNotFoundException extends NotInstantiableException implements NotFoundExceptionInterface
 {
     /**
+     * Reports an unresolved container entry and preserves the underlying error, if any.
+     *
      * @param string $id Requested entry ID.
      * @param string $message Reason the ID cannot be resolved.
      * @param Throwable|null $previous Error raised while looking for the class.

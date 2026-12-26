@@ -228,12 +228,17 @@ final class ServerRequest implements ServerRequestInterface
         return $request;
     }
 
+    /**
+     * Returns the named attribute, or the default if the attribute does not exist.
+     */
     public function getAttribute(string $name, $default = null): mixed
     {
         return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
     }
 
     /**
+     * Returns the request attributes.
+     *
      * @return array<mixed> Attributes by name.
      */
     public function getAttributes(): array
@@ -252,6 +257,8 @@ final class ServerRequest implements ServerRequestInterface
     }
 
     /**
+     * Returns the request cookies.
+     *
      * @return array<mixed> Cookies by name.
      */
     public function getCookieParams(): array
@@ -259,11 +266,17 @@ final class ServerRequest implements ServerRequestInterface
         return $this->cookieParams;
     }
 
+    /**
+     * Returns the values of a header by case-insensitive name, or an empty array if it is missing.
+     */
     public function getHeader(string $name): array
     {
         return $this->headers[$this->headerNames[strtolower($name)] ?? ''] ?? [];
     }
 
+    /**
+     * Returns the comma-separated values of a header by case-insensitive name.
+     */
     public function getHeaderLine(string $name): string
     {
         return implode(',', $this->getHeader($name));
@@ -279,12 +292,17 @@ final class ServerRequest implements ServerRequestInterface
         return $this->headers;
     }
 
+    /**
+     * Returns the HTTP request method in its original letter case.
+     */
     public function getMethod(): string
     {
         return $this->method;
     }
 
     /**
+     * Returns the parsed request body.
+     *
      * @return array<mixed>|object|null Parsed body, or `null` when the body was not parsed.
      */
     public function getParsedBody(): array|object|null
@@ -292,12 +310,17 @@ final class ServerRequest implements ServerRequestInterface
         return $this->parsedBody;
     }
 
+    /**
+     * Returns the HTTP protocol version without an `HTTP/` prefix.
+     */
     public function getProtocolVersion(): string
     {
         return $this->protocolVersion;
     }
 
     /**
+     * Returns the request query parameters.
+     *
      * @return array<mixed> Query parameters by name.
      */
     public function getQueryParams(): array
@@ -325,6 +348,8 @@ final class ServerRequest implements ServerRequestInterface
     }
 
     /**
+     * Returns the server parameters supplied when creating the request.
+     *
      * @return array<mixed> Server parameters by name.
      */
     public function getServerParams(): array
@@ -333,6 +358,8 @@ final class ServerRequest implements ServerRequestInterface
     }
 
     /**
+     * Returns the tree of uploaded files.
+     *
      * @return array<mixed> Tree of {@see UploadedFileInterface} instances.
      */
     public function getUploadedFiles(): array
@@ -354,6 +381,9 @@ final class ServerRequest implements ServerRequestInterface
         return $this->uri;
     }
 
+    /**
+     * Checks whether the request contains a header by case-insensitive name.
+     */
     public function hasHeader(string $name): bool
     {
         return isset($this->headerNames[strtolower($name)]);
@@ -378,6 +408,9 @@ final class ServerRequest implements ServerRequestInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with the named attribute set to the given value.
+     */
     public function withAttribute(string $name, $value): self
     {
         $new = clone $this;
@@ -387,6 +420,9 @@ final class ServerRequest implements ServerRequestInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with the body stream, or this instance when the stream is unchanged.
+     */
     public function withBody(StreamInterface $body): self
     {
         if ($body === $this->body) {
@@ -401,6 +437,8 @@ final class ServerRequest implements ServerRequestInterface
     }
 
     /**
+     * Returns a copy with the cookie parameters replaced.
+     *
      * @param array<mixed> $cookies Cookies by name.
      */
     public function withCookieParams(array $cookies): self
@@ -455,6 +493,9 @@ final class ServerRequest implements ServerRequestInterface
         return $new;
     }
 
+    /**
+     * Returns a copy without the named request attribute.
+     */
     public function withoutAttribute(string $name): self
     {
         $new = clone $this;
@@ -464,6 +505,9 @@ final class ServerRequest implements ServerRequestInterface
         return $new;
     }
 
+    /**
+     * Returns a copy without the header identified by its case-insensitive name.
+     */
     public function withoutHeader(string $name): self
     {
         $key = strtolower($name);
@@ -524,6 +568,8 @@ final class ServerRequest implements ServerRequestInterface
     }
 
     /**
+     * Returns a copy with the query parameters replaced; the URI does not change.
+     *
      * @param array<mixed> $query Query parameters by name; the URI does not change.
      */
     public function withQueryParams(array $query): self

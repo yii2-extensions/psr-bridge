@@ -182,6 +182,66 @@ ten more requests. To collect after every request:
 $config['gcInterval'] = 1;
 ```
 
+### Worker statistics
+
+`Application::getWorkerStats()` describes the worker that serves the request. It returns `[]` until the application
+handles its first request, then:
+
+| Key                    | Value                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `requests`             | Requests handled, the current one and failed ones included                                        |
+| `startedAt`            | Unix timestamp, as a `float`, of the moment the application was created                           |
+| `memoryBaseline`       | Bytes in use when the application was created                                                     |
+| `memoryPeak`           | Highest number of bytes in use since then, also when `memory_reset_peak_usage()` runs per request |
+| `memoryLimit`          | Allocated bytes at which `clean()` asks for a recycle; missing when the memory limit is unlimited |
+| `gcInterval`           | Requests between two forced collections of reference cycles                                       |
+| `persistentComponents` | The configured component IDs and patterns                                                         |
+| `resetters`            | Number of configured resetters                                                                    |
+
+A metrics action can return them:
+
+```php
+return $this->asJson(Yii::$app->getWorkerStats());
+```
+
+The bridge application does not know whether its server reuses it. When a server creates one application per request,
+these statistics describe a worker that handled one request; the runtime described below tells both cases apart.
+
+### Runtime description
+
+`runtime\RuntimeInterface` describes the server that runs the application: `getName()`, `getVersion()`, `isWorker()`,
+`getWorkerStats()` and `getDetails()`, with sections and tables that only that server knows. The runners of
+`yii2-extensions/franken-php`, `yii2-extensions/road-runner` and `yii2-extensions/rapira` register their implementation
+as the `runtime` application component. The Runtime panel of
+[`yii2-extensions/debug`](https://github.com/yii2-extensions/debug) reads it there, without further configuration.
+
+For a worker loop of your own, extend `runtime\AbstractRuntime`, which supplies the statistics, and register an instance
+before the first request:
+
+```php
+use yii2\extensions\psrbridge\runtime\AbstractRuntime;
+
+final class SocketRuntime extends AbstractRuntime
+{
+    public function getName(): string
+    {
+        return 'Socket server';
+    }
+
+    public function getVersion(): string|null
+    {
+        return null;
+    }
+}
+
+(new SocketRuntime($app))->register();
+```
+
+Override `isWorker()` when the server can also create one application per request, and `getDetails()` to add data. The
+debugger calls `getDetails()` once per captured request and stores what it returns: leave out credentials and data of
+other requests, and give calls to the server a short timeout. A component that the application configures under the ID
+`runtime` replaces the description.
+
 ## RBAC with several workers
 
 `yii\rbac\DbManager` can serve stale roles and permissions from its cache when several workers read and change RBAC data

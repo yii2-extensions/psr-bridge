@@ -57,6 +57,8 @@ final class ClassMetadata
     private readonly array $positions;
 
     /**
+     * Reflects a class and records the constructor parameters and their defaults.
+     *
      * @param string $class Class name.
      *
      * @throws EntryNotFoundException when the class does not exist.
