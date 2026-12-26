@@ -564,34 +564,30 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             $paths = $this->preparedPaths;
 
             // nothing to restore when no request changed a path or one of its aliases since they were last set.
-            if (
-                array_intersect_key(Yii::$aliases, self::PATH_ALIASES) === $this->restoredAliases
+            $unchanged = array_intersect_key(Yii::$aliases, self::PATH_ALIASES) === $this->restoredAliases
                 && $this->getBasePath() === $paths['basePath']
                 && ($paths['vendorPath'] === null || $this->getVendorPath() === $paths['vendorPath'])
-                && ($paths['runtimePath'] === null || $this->getRuntimePath() === $paths['runtimePath'])
-            ) {
-                $this->setTimeZone($paths['timeZone']);
+                && ($paths['runtimePath'] === null || $this->getRuntimePath() === $paths['runtimePath']);
 
-                return;
-            }
+            if (!$unchanged) {
+                if ($this->getBasePath() === $paths['basePath']) {
+                    Yii::setAlias('@app', $paths['basePath']);
+                } else {
+                    $this->setBasePath($paths['basePath']);
+                }
 
-            if ($this->getBasePath() === $paths['basePath']) {
-                Yii::setAlias('@app', $paths['basePath']);
-            } else {
-                $this->setBasePath($paths['basePath']);
-            }
+                if ($paths['vendorPath'] !== null) {
+                    $this->setVendorPath($paths['vendorPath']);
+                }
 
-            if ($paths['vendorPath'] !== null) {
-                $this->setVendorPath($paths['vendorPath']);
-            }
+                if ($paths['runtimePath'] !== null) {
+                    $this->setRuntimePath($paths['runtimePath']);
+                }
 
-            if ($paths['runtimePath'] !== null) {
-                $this->setRuntimePath($paths['runtimePath']);
+                $this->restoredAliases = array_intersect_key(Yii::$aliases, self::PATH_ALIASES);
             }
 
             $this->setTimeZone($paths['timeZone']);
-
-            $this->restoredAliases = array_intersect_key(Yii::$aliases, self::PATH_ALIASES);
 
             return;
         }
