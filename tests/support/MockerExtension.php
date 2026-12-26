@@ -11,6 +11,10 @@ use PHPUnit\TextUI\Configuration\Configuration;
 use Xepozz\InternalMocker\{Mocker, MockerState};
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 
+use function dirname;
+use function getmypid;
+use function unlink;
+
 /**
  * PHPUnit extension that registers internal-function mocks for test execution.
  */
@@ -131,8 +135,18 @@ final class MockerExtension implements Extension
             ],
         ];
 
-        $mocker = new Mocker(stubPath: __DIR__ . '/internal-mocker-stubs.php');
-        $mocker->load($mocks);
+        // one file per process, inside the project: the default one is shared, and a process running in parallel, as
+        // under mutation testing, can read it while another one is writing it.
+        $path = dirname(__DIR__, 2) . '/runtime/.phpunit.cache/function-mocks-' . getmypid() . '.php';
+
+        $mocker = new Mocker($path, __DIR__ . '/internal-mocker-stubs.php');
+
+        try {
+            $mocker->load($mocks);
+        } finally {
+            // the file is loaded once per process and written again by every later call.
+            unlink($path);
+        }
 
         MockerState::saveState();
     }

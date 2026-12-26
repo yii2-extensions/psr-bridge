@@ -12,7 +12,7 @@ use yii\helpers\ArrayHelper;
 use yii\log\FileTarget;
 use yii\web\{IdentityInterface, JsonParser};
 use yii2\extensions\psrbridge\http\{Application, Request};
-use yii2\extensions\psrbridge\tests\support\stub\{ApplicationRest, Identity};
+use yii2\extensions\psrbridge\tests\support\stub\{ApplicationPathSpy, ApplicationRest, Identity};
 
 /**
  * Creates Yii application instances used by tests.
@@ -22,6 +22,25 @@ final class ApplicationFactory
     private const BASE_PATH = __DIR__ . '/../..';
 
     private const COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
+
+    /**
+     * Creates a test {@see Application} instance that records the calls that set its vendor and runtime paths.
+     *
+     * @param array<string, mixed> $override Application configuration overrides.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     *
+     * @return ApplicationPathSpy<IdentityInterface> Configured test application instance.
+     */
+    public static function pathSpy(array $override = []): ApplicationPathSpy
+    {
+        $config = ArrayHelper::merge(
+            self::commonBase(),
+            $override,
+        );
+
+        return new ApplicationPathSpy($config);
+    }
 
     /**
      * Creates a REST-focused test {@see Application} instance.

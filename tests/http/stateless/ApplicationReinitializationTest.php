@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
+use Closure;
 use PHPForge\Support\ReflectionHelper;
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use ReflectionClass;
 use ReflectionException;
 use stdClass;
@@ -15,9 +16,12 @@ use yii\data\{ArrayDataProvider, Pagination, Sort};
 use yii\helpers\ArrayHelper;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\http\Application;
+use yii2\extensions\psrbridge\tests\provider\PathRestorationProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
 
+use function array_flip;
+use function array_intersect_key;
 use function array_slice;
 use function array_unique;
 use function count;
@@ -28,6 +32,8 @@ use function is_countable;
 
 /**
  * Unit tests for the {@see Application} class reinitialization behavior in stateless mode.
+ *
+ * {@see PathRestorationProvider} for test case data providers.
  */
 #[Group('http')]
 final class ApplicationReinitializationTest extends TestCase
@@ -141,6 +147,39 @@ final class ApplicationReinitializationTest extends TestCase
                 "Yii::\$app should remain consistent after request #{$i}.",
             );
         }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    public function testPersistentComponentAddedToListWithPatternsRestoresItsEventHandlers(): void
+    {
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'mailer' => ['class' => Component::class],
+                ],
+            ],
+        );
+
+        $app->persistentComponents = ['queue*'];
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        // the list changes during the request; the component is loaded before anything else reads the list.
+        $app->persistentComponents = ['queue*', 'mailer'];
+
+        /** @var Component $mailer */
+        $mailer = $app->get('mailer');
+
+        $mailer->on('ping', static fn(): null => null);
+
+        $app->finalize();
+
+        self::assertFalse(
+            $mailer->hasEventHandlers('ping'),
+            'Handler attached during the request must be removed.',
+        );
     }
 
     /**
@@ -839,6 +878,141 @@ final class ApplicationReinitializationTest extends TestCase
         } finally {
             date_default_timezone_set($timeZone);
         }
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[DataProviderExternal(PathRestorationProvider::class, 'aliases')]
+    public function testReinitializationRestoresPathAliasChangedAfterPathsSettled(string $alias): void
+    {
+        $basePath = dirname(__DIR__, 3);
+
+        $app = ApplicationFactory::stateless(
+            [
+                'vendorPath' => "{$basePath}/vendor",
+                'runtimePath' => "{$basePath}/runtime",
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $expected = Yii::getAlias($alias);
+
+        // alias an action changes for the current visitor only; the paths stay as configured.
+        Yii::setAlias($alias, '/changed');
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $expected,
+            Yii::getAlias($alias),
+            'Alias must point to its path again.',
+        );
+
+        $app->finalize();
+    }
+
+    /**
+     * @param Closure(\yii\base\Application): string $read Reads the path.
+     * @param Closure(\yii\base\Application, string): void $change Sets the path.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[DataProviderExternal(PathRestorationProvider::class, 'paths')]
+    public function testReinitializationRestoresPathChangedWhileAliasesStay(Closure $read, Closure $change): void
+    {
+        $basePath = dirname(__DIR__, 3);
+
+        $app = ApplicationFactory::stateless(
+            [
+                'vendorPath' => "{$basePath}/vendor",
+                'runtimePath' => "{$basePath}/runtime",
+            ],
+        );
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $aliases = Yii::$aliases;
+        $expected = $read($app);
+
+        // path an action changes for the current visitor only, with the aliases put back as they were.
+        $change($app, __DIR__);
+
+        Yii::$aliases = $aliases;
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $expected,
+            $read($app),
+            'Path must be the configured one again.',
+        );
+
+        $app->finalize();
+    }
+
+    /**
+     * @param list<string> $configured Names of the configured paths, in the order Yii sets them.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[DataProviderExternal(PathRestorationProvider::class, 'configuredPaths')]
+    public function testReinitializationSetsConfiguredPathsAgainOnlyAfterChange(array $configured): void
+    {
+        $basePath = dirname(__DIR__, 3);
+
+        $paths = [
+            'vendorPath' => "{$basePath}/vendor",
+            'runtimePath' => "{$basePath}/runtime",
+        ];
+
+        $app = ApplicationFactory::pathSpy(array_intersect_key($paths, array_flip($configured)));
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->finalize();
+
+        $app->pathCalls = [];
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            [],
+            $app->pathCalls,
+            'Unchanged paths must not be set again.',
+        );
+
+        // alias an action changes for the current visitor only.
+        Yii::setAlias('@app', '/changed');
+
+        $app->finalize();
+
+        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        self::assertSame(
+            $configured,
+            $app->pathCalls,
+            'Configured paths must be set again after a change.',
+        );
+
+        $app->finalize();
     }
 
     /**
