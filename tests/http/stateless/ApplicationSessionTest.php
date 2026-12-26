@@ -487,6 +487,47 @@ final class ApplicationSessionTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
+    public function testErrorAfterSessionStartKeepsSessionOfCurrentRequest(): void
+    {
+        $sessionName = $this->sessionName();
+
+        $app = ApplicationFactory::stateless(
+            [
+                'on beforeRequest' => static function (): void {
+                    Yii::$app->session->set('visitor', 'current');
+                },
+            ],
+        );
+
+        $response = $app->handle(HelperFactory::createRequest('GET', 'site/trigger-exception'));
+
+        $sessionId = $app->session->getId();
+
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            'Action failure must be rendered as a server error.',
+        );
+        self::assertNotSame(
+            '',
+            $sessionId,
+            "Session 'ID' created before the failure must be kept.",
+        );
+        self::assertSame(
+            'current',
+            $_SESSION['visitor'] ?? null,
+            'Session data written before the failure must be kept.',
+        );
+        self::assertStringContainsString(
+            "{$sessionName}={$sessionId}",
+            $response->getHeaderLine('Set-Cookie'),
+            'Error response must carry the cookie of the session created before the failure.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
     public function testErrorWithUnreadableRequestCookiesClearsSessionIdOfPreviousVisitor(): void
     {
         $sessionName = $this->sessionName();
