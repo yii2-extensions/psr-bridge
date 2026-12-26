@@ -31,6 +31,8 @@ final class RequestScopedSingletons
     private readonly array $definitions;
 
     /**
+     * Records singleton definitions from the application configuration.
+     *
      * @param array<mixed> $config Application configuration, read for its `container.singletons` definitions.
      */
     public function __construct(array $config)

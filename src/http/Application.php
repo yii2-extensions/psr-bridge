@@ -21,16 +21,20 @@ use yii2\extensions\psrbridge\worker\{
     MemoryGuard,
     OpenTransactions,
     RequestScopedSingletons,
+    WorkerUsage,
     YiiInternals,
 };
 
 use function array_intersect_key;
 use function array_keys;
 use function array_shift;
+use function array_values;
+use function count;
 use function fnmatch;
 use function get_debug_type;
 use function is_array;
 use function is_string;
+use function max;
 use function preg_match;
 use function strpbrk;
 
@@ -180,6 +184,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     private bool $tainted = false;
     /**
+     * Requests handled, start time and memory of the worker.
+     */
+    private readonly WorkerUsage $usage;
+    /**
      * Component IDs that belong to the worker: registered before the first request or defined by the config.
      *
      * @var array<string, true>|null
@@ -197,6 +205,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     {
         $this->localeBaseline = new LocaleBaseline();
         $this->memoryGuard = new MemoryGuard();
+        $this->usage = new WorkerUsage();
         $this->baselines = new ComponentBaselines($this);
         $this->singletons = new RequestScopedSingletons($config);
 
@@ -321,6 +330,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
                         [
                             fn(): null => $this->lastResponse?->closeStream(),
                             $this->rollBackOpenTransactions(...),
+                            // a resetter can reset the peak memory PHP reports.
+                            $this->usage->recordPeak(...),
                             ...$this->resetters,
                             $this->baselines->restoreEvents(...),
                         ],
@@ -382,6 +393,51 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
+     * Returns the statistics of the worker, for a debugger or a metrics endpoint.
+     *
+     * Every request that {@see handle()} accepted counts, a failed one included. The bridge cannot tell a worker from
+     * a runtime that builds the application for a single request, which reads as a worker on its first request.
+     *
+     * `memoryBaseline` and `memoryPeak` are memory in use; the peak covers the whole life of the worker, also when the
+     * application calls `memory_reset_peak_usage()` before each request. `memoryLimit` is the allocated memory at which
+     * {@see clean()} asks for a recycle, and is missing when the limit is unlimited.
+     *
+     * @return array{}|array{
+     *   requests: int,
+     *   startedAt: float,
+     *   memoryBaseline: int,
+     *   memoryPeak: int,
+     *   memoryLimit?: int,
+     *   gcInterval: int,
+     *   persistentComponents: list<string>,
+     *   resetters: int,
+     * } Statistics, with memory in bytes and `startedAt` as a Unix timestamp; `[]` before the first request.
+     */
+    public function getWorkerStats(): array
+    {
+        $usage = $this->usage->read();
+
+        if ($usage === null) {
+            return [];
+        }
+
+        $stats = [
+            ...$usage,
+            'gcInterval' => max(1, $this->gcInterval),
+            'persistentComponents' => array_values($this->persistentComponents),
+            'resetters' => count($this->resetters),
+        ];
+
+        $recycleThreshold = $this->memoryGuard->getRecycleThreshold();
+
+        if ($recycleThreshold !== null) {
+            $stats['memoryLimit'] = $recycleThreshold;
+        }
+
+        return $stats;
+    }
+
+    /**
      * Handles a PSR-7 request and returns the prepared response before emission.
      *
      * The runtime must emit this response and call {@see finalize()}. Application and request state are
@@ -421,6 +477,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
         }
 
         $this->handling = true;
+
+        $this->usage->countRequest();
 
         try {
             return $this->terminate($this->runRequest($request));

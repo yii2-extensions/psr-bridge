@@ -17,6 +17,8 @@ use Psr\Http\Message\{StreamInterface, UploadedFileInterface};
 final class FullPathUploadedFile implements UploadedFileInterface
 {
     /**
+     * Wraps an uploaded file and preserves the path reported by PHP.
+     *
      * @param UploadedFileInterface $file Uploaded file to delegate to.
      * @param string $fullPath Path submitted by the browser, as PHP reports it in `full_path`.
      */
@@ -25,16 +27,25 @@ final class FullPathUploadedFile implements UploadedFileInterface
         private readonly string $fullPath,
     ) {}
 
+    /**
+     * Returns the client-provided filename of the wrapped upload.
+     */
     public function getClientFilename(): string|null
     {
         return $this->file->getClientFilename();
     }
 
+    /**
+     * Returns the client-provided media type of the wrapped upload.
+     */
     public function getClientMediaType(): string|null
     {
         return $this->file->getClientMediaType();
     }
 
+    /**
+     * Returns the PHP upload error code of the wrapped file.
+     */
     public function getError(): int
     {
         return $this->file->getError();
@@ -48,16 +59,25 @@ final class FullPathUploadedFile implements UploadedFileInterface
         return $this->fullPath;
     }
 
+    /**
+     * Returns the size of the wrapped file in bytes, or `null` if unknown.
+     */
     public function getSize(): int|null
     {
         return $this->file->getSize();
     }
 
+    /**
+     * Returns the stream of the wrapped file.
+     */
     public function getStream(): StreamInterface
     {
         return $this->file->getStream();
     }
 
+    /**
+     * Moves the wrapped file to the target path.
+     */
     public function moveTo(string $targetPath): void
     {
         $this->file->moveTo($targetPath);

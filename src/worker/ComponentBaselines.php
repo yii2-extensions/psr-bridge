@@ -31,6 +31,8 @@ final class ComponentBaselines
     private WeakMap|null $urlManagers = null;
 
     /**
+     * Initializes the application's empty event-handler baseline.
+     *
      * @param Component $application Application, which starts every request without event handlers.
      */
     public function __construct(Component $application)

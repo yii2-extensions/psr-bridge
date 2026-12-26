@@ -87,6 +87,9 @@ class DbManager extends \yii\rbac\DbManager
         return parent::checkAccess($userId, $permissionName, $params);
     }
 
+    /**
+     * Returns the user's roles using the cache policy for the current transaction and cache version.
+     */
     #[Override]
     public function getRolesByUser($userId)
     {

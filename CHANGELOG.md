@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.6.1 Under development
 
+- feat: add `runtime\RuntimeInterface`, through which a debugger reads the server, mode, details and statistics of the worker.
+
 ## 0.6.0 December 23, 2026
 
 - perf: keep `string` response bodies in an in-memory `ContentStream` and match exact `persistentComponents` IDs without `fnmatch()`.

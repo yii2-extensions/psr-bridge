@@ -9,12 +9,15 @@ use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\helpers\Json;
+use yii\web\IdentityInterface;
+use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\SessionBootstrap;
 
 use function array_filter;
 use function array_key_exists;
 use function explode;
+use function ord;
 use function preg_quote;
 use function session_id;
 use function session_name;
@@ -226,21 +229,19 @@ final class ApplicationSessionTest extends TestCase
             "Captcha response should contain 'hash1' key for second user.",
         );
 
-        $hash1 = $captchaData1['hash1'] ?? null;
-        $hash2 = $captchaData2['hash1'] ?? null;
+        // two random codes can share a hash, so isolation is asserted on the code each session stores.
+        $storedCodeA = $this->storedCaptchaCode($app, $sessionName, 'user-a-session');
+        $storedCodeB = $this->storedCaptchaCode($app, $sessionName, 'user-b-session');
 
-        self::assertNotNull(
-            $hash1,
-            "First captcha response 'hash1' should not be 'null'.",
+        self::assertSame(
+            $captchaData1['hash1'] ?? null,
+            self::captchaHash($storedCodeA),
+            "Session of the first user must still hold the code of its own 'hash1' after the second user refreshed.",
         );
-        self::assertNotNull(
-            $hash2,
-            "Second captcha response 'hash1' should not be 'null'.",
-        );
-        self::assertNotSame(
-            $hash1,
-            $hash2,
-            "Captcha 'hash1' for first user should not match 'hash1' for second user, ensuring session isolation.",
+        self::assertSame(
+            $captchaData2['hash1'] ?? null,
+            self::captchaHash($storedCodeB),
+            "Session of the second user must hold the code of its own 'hash1'.",
         );
 
         // also test that we can get the actual captcha image
@@ -1274,6 +1275,20 @@ final class ApplicationSessionTest extends TestCase
     }
 
     /**
+     * Calculates the validation hash `CaptchaAction` sends to the client for a code.
+     */
+    private static function captchaHash(string $code): int
+    {
+        $hash = 0;
+
+        for ($position = strlen($code) - 1; $position >= 0; --$position) {
+            $hash += ord($code[$position]) << $position;
+        }
+
+        return $hash;
+    }
+
+    /**
      * Builds a `GET` request for the route, carrying cookies only in the PSR-7 request (`$_COOKIE` stays empty, as
      * under RoadRunner), so PHP's native session cookie handling cannot supply the session `ID`.
      *
@@ -1326,5 +1341,33 @@ final class ApplicationSessionTest extends TestCase
         }
 
         return $sessionName;
+    }
+
+    /**
+     * Reads the captcha code stored in the session of one visitor.
+     *
+     * @param Application<IdentityInterface> $app Application handling the request.
+     *
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    private function storedCaptchaCode(Application $app, string $sessionName, string $sessionId): string
+    {
+        $request = $this->createRequest('site/getcaptchacode', [$sessionName => $sessionId]);
+
+        $data = Json::decode($app->handle($request)->getBody()->getContents());
+
+        self::assertIsArray(
+            $data,
+            "Response of 'site/getcaptchacode' should be an array after decoding JSON.",
+        );
+
+        $code = $data['code'] ?? null;
+
+        self::assertIsString(
+            $code,
+            "Session '{$sessionId}' should store a captcha code.",
+        );
+
+        return $code;
     }
 }

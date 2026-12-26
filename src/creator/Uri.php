@@ -168,6 +168,9 @@ final class Uri implements UriInterface
         return $uri;
     }
 
+    /**
+     * Returns the authority with user information and non-default port, or an empty string without a host.
+     */
     public function getAuthority(): string
     {
         if ($this->host === '') {
@@ -181,11 +184,17 @@ final class Uri implements UriInterface
             . ($port === null ? '' : ":{$port}");
     }
 
+    /**
+     * Returns the percent-encoded fragment without its leading `#`.
+     */
     public function getFragment(): string
     {
         return $this->fragment;
     }
 
+    /**
+     * Returns the normalized lowercase host.
+     */
     public function getHost(): string
     {
         return $this->host;
@@ -211,21 +220,33 @@ final class Uri implements UriInterface
         return $this->port === (self::DEFAULT_PORTS[$this->scheme] ?? null) ? null : $this->port;
     }
 
+    /**
+     * Returns the percent-encoded query without its leading `?`.
+     */
     public function getQuery(): string
     {
         return $this->query;
     }
 
+    /**
+     * Returns the normalized lowercase scheme.
+     */
     public function getScheme(): string
     {
         return $this->scheme;
     }
 
+    /**
+     * Returns the percent-encoded user information, including a password when one was supplied.
+     */
     public function getUserInfo(): string
     {
         return $this->userInfo;
     }
 
+    /**
+     * Returns a copy with the normalized fragment; an empty string removes it.
+     */
     public function withFragment(string $fragment): self
     {
         $new = clone $this;
@@ -235,6 +256,9 @@ final class Uri implements UriInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with the lowercase host.
+     */
     public function withHost(string $host): self
     {
         $new = clone $this;
@@ -244,6 +268,9 @@ final class Uri implements UriInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with the path percent-encoded as needed.
+     */
     public function withPath(string $path): self
     {
         $new = clone $this;
@@ -271,6 +298,9 @@ final class Uri implements UriInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with the normalized query; an empty string removes it.
+     */
     public function withQuery(string $query): self
     {
         $new = clone $this;
@@ -298,6 +328,9 @@ final class Uri implements UriInterface
         return $new;
     }
 
+    /**
+     * Returns a copy with encoded user information; an empty user name removes it.
+     */
     public function withUserInfo(string $user, string|null $password = null): self
     {
         $new = clone $this;
