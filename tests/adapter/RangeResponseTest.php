@@ -100,7 +100,7 @@ final class RangeResponseTest extends TestCase
             ->willReturnCallback(
                 static function (int $offset, int $whence) use ($native): void {
                     $native->seek($offset, $whence);
-                }
+                },
             );
         $stream
             ->method('tell')->willReturnCallback($native->tell(...));
@@ -122,7 +122,7 @@ final class RangeResponseTest extends TestCase
                     $reads++;
 
                     return $native->read($length);
-                }
+                },
             );
 
         $factory = $this->createMock(StreamFactoryInterface::class);
@@ -185,7 +185,7 @@ final class RangeResponseTest extends TestCase
 
                     self::assertIsResource(
                         $handle,
-                        'Fixture stream must be readable.'
+                        'Fixture stream must be readable.',
                     );
 
                     $response->sendStreamAsFile($handle, 'fixture.txt');

@@ -319,7 +319,7 @@ final class WorkerBoundaryTest extends TestCase
                 $response->cookies->remove(Yii::$app->session->getName());
 
                 return $response;
-            }
+            },
         );
 
         $response = $app->handle(request());
@@ -372,7 +372,7 @@ final class WorkerBoundaryTest extends TestCase
                         },
                     ],
                 ],
-            ]
+            ],
         );
 
         for ($i = 0; $i < 2; ++$i) {
@@ -461,7 +461,7 @@ final class WorkerBoundaryTest extends TestCase
                         'discardExistingOutput' => false,
                     ],
                 ],
-            ]
+            ],
         );
 
         $response = $app->handle(request()->withHeader('Range', 'bytes=0-2')->withHeader('X-Fail', '1'));
@@ -470,7 +470,7 @@ final class WorkerBoundaryTest extends TestCase
             Response::EVENT_AFTER_SEND,
             static function () use (&$afterSend): void {
                 ++$afterSend;
-            }
+            },
         );
 
         self::assertSame(
@@ -553,7 +553,7 @@ final class WorkerBoundaryTest extends TestCase
                 ++$created;
 
                 return new ErrorHandler();
-            }
+            },
         );
 
         $app->finalize();
@@ -620,7 +620,7 @@ final class WorkerBoundaryTest extends TestCase
                 ++$created;
 
                 return new Session();
-            }
+            },
         );
 
         $app->handle(request());
@@ -672,7 +672,7 @@ final class WorkerBoundaryTest extends TestCase
                     'probe',
                     static function () use (&$calls): void {
                         ++$calls;
-                    }
+                    },
                 );
 
                 $sender->fire();
@@ -682,7 +682,7 @@ final class WorkerBoundaryTest extends TestCase
             [
                 'persistentComponents' => ['probe'],
                 'components' => ['probe' => ['class' => $class]],
-            ]
+            ],
         );
         $app->handle(request());
         $app->finalize();
@@ -716,11 +716,11 @@ final class WorkerBoundaryTest extends TestCase
                         ++$created;
 
                         return new Session();
-                    }
+                    },
                 );
 
                 return new Response(['format' => Response::FORMAT_RAW]);
-            }
+            },
         );
 
         $app->handle(request());
@@ -892,7 +892,7 @@ final class WorkerBoundaryTest extends TestCase
                 ++$created;
 
                 return new Session();
-            }
+            },
         );
 
         new Response(['charset' => 'UTF-8'])->getPsr7Response();

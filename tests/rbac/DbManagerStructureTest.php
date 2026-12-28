@@ -120,7 +120,7 @@ final class DbManagerStructureTest extends TestCase
         $db->createCommand(
             <<<SQL
             SELECT COUNT(*) FROM auth_item
-            SQL
+            SQL,
         )->queryScalar();
 
         $this->createManager()->removeChild(

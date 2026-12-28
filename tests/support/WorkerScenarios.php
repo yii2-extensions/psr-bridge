@@ -155,7 +155,7 @@ function run(string $scenario): array
                         },
                     ],
                 ],
-            ]
+            ],
         );
 
         for ($i = 0; $i < 4; $i++) {
@@ -358,7 +358,7 @@ function run(string $scenario): array
                         'probe',
                         static function () use (&$temporary): void {
                             $temporary++;
-                        }
+                        },
                     );
                 }
 
@@ -408,7 +408,7 @@ function run(string $scenario): array
                 return [
                     'alive' => count(array_filter($refs, static fn(WeakReference $ref): bool => $ref->get() !== null)),
                 ];
-            }
+            },
         );
         $psr = $app->handle(request());
 
@@ -424,7 +424,7 @@ function run(string $scenario): array
                 Yii::$app->response->cookies->add(new Cookie(['name' => 'before-error', 'value' => 'kept']));
 
                 throw new ForbiddenHttpException('denied');
-            }
+            },
         );
         $psr = $app->handle(request());
 
@@ -509,9 +509,9 @@ function run(string $scenario): array
             request()
                 ->withUri(
                     new Uri(
-                        $scenario === 'https-current' ? 'https://example.test/' : 'http://example.test/'
-                    )
-                )
+                        $scenario === 'https-current' ? 'https://example.test/' : 'http://example.test/',
+                    ),
+                ),
         );
 
         return ['secure' => $bound->getIsSecureConnection()];
@@ -546,7 +546,7 @@ function run(string $scenario): array
                 $GLOBALS['download-process'] = $process;
 
                 return $response->sendStreamAsFile($pipes[1], 'pipe.txt', ['fileSize' => 6]);
-            }
+            },
         );
 
         $psr = $app->handle(request());

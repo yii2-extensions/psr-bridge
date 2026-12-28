@@ -1694,7 +1694,7 @@ final class RequestTest extends TestCase
                 HelperFactory::createRequest(
                     'POST',
                     '/api/items?page=2',
-                    ['Content-Type' => 'application/json']
+                    ['Content-Type' => 'application/json'],
                 )->withBody($body),
             );
         } catch (BadRequestHttpException $e) {

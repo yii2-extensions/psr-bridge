@@ -179,7 +179,7 @@ final class RequestBoundaryTest extends TestCase
             new ServerRequest(
                 headers: ['X-Http-Method-Override' => 'DELETE'],
                 method: 'POST',
-                uri: 'http://example.test/'
+                uri: 'http://example.test/',
             ),
         );
 

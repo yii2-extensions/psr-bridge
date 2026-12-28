@@ -42,7 +42,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
                         'charset' => 'UTF-8',
                     ],
                 ],
-            ]
+            ],
         );
 
         $handler = Yii::$app->errorHandler;

@@ -119,7 +119,7 @@ final class AdapterBoundaryTest extends TestCase
                     0,
                     $severity,
                 );
-            }
+            },
         );
 
         try {
@@ -204,7 +204,7 @@ final class AdapterBoundaryTest extends TestCase
                     0,
                     $severity,
                 );
-            }
+            },
         );
 
         try {

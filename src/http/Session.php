@@ -37,7 +37,7 @@ class Session extends \yii\web\Session
             register_shutdown_function(
                 static function (): void {
                     self::$shutdownSession->get()?->close();
-                }
+                },
             );
 
             self::$shutdownRegistered = true;
