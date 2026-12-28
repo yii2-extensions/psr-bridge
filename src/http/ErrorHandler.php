@@ -152,7 +152,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
         set_exception_handler(
             function (Throwable $exception): void {
                 $this->handleException($exception);
-            }
+            },
         );
         set_error_handler([$this, 'handleError']);
 
@@ -170,7 +170,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
             register_shutdown_function(
                 static function (): void {
                     self::$shutdownHandler->get()?->handleFatalError();
-                }
+                },
             );
 
             self::$shutdownRegistered = true;

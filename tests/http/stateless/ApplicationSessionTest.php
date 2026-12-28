@@ -11,8 +11,8 @@ use yii\base\InvalidConfigException;
 use yii\helpers\Json;
 use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\SessionBootstrap;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
 use function array_key_exists;

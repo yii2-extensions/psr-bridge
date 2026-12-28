@@ -23,7 +23,7 @@ use function is_scalar;
  * Reads the class once. Holds no object the container built and no argument of a call, so one instance serves every
  * request.
  */
-final class ClassMetadata
+final readonly class ClassMetadata
 {
     /**
      * Value of each constructor parameter when a call gives none: a constant default, `null` when there is no default,
@@ -31,30 +31,30 @@ final class ClassMetadata
      *
      * @var list<mixed>
      */
-    public readonly array $defaults;
+    public array $defaults;
     /**
      * Indicates that the class is a `yii\base\Configurable`, which receives its property values in the constructor.
      */
-    public readonly bool $isConfigurable;
+    public bool $isConfigurable;
     /**
      * Indicates that the class can be instantiated: not an interface, abstract, nor with a non-public constructor.
      */
-    public readonly bool $isInstantiable;
+    public bool $isInstantiable;
     /**
      * @var ReflectionClass<object> Class described by the metadata.
      */
-    public readonly ReflectionClass $reflection;
+    public ReflectionClass $reflection;
     /**
      * Indicates that `$config = []` is the only constructor parameter of an instantiable `yii\base\Configurable`, as in
      * most Yii classes.
      */
-    public readonly bool $takesOnlyConfig;
+    public bool $takesOnlyConfig;
     /**
      * Position of each constructor parameter, indexed by name.
      *
      * @var array<string, int>
      */
-    private readonly array $positions;
+    private array $positions;
 
     /**
      * Reflects a class and records the constructor parameters and their defaults.

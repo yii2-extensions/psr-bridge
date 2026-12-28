@@ -24,11 +24,15 @@ construction; application bootstrap runs for each request.
 ## Container
 
 When the application is created, the bridge replaces Yii's container in `Yii::$container` with `di\Container`. It
-accepts the same definitions and builds the same objects with less work for each one. Entries registered before carry
-over. A subclass of `yii\di\Container` that the application installed itself is never replaced.
+accepts the same definitions and reuses constructor metadata across requests. Existing entries carry over. A subclass of
+`yii\di\Container` that the application installed itself is never replaced.
 
-It also implements `Psr\Container\ContainerInterface`. As in Yii, `has()` returns `true` for registered entries only,
-while `get()` also creates a class that is not registered: register the classes a PSR-11 library looks up with `has()`.
+It also implements `Psr\Container\ContainerInterface`. Yii uses `has()` to decide which action parameters to inject, so
+it reports registered entries only. For an unregistered concrete class, `has()` can return `false` even though `get()`
+can construct it. Register each class a PSR-11 consumer looks up to avoid this difference from the PSR-11 contract.
+
+Pass the ID positionally, as in `$container->get(OrderService::class)`. Yii names this parameter `$class` in `get()` and
+`has()`, while the PSR-11 interface names it `$id`.
 
 Code that kept a reference to `Yii::$container` before the application was created still holds the replaced container.
 To keep Yii's container:
@@ -36,6 +40,85 @@ To keep Yii's container:
 ```php
 $config['replaceContainer'] = false;
 ```
+
+### Lazy services
+
+Both the bridge and Yii's original container accept `di\Lazy` definitions. Choose how to create each service based on
+who builds it and when the caller needs its state.
+
+| When to use it                                                                             | Definition                    | What happens                                                                |
+| ------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------- |
+| Every action needs the service, it has no stored state, or setup must fail during `get()`. | Ordinary class or factory     | Yii builds the service during lookup.                                       |
+| You control the public constructor and want to keep the same object identity.              | Ghost with `Lazy::ghost(...)` | The callback supplies arguments for the constructor on the injected object. |
+| A factory or named constructor creates the object, even with a private constructor.        | Proxy with `Lazy::proxy(...)` | The callback returns a separate instance that holds the state.              |
+
+#### Ghost for a request's language
+
+An action may receive the locale without needing to translate anything. The first read of `$locale->language` selects
+the language and initializes the injected instance. A ghost also works when a constructor registers `$this` as a
+`WeakMap` key and the caller must look up that same key.
+
+```php
+use yii2\extensions\psrbridge\di\Lazy;
+
+final readonly class RequestLocale
+{
+    public function __construct(public string $language) {}
+}
+
+$config['container']['singletons'][RequestLocale::class] = Lazy::ghost(
+    RequestLocale::class,
+    static fn(): array => [Yii::$app->request->getPreferredLanguage(['en', 'es'])],
+);
+$config['requestScopedSingletons'][] = RequestLocale::class;
+```
+
+Return all required constructor arguments, including any Yii configuration array. Existing definitions using
+`new Lazy($class, $arguments)` with a closure create the same kind of ghost.
+
+#### Proxy for a file opened by a PSR-17 factory
+
+A shop can display a return window without opening the policy file. With the [HttpSoft factories](#factories) and
+`RequestLocale` above, this definition opens the translation only when the stream needs its state. Use a fresh stream
+per lookup so each reader has its own position.
+
+```php
+use HttpSoft\Message\Stream;
+use Psr\Http\Message\StreamInterface;
+use yii\di\Container as YiiContainer;
+
+$config['container']['definitions']['shop.returns.text'] = Lazy::proxy(
+    Stream::class,
+    static function (YiiContainer $di): StreamInterface {
+        $language = $di->get(RequestLocale::class)->language;
+        $file = $language === 'es' ? 'returns-es.txt' : 'returns-en.txt';
+
+        return $di->get(StreamFactoryInterface::class)->createStreamFromFile(__DIR__ . '/' . $file);
+    },
+);
+```
+
+Pass the concrete class produced by the factory. The factory must return a compatible, non-lazy object.
+`$proxy === $instance` is always `false` for the proxy and the factory result. Avoid resolving the proxy's own ID inside
+its factory. See the
+[shop controller example](https://github.com/yii2-extensions/psr-bridge#dependency-injection-di-container) for the
+summary, language and full policy responses.
+
+#### Initialization and worker lifetime
+
+Both strategies use [PHP lazy objects](https://www.php.net/manual/en/language.oop5.lazy-objects.php). Choose a concrete
+user-defined class with at least one stored instance property and no internal ancestor. Reading or writing stored state
+triggers initialization. Calling a method that never touches state can leave the service uninitialized. If
+initialization throws, the error reaches the caller at that point and PHP retries on the next access.
+
+Both callbacks receive the usual Yii factory arguments `($container, $params, $config)`. Yii resolves references in
+`$params` during lookup. Resolve dependencies inside the callback to defer their creation.
+
+Use `container.definitions` for a fresh object per lookup. A pending object holds the container, parameters and
+configuration until it initializes or is discarded. A singleton keeps its state until replaced. For visitor data, list
+its ID in [`requestScopedSingletons`](#worker-state) as above and first access the state after the PSR-7 request is
+attached. Keep request objects out of the callback's captured variables and never store a request-scoped object in a
+worker-wide service.
 
 ## Browser cookies and lazy sessions
 
@@ -148,9 +231,11 @@ $config['container']['singletons'][Greeter::class] = Greeter::class;
 $config['requestScopedSingletons'] = [Greeter::class];
 ```
 
-Every listed ID must be defined in `container.singletons` as a class, a configuration array or a closure; a missing ID
-or a prebuilt instance raises `InvalidConfigException`. An object that kept a reference to the previous instance still
-holds it.
+Every listed ID must be defined in `container.singletons` as a class, a configuration array or a callable factory such
+as [`Lazy`](#lazy-services). A missing ID or a prebuilt instance raises `InvalidConfigException`. An object that kept a
+reference to the previous instance still holds it. Lazy initialization changes when the constructor runs. It does not
+shorten a singleton's lifetime. The container replaces a scoped singleton when the next request starts. Unreachable
+reference cycles may survive until the next collection by `clean()`.
 
 Two limits apply. Listing an ID that is an alias of another singleton does not create that other singleton again,
 because the container caches it under its own ID; list both IDs. A listed singleton can be resolved before the PSR-7
@@ -181,6 +266,11 @@ ten more requests. To collect after every request:
 ```php
 $config['gcInterval'] = 1;
 ```
+
+`$app->memoryLimit` gives the worker's effective limit in bytes. A positive assignment overrides the cached value
+without changing PHP's `memory_limit`. Assign `0` to read the PHP setting again on the next lookup. Code that uses
+`worker\MemoryGuard` directly can read `$guard->memoryLimit` and change it through `setMemoryLimit()`. The `memoryLimit`
+entry in the worker statistics below reports the recycle threshold at 90% of that limit.
 
 ### Worker statistics
 
@@ -239,7 +329,7 @@ final class SocketRuntime extends AbstractRuntime
     }
 }
 
-(new SocketRuntime($app))->register();
+new SocketRuntime($app)->register();
 ```
 
 Override `isWorker()` when the server can also create one application per request, and `getDetails()` to add data. The

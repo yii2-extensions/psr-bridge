@@ -7,13 +7,15 @@ parameters:
 
     level: max
 
-    phpVersion: 80300
+    phpVersion: 80400
 
     stubFiles:
         - tests/support/phpstan/Request.stub
 
     paths:
+        - benchmarks
         - src
+        - tally.php
         - tests
 
     tmpDir: %currentWorkingDirectory%/runtime

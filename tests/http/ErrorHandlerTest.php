@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http;
 
 use PHPForge\Support\ReflectionHelper;
-use PHPUnit\Framework\Attributes\{Group, RequiresPhpExtension};
+use PHPUnit\Framework\Attributes\{Group, PreserveGlobalState, RunInSeparateProcess};
 use ReflectionException;
 use RuntimeException;
 use Throwable;
@@ -26,13 +26,14 @@ use function str_repeat;
 #[Group('http')]
 final class ErrorHandlerTest extends TestCase
 {
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testClearOutputCleansAllBuffersInNonTestEnvironment(): void
     {
         $initialLevel = ob_get_level();
 
         try {
-            @runkit_constant_redefine('YII_ENV_TEST', false);
+            define('yii2\\extensions\\psrbridge\\http\\YII_ENV_TEST', false);
 
             $errorHandler = new ErrorHandler();
 
@@ -65,8 +66,6 @@ final class ErrorHandlerTest extends TestCase
             while (ob_get_level() < $initialLevel) {
                 ob_start();
             }
-
-            @runkit_constant_redefine('YII_ENV_TEST', true);
         }
     }
 
@@ -510,95 +509,89 @@ final class ErrorHandlerTest extends TestCase
         );
     }
 
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testRawErrorResponseHidesNonUserExceptionDetailsWhenDebugDisabled(): void
     {
-        @\runkit_constant_redefine('YII_DEBUG', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_DEBUG', false);
 
-        try {
-            $errorHandler = new ErrorHandler();
+        $errorHandler = new ErrorHandler();
 
-            $errorHandler->discardExistingOutput = false;
+        $errorHandler->discardExistingOutput = false;
 
-            $response = new Response(['charset' => 'UTF-8', 'format' => Response::FORMAT_RAW]);
+        $response = new Response(['charset' => 'UTF-8', 'format' => Response::FORMAT_RAW]);
 
-            $errorHandler->setResponse($response);
+        $errorHandler->setResponse($response);
 
-            $exception = new RuntimeException('SECRET_DSN=mysql://user:pass@db/internal');
+        $exception = new RuntimeException('SECRET_DSN=mysql://user:pass@db/internal');
 
-            $response = $errorHandler->handleException($exception);
+        $response = $errorHandler->handleException($exception);
 
-            self::assertSame(
-                Response::FORMAT_RAW,
-                $response->format,
-                'RAW format must be preserved.',
-            );
-            self::assertSame(
-                500,
-                $response->getStatusCode(),
-                'Status must be `500`.',
-            );
-            self::assertSame(
-                'An internal server error occurred.',
-                $response->data,
-                'Generic message must replace the exception body.',
-            );
-            self::assertStringNotContainsString(
-                'SECRET_DSN',
-                $response->data,
-                'Exception message must not leak.',
-            );
-            self::assertStringNotContainsString(
-                __FILE__,
-                $response->data,
-                'File path must not leak.',
-            );
-            self::assertStringNotContainsString(
-                'Stack trace:',
-                $response->data,
-                'Stack trace must not leak.',
-            );
-        } finally {
-            @\runkit_constant_redefine('YII_DEBUG', true);
-        }
+        self::assertSame(
+            Response::FORMAT_RAW,
+            $response->format,
+            'RAW format must be preserved.',
+        );
+        self::assertSame(
+            500,
+            $response->getStatusCode(),
+            "Status must be '500'.",
+        );
+        self::assertSame(
+            'An internal server error occurred.',
+            $response->data,
+            'Generic message must replace the exception body.',
+        );
+        self::assertStringNotContainsString(
+            'SECRET_DSN',
+            $response->data,
+            'Exception message must not leak.',
+        );
+        self::assertStringNotContainsString(
+            __FILE__,
+            $response->data,
+            'File path must not leak.',
+        );
+        self::assertStringNotContainsString(
+            'Stack trace:',
+            $response->data,
+            'Stack trace must not leak.',
+        );
     }
 
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testRawErrorResponseReturnsUserExceptionMessageWhenDebugDisabled(): void
     {
-        @\runkit_constant_redefine('YII_DEBUG', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_DEBUG', false);
 
-        try {
-            $errorHandler = new ErrorHandler();
+        $errorHandler = new ErrorHandler();
 
-            $errorHandler->discardExistingOutput = false;
+        $errorHandler->discardExistingOutput = false;
 
-            $response = new Response(['charset' => 'UTF-8', 'format' => Response::FORMAT_RAW]);
+        $response = new Response(['charset' => 'UTF-8', 'format' => Response::FORMAT_RAW]);
 
-            $errorHandler->setResponse($response);
+        $errorHandler->setResponse($response);
 
-            $exception = new UserException('Invalid request parameters.');
+        $exception = new UserException('Invalid request parameters.');
 
-            $response = $errorHandler->handleException($exception);
+        $response = $errorHandler->handleException($exception);
 
-            self::assertSame(
-                Response::FORMAT_RAW,
-                $response->format,
-                'RAW format must be preserved.',
-            );
-            self::assertSame(
-                'Invalid request parameters.',
-                $response->data,
-                'User exception message must be returned verbatim.',
-            );
-            self::assertStringNotContainsString(
-                'Stack trace:',
-                $response->data,
-                'Stack trace must not leak.',
-            );
-        } finally {
-            @\runkit_constant_redefine('YII_DEBUG', true);
-        }
+        self::assertSame(
+            Response::FORMAT_RAW,
+            $response->format,
+            'RAW format must be preserved.',
+        );
+        self::assertSame(
+            'Invalid request parameters.',
+            $response->data,
+            'User exception message must be returned verbatim.',
+        );
+        self::assertStringNotContainsString(
+            'Stack trace:',
+            $response->data,
+            'Stack trace must not leak.',
+        );
     }
 
     public function testResponseDataIsNotEmpty(): void

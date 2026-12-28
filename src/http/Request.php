@@ -235,7 +235,9 @@ class Request extends \yii\web\Request
             return strcasecmp($proto, 'https') === 0;
         }
 
-        /** @var array<string, list<string>> $protocolHeaders */
+        /**
+         * @var array<string, list<string>> $protocolHeaders
+         */
         $protocolHeaders = $this->secureProtocolHeaders;
 
         foreach ($protocolHeaders as $header => $values) {
@@ -512,7 +514,9 @@ class Request extends \yii\web\Request
     {
         $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-        /** @var array{0: string, 1: array<string, mixed>}|false $result*/
+        /**
+         * @var array{0: string, 1: array<string, mixed>}|false $result
+         */
         $result = Yii::$app->getUrlManager()->parseRequest($this);
 
         if ($result !== false) {

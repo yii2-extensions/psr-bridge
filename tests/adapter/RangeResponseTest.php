@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\adapter;
 
-use PHPUnit\Framework\Attributes\{Group, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use Psr\Http\Message\{ResponseInterface, StreamFactoryInterface, StreamInterface};
 use Yii;
 use yii\base\{InvalidConfigException, Security};
@@ -13,8 +13,9 @@ use yii2\extensions\psrbridge\adapter\ResponseAdapter;
 use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\{Request, Response};
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+use yii2\extensions\psrbridge\tests\provider\RangeProvider;
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function fclose;
 use function fopen;
@@ -30,6 +31,8 @@ use const PHP_INT_MAX;
 
 /**
  * Regression tests for Yii download preparation, PSR-7 conversion, and SAPI emission.
+ *
+ * {@see RangeProvider} for test case data providers.
  */
 #[Group('adapter')]
 #[Group('emitter')]
@@ -45,7 +48,13 @@ final class RangeResponseTest extends TestCase
         );
 
         $response = new Response(['charset' => 'UTF-8']);
-        $response->stream = [$handle, '0001', (string) PHP_INT_MAX];
+
+        $response->stream = [
+            $handle,
+            '0001',
+            (string) PHP_INT_MAX,
+        ];
+
         $psr = $this->adapt($response);
 
         try {
@@ -91,7 +100,7 @@ final class RangeResponseTest extends TestCase
             ->willReturnCallback(
                 static function (int $offset, int $whence) use ($native): void {
                     $native->seek($offset, $whence);
-                }
+                },
             );
         $stream
             ->method('tell')->willReturnCallback($native->tell(...));
@@ -113,7 +122,7 @@ final class RangeResponseTest extends TestCase
                     $reads++;
 
                     return $native->read($length);
-                }
+                },
             );
 
         $factory = $this->createMock(StreamFactoryInterface::class);
@@ -149,16 +158,7 @@ final class RangeResponseTest extends TestCase
         }
     }
 
-    #[TestWith(['GET', null, '0123456789abcdef', 200, ''])]
-    #[TestWith(['GET', 'bytes=3-8', '345678', 206, 'bytes 3-8/16'])]
-    #[TestWith(['GET', 'bytes=3-', '3456789abcdef', 206, 'bytes 3-15/16'])]
-    #[TestWith(['GET', 'bytes=-6', 'abcdef', 206, 'bytes 10-15/16'])]
-    #[TestWith(['GET', 'bytes=0-15', '0123456789abcdef', 200, ''])]
-    #[TestWith(['GET', 'bytes=003-008', '345678', 206, 'bytes 003-008/16'])]
-    #[TestWith(['GET', 'bytes=000-008', '012345678', 206, 'bytes 000-008/16'])]
-    #[TestWith(['GET', 'bytes=3-999999999999999999999999', '3456789abcdef', 206, 'bytes 3-15/16'])]
-    #[TestWith(['HEAD', null, '0123456789abcdef', 200, ''])]
-    #[TestWith(['HEAD', 'bytes=3-8', '345678', 206, 'bytes 3-8/16'])]
+    #[DataProviderExternal(RangeProvider::class, 'preparedDownloads')]
     public function testEmitPreparedDownload(
         string $method,
         string|null $range,
@@ -185,7 +185,7 @@ final class RangeResponseTest extends TestCase
 
                     self::assertIsResource(
                         $handle,
-                        'Fixture stream must be readable.'
+                        'Fixture stream must be readable.',
                     );
 
                     $response->sendStreamAsFile($handle, 'fixture.txt');
@@ -261,7 +261,11 @@ final class RangeResponseTest extends TestCase
             ->expects(self::never())
             ->method('__toString');
 
-        $response = HelperFactory::createResponse(206, ['Content-Range' => 'bytes 3-8/16'], $stream);
+        $response = HelperFactory::createResponse(
+            206,
+            ['Content-Range' => 'bytes 3-8/16'],
+            $stream,
+        );
 
         self::assertSame(
             '345678',
@@ -270,20 +274,7 @@ final class RangeResponseTest extends TestCase
         );
     }
 
-    #[TestWith([false, 8])]
-    #[TestWith([3.0, 8])]
-    #[TestWith([3, true])]
-    #[TestWith(['3.0', 8])]
-    #[TestWith(['3e0', 8])]
-    #[TestWith([' 3', 8])]
-    #[TestWith(['+3', 8])]
-    #[TestWith(['-1', 8])]
-    #[TestWith(['', 8])]
-    #[TestWith(['3x', 8])]
-    #[TestWith([[3], 8])]
-    #[TestWith(['18446744073709551616', 8])]
-    #[TestWith([3, '18446744073709551616'])]
-    #[TestWith([null, 8])]
+    #[DataProviderExternal(RangeProvider::class, 'invalidOffsets')]
     public function testThrowExceptionForInvalidOffset(mixed $begin, mixed $end): void
     {
         $handle = fopen($this->createTempFileWithContent('0123456789abcdef'), 'rb');
@@ -322,7 +313,11 @@ final class RangeResponseTest extends TestCase
 
         $response = new Response(['charset' => 'UTF-8']);
 
-        $response->stream = [$handle, '0', (string) PHP_INT_MAX];
+        $response->stream = [
+            $handle,
+            '0',
+            (string) PHP_INT_MAX,
+        ];
 
         $this->expectException(InvalidConfigException::class);
         $this->expectExceptionMessage(
@@ -336,11 +331,7 @@ final class RangeResponseTest extends TestCase
         }
     }
 
-    #[TestWith(['bytes=16-'])]
-    #[TestWith(['bytes=8-3'])]
-    #[TestWith(['bytes=999999999999999999999999-'])]
-    #[TestWith(['bytes=3.0-8'])]
-    #[TestWith(['bytes=3e0-8'])]
+    #[DataProviderExternal(RangeProvider::class, 'unsatisfiableRanges')]
     public function testThrowExceptionForUnsatisfiableHttpRange(string $range): void
     {
         $this->attachRequest('GET', $range);
@@ -354,12 +345,12 @@ final class RangeResponseTest extends TestCase
 
     private function adapt(Response $response, StreamFactoryInterface|null $factory = null): ResponseInterface
     {
-        return (new ResponseAdapter(
+        return new ResponseAdapter(
             $response,
             HelperFactory::createResponseFactory(),
             $factory ?? HelperFactory::createStreamFactory(),
             new Security(),
-        ))->toPsr7(false);
+        )->toPsr7(false);
     }
 
     /**
@@ -373,10 +364,18 @@ final class RangeResponseTest extends TestCase
 
         $request = Yii::$app->getRequest();
 
-        self::assertInstanceOf(Request::class, $request, 'Web factory must configure the bridge request.');
+        self::assertInstanceOf(
+            Request::class,
+            $request,
+            'Web factory must configure the bridge request.',
+        );
 
         $request->setPsr7Request(
-            HelperFactory::createRequest($method, '/', $range === null ? [] : ['Range' => $range]),
+            HelperFactory::createRequest(
+                $method,
+                '/',
+                $range === null ? [] : ['Range' => $range],
+            ),
         );
     }
 
@@ -385,7 +384,8 @@ final class RangeResponseTest extends TestCase
         ob_start();
 
         try {
-            (new SapiEmitter($buffer))->emit($response, $body);
+            new SapiEmitter($buffer)->emit($response, $body);
+
             $output = ob_get_contents();
 
             self::assertIsString(

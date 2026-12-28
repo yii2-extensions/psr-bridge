@@ -24,7 +24,7 @@ use function is_callable;
 use function is_object;
 
 /**
- * Builds the same objects as Yii's container with less work for each one, and implements PSR-11.
+ * Builds services from Yii definitions and implements {@see ContainerInterface}.
  *
  * Accepts the definitions `yii\di\Container` accepts, so it can replace it in `Yii::$container`. Between calls it keeps
  * the registered definitions, what each class declares and the singletons; never another object it built or the
@@ -98,7 +98,11 @@ final class Container extends \yii\di\Container implements ContainerInterface
         $copy = new self();
 
         foreach ($definitions as $id => $definition) {
-            $copy->set($id, $definition, $arguments[$id] ?? []);
+            $copy->set(
+                $id,
+                $definition,
+                $arguments[$id] ?? [],
+            );
         }
 
         $copy->shared = $shared;
@@ -206,14 +210,20 @@ final class Container extends \yii\di\Container implements ContainerInterface
         // written in place, so an entry registered again keeps its position in `getDefinitions()`.
         $this->definitions[$class] = $definition;
 
-        unset($this->arguments[$class], $this->shared[$class], $this->targets[$class]);
+        unset(
+            $this->arguments[$class],
+            $this->shared[$class],
+            $this->targets[$class],
+        );
 
         if ($params !== []) {
             $this->arguments[$class] = $params;
         }
 
         if (is_array($definition) && isset($definition['class'])) {
-            /** @var Instance|string $target */
+            /**
+             * @var Instance|string $target
+             */
             $target = $definition['class'];
 
             unset($definition['class']);
@@ -246,7 +256,11 @@ final class Container extends \yii\di\Container implements ContainerInterface
      */
     public function setSingleton($class, $definition = [], array $params = []): static
     {
-        $this->set($class, $definition, $params);
+        $this->set(
+            $class,
+            $definition,
+            $params,
+        );
 
         $this->shared[$class] = null;
 
@@ -290,9 +304,13 @@ final class Container extends \yii\di\Container implements ContainerInterface
         } elseif (is_object($definition) && !is_callable($definition)) {
             return $this->shared[$class] = $definition;
         } else {
-            $params = $this->resolve($params);
+            if ($params !== []) {
+                $params = $this->resolve($params);
+            }
 
-            /** @var callable(self, array<mixed>, array<mixed>): object $definition */
+            /**
+             * @var callable(self, array<mixed>, array<mixed>): object $definition
+             */
             $object = $definition($this, $params, $config);
         }
 
@@ -318,7 +336,9 @@ final class Container extends \yii\di\Container implements ContainerInterface
         $metadata = $this->metadata[$class] ??= new ClassMetadata($class);
 
         if (isset($config['__construct()'])) {
-            /** @var array<mixed> $arguments */
+            /**
+             * @var array<mixed> $arguments
+             */
             $arguments = $config['__construct()'];
 
             $params = array_replace($arguments, $params);
@@ -326,8 +346,10 @@ final class Container extends \yii\di\Container implements ContainerInterface
             unset($config['__construct()']);
         }
 
-        // most objects of a request take this path, so the loop of `resolve()` is repeated here to save the call.
-        if ($metadata->takesOnlyConfig && $params === []) {
+        if ($params !== []) {
+            $arguments = $this->resolve($metadata->arguments($params));
+        } elseif ($metadata->takesOnlyConfig) {
+            // Most Yii components take just a configuration array. Resolve its references in place.
             foreach ($config as $name => $value) {
                 if ($value instanceof Instance) {
                     $config[$name] = $value->get($this);
@@ -337,9 +359,11 @@ final class Container extends \yii\di\Container implements ContainerInterface
             }
 
             return new $class($config);
+        } else {
+            $arguments = $metadata->defaults === []
+                ? []
+                : $this->resolve($metadata->defaults);
         }
-
-        $arguments = $this->resolve($params === [] ? $metadata->defaults : $metadata->arguments($params));
 
         // checked after the arguments, as Yii does, so a missing dependency is the error reported first.
         if (!$metadata->isInstantiable) {
@@ -358,8 +382,10 @@ final class Container extends \yii\di\Container implements ContainerInterface
             }
         }
 
-        // reflection and `Yii::configure()` let PHP convert scalars, as Yii's container does: `'8080'` suits an `int`.
-        $object = $metadata->reflection->newInstanceArgs($arguments);
+        // Reflection and `Yii::configure()` let Yii pass a numeric string to an integer parameter or property.
+        $object = $arguments === []
+            ? new $class()
+            : $metadata->reflection->newInstanceArgs($arguments);
 
         return $config === []
             ? $object

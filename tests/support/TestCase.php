@@ -252,6 +252,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      * the internal list for later cleanup during test teardown. Returns the file path to the created temporary file.
      *
      * @throws RuntimeException If the temporary file cannot be created.
+     *
      * @return string Path to the created temporary file.
      */
     protected function createTmpFile(): string

@@ -23,12 +23,28 @@ final class MemoryGuard
     /**
      * Growth of allocated memory, in bytes, that makes {@see clean()} collect before the interval is reached.
      */
-    private const GC_MEMORY_GROWTH = 8_388_608;
+    private const int GC_MEMORY_GROWTH = 8_388_608;
     /**
      * Share of the memory limit that allocated memory reaches when the worker asks for a recycle.
      */
-    private const RECYCLE_RATIO = 0.9;
+    private const float RECYCLE_RATIO = 0.9;
 
+    /**
+     * Effective memory limit in bytes. Use {@see setMemoryLimit()} to override it or invalidate the cached setting.
+     */
+    public private(set) int $memoryLimit {
+        get => $this->cachedMemoryLimit ??= self::parseMemoryLimit(ini_get('memory_limit'));
+        set {
+            $this->cachedMemoryLimit = $value > 0
+                ? $value
+                : null;
+        }
+    }
+
+    /**
+     * Cached value or `null` until the next read of {@see memoryLimit}.
+     */
+    private int|null $cachedMemoryLimit = null;
     /**
      * Counts {@see clean()} calls since the last forced collection of reference cycles.
      */
@@ -37,14 +53,6 @@ final class MemoryGuard
      * Allocated memory, in bytes, right after the last forced collection of reference cycles.
      */
     private int $memoryAfterCollection = 0;
-    /**
-     * Caches the memory limit in bytes.
-     */
-    private int|null $memoryLimit = null;
-    /**
-     * Indicates whether to recalculate the memory limit.
-     */
-    private bool $shouldRecalculateMemoryLimit = false;
 
     /**
      * Collects reference cycles when due and reports whether allocated memory reached 90% of the limit.
@@ -69,10 +77,7 @@ final class MemoryGuard
             $this->memoryAfterCollection = memory_get_usage();
         }
 
-        // read inline: this runs after every request, and a cached limit needs no recalculation.
-        // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= ($this->memoryLimit ?? $this->getMemoryLimit()) * self::RECYCLE_RATIO;
-        // @codeCoverageIgnoreEnd
+        return $this->isMemoryThresholdReached();
     }
 
     /**
@@ -82,13 +87,7 @@ final class MemoryGuard
      */
     public function getMemoryLimit(): int
     {
-        if ($this->memoryLimit === null || $this->shouldRecalculateMemoryLimit) {
-            $this->memoryLimit = self::parseMemoryLimit(ini_get('memory_limit'));
-
-            $this->shouldRecalculateMemoryLimit = false;
-        }
-
-        return $this->memoryLimit;
+        return $this->cachedMemoryLimit ?? $this->memoryLimit;
     }
 
     /**
@@ -98,9 +97,11 @@ final class MemoryGuard
      */
     public function getRecycleThreshold(): int|null
     {
-        $limit = $this->getMemoryLimit();
+        $limit = $this->memoryLimit;
 
-        return $limit === PHP_INT_MAX ? null : (int) ceil($limit * self::RECYCLE_RATIO);
+        return $limit === PHP_INT_MAX
+            ? null
+            : (int) ceil($limit * self::RECYCLE_RATIO);
     }
 
     /**
@@ -110,13 +111,7 @@ final class MemoryGuard
      */
     public function setMemoryLimit(int $limit): void
     {
-        if ($limit <= 0) {
-            $this->shouldRecalculateMemoryLimit = true;
-            $this->memoryLimit = null;
-        } else {
-            $this->memoryLimit = $limit;
-            $this->shouldRecalculateMemoryLimit = false;
-        }
+        $this->memoryLimit = $limit;
     }
 
     /**
@@ -126,9 +121,8 @@ final class MemoryGuard
      */
     private function isMemoryThresholdReached(): bool
     {
-        // @codeCoverageIgnoreStart
-        return memory_get_usage(true) >= $this->getMemoryLimit() * self::RECYCLE_RATIO;
-        // @codeCoverageIgnoreEnd
+        // Reads the cached value directly: this runs after every request.
+        return memory_get_usage(true) >= ($this->cachedMemoryLimit ?? $this->memoryLimit) * self::RECYCLE_RATIO;
     }
 
     /**

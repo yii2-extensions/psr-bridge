@@ -11,7 +11,7 @@ use LogicException;
  */
 final class OutputBufferGuard
 {
-    private const MAX_ATTEMPTS = 16;
+    private const int MAX_ATTEMPTS = 16;
     private static int $attempts = 0;
 
     public static function endClean(): bool
@@ -19,6 +19,7 @@ final class OutputBufferGuard
         if (\ob_get_level() === 0 || ++self::$attempts > self::MAX_ATTEMPTS) {
             throw new LogicException('Output-buffer cleanup exceeded the test fixture budget.');
         }
+
         return \ob_end_clean();
     }
 

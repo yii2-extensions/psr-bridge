@@ -41,7 +41,7 @@ final class ContainerEquivalenceTest extends TestCase
             if (
                 $method->class === $yii->name
                 && str_contains($body, '$this->_')
-                && (new ReflectionMethod(Container::class, $method->name))->class !== Container::class
+                && new ReflectionMethod(Container::class, $method->name)->class !== Container::class
             ) {
                 $inherited[] = $method->name;
             }

@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
+use PHPForge\CodingStandard\Linter;
 use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
-use Rector\Config\RectorConfig;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
-use Rector\Php81\Rector\FuncCall\NullToStrictStringFuncCallArgRector;
+use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
+use Rector\Php84\Rector\Foreach_\{ForeachToArrayAllRector, ForeachToArrayAnyRector};
+use Rector\TypeDeclaration\Rector\ClassLike\AddVoidReturnTypeWhereNoReturnRector;
 
-return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->import(__DIR__ . '/vendor/php-forge/coding-standard/src/rector-81.php');
-
-    $rectorConfig->importNames(true, false);
-
-    $rectorConfig->skip(
+return Linter::AUTO->rector(__DIR__)
+    ->withImportNames(importDocBlockNames: false)
+    ->withSkip(
         [
+            // Applications override these methods without a return type; the scenario tests that case.
+            AddVoidReturnTypeWhereNoReturnRector::class => [
+                __DIR__ . '/src/http',
+                __DIR__ . '/tests/support/WorkerScenarios.php',
+            ],
+            // Error handlers are compared and mocked as array callables.
+            ArrayToFirstClassCallableRector::class,
             ArrowFunctionDelegatingCallToFirstClassCallableRector::class => [
                 __DIR__ . '/tests/support/MockerExtension.php',
             ],
             ClassPropertyAssignToConstructorPromotionRector::class => [
                 __DIR__ . '/src/adapter/RangeStream.php',
             ],
-            NullToStrictStringFuncCallArgRector::class,
+            // A plain loop is faster than a callback per element.
+            ForeachToArrayAllRector::class,
+            ForeachToArrayAnyRector::class,
         ],
     );
-
-    $rectorConfig->paths(
-        [
-            __DIR__ . '/src',
-            __DIR__ . '/tests',
-        ],
-    );
-};

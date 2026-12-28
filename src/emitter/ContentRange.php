@@ -15,7 +15,7 @@ use function preg_match;
  *
  * @see https://datatracker.ietf.org/doc/html/rfc7233#section-4.2 RFC 7233 section 4.2.
  */
-final class ContentRange implements Stringable
+final readonly class ContentRange implements Stringable
 {
     /**
      * Creates a new instance of the {@see ContentRange} class.
@@ -26,10 +26,10 @@ final class ContentRange implements Stringable
      * @param int|string $length Total length of the resource ('*' for unknown length).
      */
     public function __construct(
-        public readonly ContentRangeUnit $unit,
-        public readonly int $first,
-        public readonly int $last,
-        public readonly string|int $length,
+        public ContentRangeUnit $unit,
+        public int $first,
+        public int $last,
+        public string|int $length,
     ) {}
 
     /**

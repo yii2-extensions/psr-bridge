@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http;
 
 use Closure;
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use stdClass;
 use Yii;
 use yii\base\InvalidConfigException;
@@ -13,8 +13,8 @@ use yii\web\{BadRequestHttpException, JsonParser, NotFoundHttpException};
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\{Request, UploadedFile};
 use yii2\extensions\psrbridge\tests\provider\RequestProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\UrlManagerSpy;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
 use function str_starts_with;
@@ -176,7 +176,6 @@ final class RequestTest extends TestCase
             $_SERVER['REQUEST_METHOD'] = $method;
 
             $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
-
             $request->setBodyParams([]);
             $request->headers->remove(Request::CSRF_HEADER);
 
@@ -298,7 +297,7 @@ final class RequestTest extends TestCase
                 "CSRF token validation should pass for valid token on safe HTTP methods ('GET', 'HEAD', 'OPTIONS').",
             );
             self::assertTrue(
-                $request->validateCsrfToken($token . 'a'),
+                $request->validateCsrfToken("{$token}a"),
                 "CSRF token validation should pass for any value on safe HTTP methods ('GET', 'HEAD', 'OPTIONS').",
             );
             self::assertTrue(
@@ -318,7 +317,7 @@ final class RequestTest extends TestCase
                 "CSRF token validation should pass for valid token on unsafe HTTP methods ('POST', 'PUT', 'DELETE').",
             );
             self::assertFalse(
-                $request->validateCsrfToken($token . 'a'),
+                $request->validateCsrfToken("{$token}a"),
                 "CSRF token validation should fail for invalid token on unsafe HTTP methods ('POST', 'PUT', 'DELETE').",
             );
             self::assertFalse(
@@ -337,6 +336,7 @@ final class RequestTest extends TestCase
         $request = new Request();
 
         $request->csrfHeader = 'X-JGURDA';
+
         $request->validateCsrfHeaderOnly = true;
         $request->enableCsrfValidation = true;
 
@@ -386,7 +386,7 @@ final class RequestTest extends TestCase
             "CSRF token validation should pass for valid token on custom safe HTTP methods ('OPTIONS').",
         );
         self::assertTrue(
-            $request->validateCsrfToken($token . 'a'),
+            $request->validateCsrfToken("{$token}a"),
             "CSRF token validation should pass for any value on custom safe HTTP methods ('OPTIONS').",
         );
         self::assertTrue(
@@ -409,7 +409,7 @@ final class RequestTest extends TestCase
                 "CSRF token validation should pass for valid token on HTTP methods ('GET', 'HEAD', 'POST').",
             );
             self::assertFalse(
-                $request->validateCsrfToken($token . 'a'),
+                $request->validateCsrfToken("{$token}a"),
                 "CSRF token validation should fail for invalid token on HTTP methods ('GET', 'HEAD', 'POST').",
             );
             self::assertFalse(
@@ -513,7 +513,10 @@ final class RequestTest extends TestCase
 
     public function testGetAuthCredentialsWithNoAuthenticationData(): void
     {
-        unset($_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW']);
+        unset(
+            $_SERVER['PHP_AUTH_USER'],
+            $_SERVER['PHP_AUTH_PW'],
+        );
 
         // test when no authentication data is available at all
         $_SERVER = array_filter(
@@ -530,7 +533,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return ['null', 'null'] when no authentication data is available.",
+            "Should return ['null', 'null'] when no authentication data is available.",
         );
 
         // test when Authorization header is present but not basic auth
@@ -543,8 +546,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return ['null', 'null'] when 'Authorization' header is not basic "
-            . 'authentication.',
+            "Should return ['null', 'null'] when 'Authorization' header is not basic authentication.",
         );
 
         // test when Authorization header is empty
@@ -557,7 +559,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return ['null', 'null'] when 'Authorization' header is empty.",
+            "Should return ['null', 'null'] when 'Authorization' header is empty.",
         );
 
         // test when Authorization header contains only basic without credentials
@@ -570,8 +572,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return ['null', 'null'] when 'Authorization' header contains only basic "
-            . 'without credentials.',
+            "Should return ['null', 'null'] when 'Authorization' header contains only basic without credentials.",
         );
     }
 
@@ -579,7 +580,12 @@ final class RequestTest extends TestCase
     {
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('POST', '/'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'POST',
+                '/',
+            ),
+        );
 
         $request->setBodyParams(
             [
@@ -591,16 +597,16 @@ final class RequestTest extends TestCase
         self::assertSame(
             'value.dot',
             $request->getBodyParam('param.dot'),
-            "'getBodyParam()' should return the correct value for a parameter with a dot in its name.",
+            'Should return the correct value for a parameter with a dot in its name.',
         );
         self::assertNull(
             $request->getBodyParam('unexisting'),
-            "'getBodyParam()' should return 'null' for a non-existing parameter.",
+            'Should return "null" for a non-existing parameter.',
         );
         self::assertSame(
             'default',
             $request->getBodyParam('unexisting', 'default'),
-            "'getBodyParam()' should return the default value when the parameter does not exist.",
+            'Should return the default value when the parameter does not exist.',
         );
 
         // @see https://github.com/yiisoft/yii2/issues/14135
@@ -614,26 +620,27 @@ final class RequestTest extends TestCase
         self::assertSame(
             'some value',
             $request->getBodyParam('someParam'),
-            "'getBodyParam()' should return the correct value for an existing parameter in 'stdClass'.",
+            "Should return the correct value for an existing parameter in 'stdClass'.",
         );
         self::assertSame(
             'value.dot',
             $request->getBodyParam('param.dot'),
-            "'getBodyParam()' should return the correct value for a parameter with a dot in its name in 'stdClass'.",
+            "Should return the correct value for a parameter with a dot in its name in 'stdClass'.",
         );
         self::assertNull(
             $request->getBodyParam('unexisting'),
-            "'getBodyParam()' should return 'null' for a non-existing parameter in 'stdClass'.",
+            "Should return 'null' for a non-existing parameter in 'stdClass'.",
         );
         self::assertSame(
             'default',
             $request->getBodyParam('unexisting', 'default'),
-            "'getBodyParam()' should return the default value when the parameter does not exist in 'stdClass'.",
+            "Should return the default value when the parameter does not exist in 'stdClass'.",
         );
     }
 
     /**
      * @param array<string, mixed> $expected
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(RequestProvider::class, 'getBodyParams')]
@@ -651,13 +658,17 @@ final class RequestTest extends TestCase
         $body->write($rawBody);
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/', ['Content-Type' => $contentType])->withBody($body),
+            HelperFactory::createRequest(
+                'POST',
+                '/',
+                ['Content-Type' => $contentType],
+            )->withBody($body),
         );
 
         self::assertSame(
             $expected,
             $request->getBodyParams(),
-            "'getBodyParams()' should return the expected array for the provided content type and raw body.",
+            'Should return the expected array for the provided content type and raw body.',
         );
     }
 
@@ -673,9 +684,7 @@ final class RequestTest extends TestCase
 
         $request = new Request(
             [
-                'trustedHosts' => [
-                    '192.168.0.0/24',
-                ],
+                'trustedHosts' => ['192.168.0.0/24'],
                 'secureHeaders' => [
                     'X-Forwarded-For',
                     'X-Forwarded-Host',
@@ -690,14 +699,12 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected[0],
             $request->getHostInfo(),
-            "'getHostInfo()' should return the expected value for the given 'secureHeaders' and 'trustedHosts' "
-            . 'configuration.',
+            "Should return the expected value for the given 'secureHeaders' and 'trustedHosts' configuration.",
         );
         self::assertSame(
             $expected[1],
             $request->getHostName(),
-            "'getHostName()' should return the expected value for the given 'secureHeaders' and 'trustedHosts' "
-            . 'configuration.',
+            "Should return the expected value for the given 'secureHeaders' and 'trustedHosts' configuration.",
         );
 
         $request = new Request(
@@ -722,12 +729,12 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected[0],
             $request->getHostInfo(),
-            "'getHostInfo()' should return the expected value when 'trustedHosts' is an associative array.",
+            "Should return the expected value when 'trustedHosts' is an associative array.",
         );
         self::assertSame(
             $expected[1],
             $request->getHostName(),
-            "'getHostName()' should return the expected value when 'trustedHosts' is an associative array.",
+            "Should return the expected value when 'trustedHosts' is an associative array.",
         );
 
         $_SERVER = $original;
@@ -749,7 +756,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getIsAjax(),
-            "'getIsAjax()' should return the expected value based on the simulated \$_SERVER input.",
+            'Should return the expected value based on the simulated $_SERVER input.',
         );
 
         $_SERVER = $original;
@@ -771,7 +778,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getIsPjax(),
-            "'getIsPjax()' should return the expected value based on the simulated \$_SERVER input.",
+            'Should return the expected value based on the simulated $_SERVER input.',
         );
 
         $_SERVER = $original;
@@ -788,9 +795,7 @@ final class RequestTest extends TestCase
 
         $request = new Request(
             [
-                'trustedHosts' => [
-                    '192.168.0.0/24',
-                ],
+                'trustedHosts' => ['192.168.0.0/24'],
                 'secureHeaders' => [
                     'Front-End-Https',
                     'X-Rewrite-Url',
@@ -807,8 +812,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getIsSecureConnection(),
-            "'getIsSecureConnection()' should return the expected value for the given 'secureHeaders' and "
-            . "'trustedHosts'.",
+            "Should return the expected value for the given 'secureHeaders' and 'trustedHosts' configuration.",
         );
 
         $request = new Request(
@@ -836,8 +840,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getIsSecureConnection(),
-            "'getIsSecureConnection()' should return the expected value for the associative 'trustedHosts' and "
-            . "'secureHeaders'.",
+            "Should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
         );
 
         $_SERVER = $original;
@@ -876,8 +879,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getIsSecureConnection(),
-            "'getIsSecureConnection()' should return the expected value for the associative 'trustedHosts' and "
-            . "'secureHeaders'.",
+            "Should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
         );
 
         $_SERVER = $original;
@@ -898,7 +900,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getMethod(),
-            "'getMethod()' should return the expected value based on the simulated \$_SERVER input.",
+            'Should return the expected value based on the simulated $_SERVER input.',
         );
     }
 
@@ -913,7 +915,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             'https://www.w3.org',
             $request->getOrigin(),
-            "'getOrigin()' should return the correct origin when 'HTTP_ORIGIN' is set.",
+            "Should return the correct origin when 'HTTP_ORIGIN' is set.",
         );
 
         unset($_SERVER['HTTP_ORIGIN']);
@@ -924,7 +926,7 @@ final class RequestTest extends TestCase
 
         self::assertNull(
             $request->getOrigin(),
-            "'getOrigin()' should return 'null' when 'HTTP_ORIGIN' is not set.",
+            "Should return 'null' when 'HTTP_ORIGIN' is not set.",
         );
     }
 
@@ -947,7 +949,11 @@ final class RequestTest extends TestCase
         ];
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/', ['Content-Type' => 'application/json'])->withBody($body),
+            HelperFactory::createRequest(
+                'POST',
+                '/',
+                ['Content-Type' => 'application/json'],
+            )->withBody($body),
         );
 
         self::assertInstanceOf(
@@ -968,7 +974,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             'servername',
             $request->getServerName(),
-            "'getServerName()' should return the value of \$_SERVER['SERVER_NAME'] when it is set.",
+            "Should return the value of \$_SERVER['SERVER_NAME'] when it is set.",
         );
 
         unset($_SERVER['SERVER_NAME']);
@@ -977,7 +983,7 @@ final class RequestTest extends TestCase
 
         self::assertNull(
             $request->getServerName(),
-            "'getServerName()' should return 'null' when \$_SERVER['SERVER_NAME'] is not set.",
+            "Should return 'null' when \$_SERVER['SERVER_NAME'] is not set.",
         );
     }
 
@@ -1006,7 +1012,7 @@ final class RequestTest extends TestCase
                 'SERVER_PORT' => '80',
             ],
             $request->getServerParams(),
-            "'getServerParams()' should return the expected server parameters array.",
+            'Should return the expected server parameters array.',
         );
     }
 
@@ -1021,7 +1027,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             33,
             $request->getServerPort(),
-            "'getServerPort()' should return the value of \$_SERVER['SERVER_PORT'] when it is set.",
+            "Should return the value of \$_SERVER['SERVER_PORT'] when it is set.",
         );
 
         unset($_SERVER['SERVER_PORT']);
@@ -1030,7 +1036,7 @@ final class RequestTest extends TestCase
 
         self::assertNull(
             $request->getServerPort(),
-            "'getServerPort()' should return 'null' when \$_SERVER['SERVER_PORT'] is not set.",
+            "Should return 'null' when \$_SERVER['SERVER_PORT'] is not set.",
         );
     }
 
@@ -1080,9 +1086,7 @@ final class RequestTest extends TestCase
 
         $request = new Request(
             [
-                'trustedHosts' => [
-                    '192.168.0.0/24',
-                ],
+                'trustedHosts' => ['192.168.0.0/24'],
                 'secureHeaders' => [
                     'Front-End-Https',
                     'X-Rewrite-Url',
@@ -1099,7 +1103,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getUserIP(),
-            "'getUserIP()' should return the expected value for the given 'secureHeaders' and 'trustedHosts'.",
+            "Should return the expected value for the given 'secureHeaders' and 'trustedHosts'.",
         );
 
         $request = new Request(
@@ -1126,7 +1130,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getUserIP(),
-            "'getUserIP()' should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
+            "Should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
         );
     }
 
@@ -1161,7 +1165,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getUserIP(),
-            "'getUserIP()' should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
+            "Should return the expected value for the associative 'trustedHosts' and 'secureHeaders'.",
         );
     }
 
@@ -1183,17 +1187,17 @@ final class RequestTest extends TestCase
         self::assertSame(
             ['server-user', 'server-password'],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should fall back to request-scoped 'PHP_AUTH_*' server params.",
+            "Should fall back to request-scoped 'PHP_AUTH_*' server params.",
         );
         self::assertSame(
             'server-user',
             $request->getAuthUser(),
-            "'getAuthUser()' should return the username from request-scoped 'PHP_AUTH_USER'.",
+            "Should return the username from request-scoped 'PHP_AUTH_USER'.",
         );
         self::assertSame(
             'server-password',
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the password from request-scoped 'PHP_AUTH_PW'.",
+            "Should return the password from request-scoped 'PHP_AUTH_PW'.",
         );
     }
 
@@ -1205,25 +1209,23 @@ final class RequestTest extends TestCase
             HelperFactory::createRequest(
                 'GET',
                 '/auth',
-                serverParams: [
-                    'PHP_AUTH_PW' => 'server-password',
-                ],
+                serverParams: ['PHP_AUTH_PW' => 'server-password'],
             ),
         );
 
         self::assertSame(
             [null, 'server-password'],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should preserve a password-only request-scoped 'PHP_AUTH_PW' fallback.",
+            "Should preserve a password-only request-scoped 'PHP_AUTH_PW' fallback.",
         );
         self::assertNull(
             $request->getAuthUser(),
-            "'getAuthUser()' should be 'null' when request-scoped 'PHP_AUTH_USER' is absent.",
+            "Should be 'null' when request-scoped 'PHP_AUTH_USER' is absent.",
         );
         self::assertSame(
             'server-password',
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the password from request-scoped 'PHP_AUTH_PW'.",
+            "Should return the password from request-scoped 'PHP_AUTH_PW'.",
         );
     }
 
@@ -1242,17 +1244,17 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expected,
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return the expected credentials from 'HTTP_AUTHORIZATION'.",
+            "Should return the expected credentials from 'HTTP_AUTHORIZATION'.",
         );
         self::assertSame(
             $expected[0],
             $request->getAuthUser(),
-            "'getAuthUser()' should return the expected username from 'HTTP_AUTHORIZATION'.",
+            "Should return the expected username from 'HTTP_AUTHORIZATION'.",
         );
         self::assertSame(
             $expected[1],
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the expected password from 'HTTP_AUTHORIZATION'.",
+            "Should return the expected password from 'HTTP_AUTHORIZATION'.",
         );
     }
 
@@ -1289,7 +1291,10 @@ final class RequestTest extends TestCase
     {
         $_SERVER['PHP_AUTH_USER'] = 'foo';
         $_SERVER['PHP_AUTH_PW'] = 'bar';
-        [$user, $pw] = ['less-priority', 'than-PHP_AUTH_*'];
+        [$user, $pw] = [
+            'less-priority',
+            'than-PHP_AUTH_*',
+        ];
 
         $request = new Request();
 
@@ -1300,17 +1305,17 @@ final class RequestTest extends TestCase
         self::assertSame(
             [$user, $pw],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should return credentials from 'Authorization' when available.",
+            "Should return credentials from 'Authorization' when available.",
         );
         self::assertSame(
             $user,
             $request->getAuthUser(),
-            "'getAuthUser()' should return the username from 'Authorization' when available.",
+            "Should return the username from 'Authorization' when available.",
         );
         self::assertSame(
             $pw,
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the password from 'Authorization' when available.",
+            "Should return the password from 'Authorization' when available.",
         );
     }
 
@@ -1321,20 +1326,25 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/auth'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/auth',
+            ),
+        );
 
         self::assertSame(
             [null, null],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should not read stale process-global 'PHP_AUTH_*' values in PSR mode.",
+            "Should not read stale process-global 'PHP_AUTH_*' values in PSR mode.",
         );
         self::assertNull(
             $request->getAuthUser(),
-            "'getAuthUser()' should be 'null' when the current PSR request has no Basic credentials.",
+            "Should be 'null' when the current PSR request has no Basic credentials.",
         );
         self::assertNull(
             $request->getAuthPassword(),
-            "'getAuthPassword()' should be 'null' when the current PSR request has no Basic credentials.",
+            "Should be 'null' when the current PSR request has no Basic credentials.",
         );
     }
 
@@ -1354,19 +1364,22 @@ final class RequestTest extends TestCase
         );
 
         self::assertSame(
-            ['current-user', 'current-password'],
+            [
+                'current-user',
+                'current-password',
+            ],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should prefer the current PSR 'Authorization' header over stale superglobals.",
+            "Should prefer the current PSR 'Authorization' header over stale superglobals.",
         );
         self::assertSame(
             'current-user',
             $request->getAuthUser(),
-            "'getAuthUser()' should return the username from the current PSR 'Authorization' header.",
+            "Should return the username from the current PSR 'Authorization' header.",
         );
         self::assertSame(
             'current-password',
             $request->getAuthPassword(),
-            "'getAuthPassword()' should return the password from the current PSR 'Authorization' header.",
+            "Should return the password from the current PSR 'Authorization' header.",
         );
     }
 
@@ -1388,17 +1401,17 @@ final class RequestTest extends TestCase
         self::assertSame(
             ['current-user', ''],
             $request->getAuthCredentials(),
-            "'getAuthCredentials()' should preserve an empty password from the current PSR 'Authorization' header.",
+            "Should preserve an empty password from the current PSR 'Authorization' header.",
         );
         self::assertSame(
             'current-user',
             $request->getAuthUser(),
-            "'getAuthUser()' should return the username from the current PSR 'Authorization' header.",
+            "Should return the username from the current PSR 'Authorization' header.",
         );
         self::assertSame(
             '',
             $request->getAuthPassword(),
-            "'getAuthPassword()' should preserve the empty password from the current PSR 'Authorization' header.",
+            "Should preserve the empty password from the current PSR 'Authorization' header.",
         );
     }
 
@@ -1406,7 +1419,7 @@ final class RequestTest extends TestCase
     {
         ApplicationFactory::web();
 
-        $_COOKIE[(new Request())->csrfParam] = '';
+        $_COOKIE[new Request()->csrfParam] = '';
 
         $request = new Request();
 
@@ -1421,11 +1434,11 @@ final class RequestTest extends TestCase
 
         self::assertFalse(
             $request->validateCsrfToken(''),
-            "'validateCsrfToken()' should return 'false' when an empty CSRF token is provided.",
+            "Should return 'false' when an empty CSRF token is provided.",
         );
         self::assertNotEmpty(
             $request->getCsrfToken(),
-            "'getCsrfToken()' should return a non-empty value after an empty CSRF token is validated.",
+            'Should return a non-empty value after an empty CSRF token is validated.',
         );
     }
 
@@ -1439,7 +1452,7 @@ final class RequestTest extends TestCase
 
         self::assertNull(
             $request->getCsrfToken(),
-            "'getCsrfToken()' should return 'null' when no CSRF token is set.",
+            "Should return 'null' when no CSRF token is set.",
         );
     }
 
@@ -1450,7 +1463,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             [],
             $request->parseAcceptHeader(' '),
-            "'parseAcceptHeader()' should return an empty array when the header is blank.",
+            'Should return an empty array when the header is blank.',
         );
         self::assertSame(
             [
@@ -1458,12 +1471,19 @@ final class RequestTest extends TestCase
                 'audio/*' => ['q' => 0.2],
             ],
             $request->parseAcceptHeader('audio/*; q=0.2, audio/basic'),
-            "'parseAcceptHeader()' should correctly parse media types and quality values.",
+            'Should correctly parse media types and quality values.',
         );
         self::assertSame(
             [
-                'application/json' => ['q' => 1, 'version' => '1.0'],
-                'application/xml' => ['q' => 1, 'version' => '2.0', 'x'],
+                'application/json' => [
+                    'q' => 1,
+                    'version' => '1.0',
+                ],
+                'application/xml' => [
+                    'q' => 1,
+                    'version' => '2.0',
+                    'x',
+                ],
                 'text/x-c' => ['q' => 1],
                 'text/x-dvi' => ['q' => 0.8],
                 'text/plain' => ['q' => 0.5],
@@ -1474,7 +1494,7 @@ final class RequestTest extends TestCase
                 application/xml; version=2.0; x,
                 text/x-dvi; q=0.8, text/x-c',
             ),
-            "'parseAcceptHeader()' should correctly parse complex 'Accept' headers with parameters and quality values.",
+            "Should correctly parse complex 'Accept' headers with parameters and quality values.",
         );
     }
 
@@ -1511,22 +1531,18 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expectedUserIp,
             $request->userIP,
-            "'userIP' should match the expected value parsed from the 'Forwarded' header.",
+            "Should match the expected value parsed from the 'Forwarded' header.",
         );
         self::assertSame(
             $expectedHostInfo,
             $request->hostInfo,
-            "'hostInfo' should match the expected value parsed from the 'Forwarded' header.",
+            "Should match the expected value parsed from the 'Forwarded' header.",
         );
     }
 
     public function testPreferredLanguage(): void
     {
-        ApplicationFactory::web(
-            [
-                'language' => 'en',
-            ],
-        );
+        ApplicationFactory::web(['language' => 'en']);
 
         $request = new Request();
 
@@ -1550,7 +1566,11 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de', 'ru-RU'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+            'ru-RU',
+        ];
 
         self::assertSame(
             'en',
@@ -1560,7 +1580,11 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de', 'ru-RU'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+            'ru-RU',
+        ];
 
         self::assertSame(
             'de',
@@ -1575,7 +1599,11 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de', 'ru-RU'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+            'ru-RU',
+        ];
 
         self::assertSame(
             'de',
@@ -1585,7 +1613,11 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de', 'ru-RU'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+            'ru-RU',
+        ];
 
         self::assertSame(
             'ru-ru',
@@ -1595,7 +1627,10 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+        ];
 
         self::assertSame(
             'ru-ru',
@@ -1610,7 +1645,10 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->acceptableLanguages = ['en-us', 'de'];
+        $request->acceptableLanguages = [
+            'en-us',
+            'de',
+        ];
 
         self::assertSame(
             'pl',
@@ -1619,11 +1657,7 @@ final class RequestTest extends TestCase
         );
     }
 
-    #[TestWith(['POST', 'GET', 'POST'])]
-    #[TestWith(['POST', 'OPTIONS', 'POST'])]
-    #[TestWith(['POST', 'HEAD', 'POST'])]
-    #[TestWith(['POST', 'DELETE', 'DELETE'])]
-    #[TestWith(['POST', 'CUSTOM', 'CUSTOM'])]
+    #[DataProviderExternal(RequestProvider::class, 'methodOverrides')]
     public function testRequestMethodCanNotBeDowngraded(
         string $requestMethod,
         string $requestOverrideMethod,
@@ -1639,7 +1673,7 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expectedMethod,
             $request->getMethod(),
-            "'getMethod()' should return the expected HTTP method after considering override logic.",
+            'Should return the expected HTTP method after considering override logic.',
         );
     }
 
@@ -1657,8 +1691,11 @@ final class RequestTest extends TestCase
 
         try {
             $request->setPsr7Request(
-                HelperFactory::createRequest('POST', '/api/items?page=2', ['Content-Type' => 'application/json'])
-                    ->withBody($body),
+                HelperFactory::createRequest(
+                    'POST',
+                    '/api/items?page=2',
+                    ['Content-Type' => 'application/json'],
+                )->withBody($body),
             );
         } catch (BadRequestHttpException $e) {
             $thrown = $e;
@@ -1709,7 +1746,12 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/posts?page=1'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/posts?page=1',
+            ),
+        );
 
         self::assertSame(
             [
@@ -1727,7 +1769,12 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/post/21',
+            ),
+        );
 
         self::assertSame(
             [
@@ -1740,7 +1787,12 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21?id=42'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/post/21?id=42',
+            ),
+        );
 
         self::assertSame(
             [
@@ -1753,7 +1805,12 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/post/21?token=secret'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/post/21?token=secret',
+            ),
+        );
 
         self::assertSame(
             [
@@ -1793,7 +1850,9 @@ final class RequestTest extends TestCase
         try {
             $request->resolve();
 
-            self::fail("'resolve()' should throw NotFoundHttpException when route parsing fails.");
+            self::fail(
+                "'resolve()' should throw NotFoundHttpException when route parsing fails.",
+            );
         } catch (NotFoundHttpException $exception) {
             self::assertSame(
                 Yii::t('yii', Message::PAGE_NOT_FOUND->getMessage()),
@@ -1804,7 +1863,7 @@ final class RequestTest extends TestCase
             self::assertSame(
                 1,
                 UrlManagerSpy::$parseRequestCalls,
-                "'parseRequest()' should be called exactly once when resolving fails in PSR-7 adapter mode.",
+                'Should be called exactly once when resolving fails in PSR-7 adapter mode.',
             );
         }
     }
@@ -1813,17 +1872,20 @@ final class RequestTest extends TestCase
     {
         $request = new Request();
 
-        unset($_SERVER['SERVER_NAME'], $_SERVER['HTTP_HOST']);
+        unset(
+            $_SERVER['SERVER_NAME'],
+            $_SERVER['HTTP_HOST'],
+        );
 
         $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
         self::assertNull(
             $request->getHostInfo(),
-            "'getHostInfo()' should return 'null' when no host information is available in the server variables.",
+            "Should return 'null' when no host information is available in the server variables.",
         );
         self::assertNull(
             $request->getHostName(),
-            "'getHostName()' should return 'null' when no host information is available in the server variables.",
+            "Should return 'null' when no host information is available in the server variables.",
         );
 
         $request->setHostInfo('http://servername.com:80');
@@ -1831,12 +1893,12 @@ final class RequestTest extends TestCase
         self::assertSame(
             'http://servername.com:80',
             $request->getHostInfo(),
-            "'getHostInfo()' should return the value set by 'setHostInfo()'.",
+            "Should return the value set by 'setHostInfo()'.",
         );
         self::assertSame(
             'servername.com',
             $request->getHostName(),
-            "'getHostName()' should return the host name extracted from the value set by 'setHostInfo()'.",
+            "Should return the host name extracted from the value set by 'setHostInfo()'.",
         );
     }
 
@@ -1859,11 +1921,21 @@ final class RequestTest extends TestCase
 
         $request = new Request();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/posts?token=first'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/posts?token=first',
+            ),
+        );
 
         $request->resolve();
 
-        $request->setPsr7Request(HelperFactory::createRequest('GET', '/posts?token=second'));
+        $request->setPsr7Request(
+            HelperFactory::createRequest(
+                'GET',
+                '/posts?token=second',
+            ),
+        );
 
         self::assertSame(
             ['token' => 'second'],
@@ -1891,7 +1963,9 @@ final class RequestTest extends TestCase
         $request->setBodyParams(['title' => 'draft']);
 
         $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
+        $this->expectExceptionMessage(
+            Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage(),
+        );
 
         $request->getBodyParams();
     }
@@ -1932,7 +2006,9 @@ final class RequestTest extends TestCase
         $request = new Request();
 
         $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
+        $this->expectExceptionMessage(
+            Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage(),
+        );
 
         $read($request);
     }
@@ -1966,8 +2042,8 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expectedUserIp,
             $request->getUserIP(),
-            "'getUserIP()' should return the expected user 'IP', considering trusted hosts and the 'X-Forwarded-For'"
-            . 'header with possible injection attempts.',
+            "Should return the expected user 'IP', considering trusted hosts and the 'X-Forwarded-For' header "
+            . 'with possible injection attempts.',
         );
     }
 
@@ -1999,8 +2075,8 @@ final class RequestTest extends TestCase
         self::assertSame(
             $expectedPort,
             $request->getServerPort(),
-            "'getServerPort()' should return the expected 'PORT', considering trusted hosts and the 'X-Forwarded-Port' "
-            . 'header when present.',
+            "Should return the expected 'PORT', considering trusted hosts and the 'X-Forwarded-Port' header "
+            . 'when present.',
         );
     }
 }

@@ -26,7 +26,7 @@ final class YiiInternals
      * Properties of `yii\web\UrlManager` that a request changes: the URL parts Yii reads from the request on first use,
      * the rules, and the cache of the rules that created a URL.
      */
-    private const URL_MANAGER_STATE = [
+    private const array URL_MANAGER_STATE = [
         '_baseUrl',
         '_hostInfo',
         '_ruleCache',
@@ -55,15 +55,23 @@ final class YiiInternals
      */
     public static function containerState(Container $container): array
     {
-        /** @var array<string, mixed> $definitions */
+        /**
+         * @var array<string, mixed> $definitions
+         */
         $definitions = $container->getDefinitions();
 
-        /** @var array<string, array<mixed>> $params */
-        $params = (new ReflectionProperty(Container::class, '_params'))->getValue($container);
-        /** @var array<string, object|null> $singletons */
-        $singletons = (new ReflectionProperty(Container::class, '_singletons'))->getValue($container);
-        /** @var bool $resolveArrays */
-        $resolveArrays = (new ReflectionProperty(Container::class, '_resolveArrays'))->getValue($container);
+        /**
+         * @var array<string, array<mixed>> $params
+         */
+        $params = new ReflectionProperty(Container::class, '_params')->getValue($container);
+        /**
+         * @var array<string, object|null> $singletons
+         */
+        $singletons = new ReflectionProperty(Container::class, '_singletons')->getValue($container);
+        /**
+         * @var bool $resolveArrays
+         */
+        $resolveArrays = new ReflectionProperty(Container::class, '_resolveArrays')->getValue($container);
 
         return [
             $definitions,
@@ -80,9 +88,13 @@ final class YiiInternals
      */
     public static function eventTables(Component $component): array
     {
-        /** @var array<mixed> $events */
+        /**
+         * @var array<mixed> $events
+         */
         $events = self::property(Component::class, '_events')->getValue($component);
-        /** @var array<mixed> $wildcards */
+        /**
+         * @var array<mixed> $wildcards
+         */
         $wildcards = self::property(Component::class, '_eventWildcards')->getValue($component);
 
         return [

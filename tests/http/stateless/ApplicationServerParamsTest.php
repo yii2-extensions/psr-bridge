@@ -48,6 +48,7 @@ final class ApplicationServerParamsTest extends TestCase
 
     /**
      * @param array<string, string> $headers
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(ApplicationProvider::class, 'serverPortHeaders')]

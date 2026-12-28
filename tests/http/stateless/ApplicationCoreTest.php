@@ -6,7 +6,7 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use JsonException;
 use PHPForge\Support\ReflectionHelper;
-use PHPUnit\Framework\Attributes\{Group, RequiresPhpExtension};
+use PHPUnit\Framework\Attributes\{Group, PreserveGlobalState, RunInSeparateProcess};
 use ReflectionException;
 use stdClass;
 use Yii;
@@ -259,10 +259,12 @@ final class ApplicationCoreTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testRenderExceptionSetsDisplayErrorsInDebugMode(): void
     {
-        @\runkit_constant_redefine('YII_ENV_TEST', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_ENV_TEST', false);
+        define('yii\\web\\YII_ENV_TEST', false);
 
         $initialBufferLevel = ob_get_level();
 
@@ -305,8 +307,6 @@ final class ApplicationCoreTest extends TestCase
             while (ob_get_level() < $initialBufferLevel) {
                 ob_start();
             }
-
-            @\runkit_constant_redefine('YII_ENV_TEST', true);
         }
     }
 

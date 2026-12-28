@@ -44,16 +44,23 @@ use const UPLOAD_ERR_OK;
  *   full_path?: mixed,
  * }
  */
-final class UploadedFileCreator
+final readonly class UploadedFileCreator
 {
     /**
      * Optional keys for file specification.
      */
-    private const OPTIONAL_KEYS = ['name', 'type'];
+    private const array OPTIONAL_KEYS = [
+        'name',
+        'type',
+    ];
     /**
      * Required keys for file specification.
      */
-    private const REQUIRED_KEYS = ['tmp_name', 'size', 'error'];
+    private const array REQUIRED_KEYS = [
+        'tmp_name',
+        'size',
+        'error',
+    ];
 
     /**
      * Creates a new instance of the {@see UploadedFileCreator} class.
@@ -62,8 +69,8 @@ final class UploadedFileCreator
      * @param StreamFactoryInterface $streamFactory Factory to create streams.
      */
     public function __construct(
-        private readonly UploadedFileFactoryInterface $uploadedFileFactory,
-        private readonly StreamFactoryInterface $streamFactory,
+        private UploadedFileFactoryInterface $uploadedFileFactory,
+        private StreamFactoryInterface $streamFactory,
     ) {}
 
     /**
@@ -169,15 +176,25 @@ final class UploadedFileCreator
                     );
                 }
 
-                /** @var TmpName $subTmpNames */
+                /**
+                 * @var TmpName $subTmpNames
+                 */
                 $subTmpNames = $tmpName;
-                /** @var TmpSize $subSizes */
+                /**
+                 * @var TmpSize $subSizes
+                 */
                 $subSizes = $sizes[$key];
-                /** @var TmpError $subErrors */
+                /**
+                 * @var TmpError $subErrors
+                 */
                 $subErrors = $errors[$key];
-                /** @var Name $subNames */
+                /**
+                 * @var Name $subNames
+                 */
                 $subNames = array_key_exists($key, $names) && is_array($names[$key]) ? $names[$key] : [];
-                /** @var Type $subTypes */
+                /**
+                 * @var Type $subTypes
+                 */
                 $subTypes = array_key_exists($key, $types) && is_array($types[$key]) ? $types[$key] : [];
                 $subFullPaths = is_array($fullPaths[$key] ?? null) ? $fullPaths[$key] : [];
 
@@ -360,16 +377,22 @@ final class UploadedFileCreator
         }
 
         if ($this->hasRequiredKeys($file) === false) {
-            /** @var FilesArray $file */
+            /**
+             * @var FilesArray $file
+             */
             return $this->createFromGlobals($file);
         }
 
         if ($this->isMultipleFileUpload($file)) {
-            /** @var MultiFileSpec $file */
+            /**
+             * @var MultiFileSpec $file
+             */
             return $this->createMultipleUploadedFiles($file);
         }
 
-        /** @var FileSpec $file */
+        /**
+         * @var FileSpec $file
+         */
         return $this->createFromArray($file);
     }
 

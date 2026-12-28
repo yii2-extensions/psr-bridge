@@ -56,6 +56,9 @@ node_modules
 # report (if present)
 reports
 
+## skill (if present)
+skills.json
+
 # stryker (if present)
 .stryker-tmp
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http;
 
 use HttpSoft\Message\ServerRequest;
+use HttpSoft\Message\StreamFactory;
+use Psr\Http\Message\StreamInterface;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, TestWith};
 use yii2\extensions\psrbridge\http\Request;
 use yii2\extensions\psrbridge\tests\provider\RequestBoundaryProvider;
@@ -12,6 +14,8 @@ use yii2\extensions\psrbridge\tests\support\TestCase;
 
 /**
  * Checks transport inputs and mutable request overrides on the effective PSR request.
+ *
+ * {@see RequestBoundaryProvider} for test case data providers.
  */
 final class RequestBoundaryTest extends TestCase
 {
@@ -76,14 +80,7 @@ final class RequestBoundaryTest extends TestCase
         );
     }
 
-    #[TestWith(['https', null, true])]
-    #[TestWith(['http', null, false])]
-    #[TestWith(['http', 1, true])]
-    #[TestWith(['http', 2, false])]
-    #[TestWith(['http', '1', true])]
-    #[TestWith(['http', 'on', true])]
-    #[TestWith(['http', 'ON', true])]
-    #[TestWith(['http', 'off', false])]
+    #[DataProviderExternal(RequestBoundaryProvider::class, 'directTransport')]
     public function testDirectTransportUsesCurrentInputs(string $scheme, mixed $https, bool $expected): void
     {
         $request = new Request();
@@ -149,10 +146,7 @@ final class RequestBoundaryTest extends TestCase
         );
     }
 
-    #[TestWith([true, 'http', false])]
-    #[TestWith([true, 'https', true])]
-    #[TestWith([true, 'HTTPS', true])]
-    #[TestWith([false, 'https', false])]
+    #[DataProviderExternal(RequestBoundaryProvider::class, 'forwardedProtocols')]
     public function testForwardedProtoUsesOnlyTrustedProxyValues(bool $trusted, string $proto, bool $expected): void
     {
         $request = new Request(
@@ -185,7 +179,7 @@ final class RequestBoundaryTest extends TestCase
             new ServerRequest(
                 headers: ['X-Http-Method-Override' => 'DELETE'],
                 method: 'POST',
-                uri: 'http://example.test/'
+                uri: 'http://example.test/',
             ),
         );
 
@@ -238,7 +232,7 @@ final class RequestBoundaryTest extends TestCase
 
     public function testMethodResolutionDoesNotReadAnUnparsedBodyAgain(): void
     {
-        $body = $this->createMock(\Psr\Http\Message\StreamInterface::class);
+        $body = $this->createMock(StreamInterface::class);
 
         $body
             ->expects(self::never())
@@ -283,7 +277,10 @@ final class RequestBoundaryTest extends TestCase
     ): void {
         $request = new Request(['methodParam' => $methodParam]);
 
-        $initialBody = [$methodParam => 'PUT', 'title' => 'original'];
+        $initialBody = [
+            $methodParam => 'PUT',
+            'title' => 'original',
+        ];
 
         $psrRequest = new ServerRequest(
             headers: ['X-Http-Method-Override' => 'DELETE'],
@@ -391,7 +388,10 @@ final class RequestBoundaryTest extends TestCase
     {
         $request = new Request();
 
-        $body = (object) ['_method' => 'PATCH', 'title' => 'object body'];
+        $body = (object) [
+            '_method' => 'PATCH',
+            'title' => 'object body',
+        ];
 
         $request->setPsr7Request(new ServerRequest(method: 'POST'));
         $request->setBodyParams($body);
@@ -426,7 +426,10 @@ final class RequestBoundaryTest extends TestCase
 
         $request->setPsr7Request(
             new ServerRequest(
-                serverParams: ['REMOTE_ADDR' => $address, 'SERVER_PORT' => '8080'],
+                serverParams: [
+                    'REMOTE_ADDR' => $address,
+                    'SERVER_PORT' => '8080',
+                ],
             ),
         );
 
@@ -461,6 +464,7 @@ final class RequestBoundaryTest extends TestCase
     public function testUrlencodedFallbackRespectsConfiguredMultibyteDecoding(): void
     {
         $encoding = mb_internal_encoding();
+
         try {
             mb_internal_encoding('ISO-8859-1');
 
@@ -469,7 +473,7 @@ final class RequestBoundaryTest extends TestCase
             $request->setPsr7Request(
                 new ServerRequest(
                     headers: ['Content-Type' => 'application/x-www-form-urlencoded'],
-                    body: (new \HttpSoft\Message\StreamFactory())->createStream('name=%C3%A9'),
+                    body: new StreamFactory()->createStream('name=%C3%A9'),
                     method: 'PUT',
                     uri: 'http://example.test/',
                 ),

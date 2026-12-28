@@ -726,7 +726,7 @@ final class DbManagerTest extends TestCase
 
         $schema = (string) file_get_contents(__DIR__ . '/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql');
         $statements = array_filter(
-            array_map('trim', explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
+            array_map(trim(...), explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
             static fn(string $statement): bool => $statement !== '',
         );
 

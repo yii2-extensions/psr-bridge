@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\adapter;
 
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use Psr\Http\Message\ServerRequestInterface;
 use stdClass;
 use yii\base\InvalidConfigException;
@@ -202,7 +202,10 @@ final class ServerRequestAdapterTest extends TestCase
             "PSR-7 request 'Content-Type' header should be 'application/json'.",
         );
         self::assertSame(
-            ['action' => 'create', 'item' => 'product'],
+            [
+                'action' => 'create',
+                'item' => 'product',
+            ],
             $request->getPsr7Request()->getParsedBody(),
             'PSR-7 request parsed body should match the expected array structure from JSON stream.',
         );
@@ -305,7 +308,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/products'),
+            HelperFactory::createRequest(
+                'GET',
+                '/products',
+            ),
         );
 
         self::assertEmpty(
@@ -322,7 +328,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/test'),
+            HelperFactory::createRequest(
+                'GET',
+                '/test',
+            ),
         );
 
         self::assertEmpty(
@@ -339,7 +348,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/test'),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+            ),
         );
 
         self::assertSame(
@@ -352,8 +364,11 @@ final class ServerRequestAdapterTest extends TestCase
     public function testReturnHttpMethodFromAdapterWithBodyAndHeaderOverrides(): void
     {
         $adapter = new ServerRequestAdapter(
-            HelperFactory::createRequest('POST', '/test', ['X-Http-Method-Override' => 'DELETE'])
-                ->withParsedBody(['_method' => 'put']),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+                ['X-Http-Method-Override' => 'DELETE'],
+            )->withParsedBody(['_method' => 'put']),
         );
 
         self::assertSame(
@@ -456,7 +471,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/test'),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+            ),
         );
 
         $request->getHeaders()->set('X-Http-Method-Override', " put\t");
@@ -476,7 +494,11 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/test', ['X-Http-Method-Override' => 'DELETE']),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+                ['X-Http-Method-Override' => 'DELETE'],
+            ),
         );
 
         self::assertSame(
@@ -494,7 +516,11 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/test', ['X-Http-Method-Override' => 'patch']),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+                ['X-Http-Method-Override' => 'patch'],
+            ),
         );
 
         self::assertSame(
@@ -512,7 +538,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/test'),
+            HelperFactory::createRequest(
+                'GET',
+                '/test',
+            ),
         );
 
         self::assertSame(
@@ -525,16 +554,17 @@ final class ServerRequestAdapterTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[TestWith(['GET'])]
-    #[TestWith(['HEAD'])]
-    #[TestWith(['OPTIONS'])]
-    #[TestWith(['get'])]
+    #[DataProviderExternal(RequestProvider::class, 'safeHeaderOverrides')]
     public function testReturnOriginalHttpMethodWithSafeHeaderOverrideWhenAdapterIsSet(string $overrideMethod): void
     {
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/test', ['X-Http-Method-Override' => $overrideMethod]),
+            HelperFactory::createRequest(
+                'POST',
+                '/test',
+                ['X-Http-Method-Override' => $overrideMethod],
+            ),
         );
 
         self::assertSame(
@@ -597,7 +627,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/api/users'),
+            HelperFactory::createRequest(
+                'GET',
+                '/api/users',
+            ),
         );
 
         self::assertNull(
@@ -658,14 +691,16 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/test'),
+            HelperFactory::createRequest(
+                'GET',
+                '/test',
+            ),
         );
 
         self::assertInstanceOf(
             ServerRequestInterface::class,
             $request->getPsr7Request(),
-            "'getPsr7Request()' should return a '" . ServerRequestInterface::class . "' instance when the PSR-7 "
-            . 'adapter is set.',
+            'Should return a ' . ServerRequestInterface::class . ' instance when the PSR-7 adapter is set.',
         );
     }
 
@@ -677,7 +712,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/products?category=electronics&price=500&sort=desc'),
+            HelperFactory::createRequest(
+                'GET',
+                '/products?category=electronics&price=500&sort=desc',
+            ),
         );
 
         $queryParams = $request->getQueryParams();
@@ -723,7 +761,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', "/test?{$queryString}"),
+            HelperFactory::createRequest(
+                'GET',
+                "/test?{$queryString}",
+            ),
         );
 
         self::assertSame(
@@ -747,7 +788,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/api/contact')->withBody($stream),
+            HelperFactory::createRequest(
+                'POST',
+                '/api/contact',
+            )->withBody($stream),
         );
 
         self::assertSame(
@@ -765,7 +809,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', '/test'),
+            HelperFactory::createRequest(
+                'GET',
+                '/test',
+            ),
         );
 
         self::assertEmpty(
@@ -783,7 +830,10 @@ final class ServerRequestAdapterTest extends TestCase
         $request = new Request();
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('GET', $url),
+            HelperFactory::createRequest(
+                'GET',
+                $url,
+            ),
         );
 
         self::assertSame(
@@ -799,9 +849,11 @@ final class ServerRequestAdapterTest extends TestCase
     public function testScalarParsedBodyFromParserIsIgnored(): void
     {
         $stream = HelperFactory::createStream();
+
         $stream->write('false');
 
         $request = new Request();
+
         $request->parsers = ['application/json' => JsonParser::class];
 
         $request->setPsr7Request(
@@ -826,6 +878,7 @@ final class ServerRequestAdapterTest extends TestCase
     public function testThrowInvalidConfigExceptionWhenContentTypeParserIsInvalid(): void
     {
         $request = new Request();
+
         $request->parsers = ['application/json' => stdClass::class];
 
         $this->expectException(InvalidConfigException::class);
@@ -834,13 +887,18 @@ final class ServerRequestAdapterTest extends TestCase
         );
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/api/items', ['Content-Type' => 'application/json; charset=UTF-8']),
+            HelperFactory::createRequest(
+                'POST',
+                '/api/items',
+                ['Content-Type' => 'application/json; charset=UTF-8'],
+            ),
         );
     }
 
     public function testThrowInvalidConfigExceptionWhenFallbackParserIsInvalid(): void
     {
         $request = new Request();
+
         $request->parsers = ['*' => stdClass::class];
 
         $this->expectException(InvalidConfigException::class);
@@ -849,7 +907,11 @@ final class ServerRequestAdapterTest extends TestCase
         );
 
         $request->setPsr7Request(
-            HelperFactory::createRequest('POST', '/api/items', ['Content-Type' => 'application/json']),
+            HelperFactory::createRequest(
+                'POST',
+                '/api/items',
+                ['Content-Type' => 'application/json'],
+            ),
         );
     }
 }

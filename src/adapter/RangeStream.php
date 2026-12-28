@@ -34,7 +34,7 @@ final class RangeStream implements StreamInterface
     /**
      * Default chunk size, in bytes, used by {@see getContents()} when reading the underlying stream.
      */
-    private const READ_BUFFER_LENGTH = 8192;
+    private const int READ_BUFFER_LENGTH = 8192;
     /**
      * Total number of bytes exposed by the range, derived from `$end - $begin + 1`.
      */

@@ -31,7 +31,7 @@
         }
     ],
     "require": {
-        "php": ">=8.3",
+        "php": ">=8.4",
         "ext-filter": "*",
         "ext-mbstring": "*",
         "psr/container": "^2.0",
@@ -45,12 +45,13 @@
         "httpsoft/http-message": "^1.1",
         "infection/infection": "^0.35",
         "llm/skills": "^1.23",
-        "php-forge/baseline": "^0.2",
-        "php-forge/coding-standard": "^0.3",
+        "php-forge/coding-standard": "^0.4",
         "php-forge/support": "^0.3",
         "php-http/psr7-integration-tests": "^1.4",
+        "phpbench/phpbench": "^1.7",
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan-strict-rules": "^2.0.3",
+        "phpstan/tally": "^1.0",
         "phpunit/phpunit": "^10.5",
         "xepozz/internal-mocker": "^1.4",
         "yii2-extensions/phpstan": "^0.7"
@@ -87,6 +88,7 @@
     },
     "scripts": {
         "actionlint": "actionlint",
+        "benchmark": "phpbench run --report=aggregate",
         "check-dependencies": "composer-require-checker check",
         "ecs": "ecs check --fix",
         "ecs-check": "ecs check --ansi",
@@ -98,11 +100,13 @@
         "rector": "rector process",
         "rector-check": "rector process --dry-run",
         "static": "phpstan --memory-limit=-1",
+        "tally": "tally run --jobs=1",
         "tests": "phpunit",
         "zizmor": "zizmor --persona=pedantic .github"
     },
     "scripts-descriptions": {
         "actionlint": "Lints GitHub Actions workflows with actionlint.",
+        "benchmark": "Measures wall time for the bridge and Yii DI workloads with PHPBench.",
         "check-dependencies": "Verifies that used symbols are declared as Composer dependencies.",
         "ecs": "Applies coding standard fixes with ECS.",
         "ecs-check": "Checks coding standards with ECS without modifying files.",
@@ -111,6 +115,7 @@
         "rector": "Applies automated refactoring with Rector.",
         "rector-check": "Previews Rector refactoring without modifying files.",
         "static": "Runs static analysis with PHPStan.",
+        "tally": "Counts DI instructions, simulated cycles and PHP heap usage in a single process.",
         "tests": "Runs PHPUnit.",
         "zizmor": "Audits GitHub Actions workflows with zizmor."
     },

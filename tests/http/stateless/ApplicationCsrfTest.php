@@ -89,7 +89,7 @@ final class ApplicationCsrfTest extends TestCase
      */
     public function testReturnBadRequestResponseForPostWithMissingCsrfToken(): void
     {
-        $rawToken = (new Security())->generateRandomString();
+        $rawToken = new Security()->generateRandomString();
 
         $cookies = $this->signCookies(['_csrf' => $rawToken]);
 
@@ -131,7 +131,10 @@ final class ApplicationCsrfTest extends TestCase
                 'POST',
                 '/site/post',
                 ['Content-Type' => 'application/x-www-form-urlencoded'],
-                ['action' => 'upload', '_csrf' => $tamperedToken],
+                [
+                    'action' => 'upload',
+                    '_csrf' => $tamperedToken,
+                ],
             )->withCookieParams($cookies),
         );
 
@@ -168,7 +171,7 @@ final class ApplicationCsrfTest extends TestCase
         $signedValue = urldecode($semicolon === false ? $rawValue : substr($rawValue, 0, $semicolon));
 
         self::assertIsString(
-            (new Security())->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
+            new Security()->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
             'CSRF cookie value must be signed with the validation key.',
         );
     }
@@ -192,7 +195,10 @@ final class ApplicationCsrfTest extends TestCase
                 'POST',
                 '/site/post',
                 ['Content-Type' => 'application/x-www-form-urlencoded'],
-                ['action' => 'upload', '_csrf' => $maskedToken],
+                [
+                    'action' => 'upload',
+                    '_csrf' => $maskedToken,
+                ],
             )->withCookieParams($cookies),
         );
 

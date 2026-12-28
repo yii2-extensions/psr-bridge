@@ -17,8 +17,8 @@ use yii\helpers\ArrayHelper;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\PathRestorationProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_flip;
 use function array_intersect_key;
@@ -46,7 +46,12 @@ final class ApplicationReinitializationTest extends TestCase
         $app = ApplicationFactory::stateless();
 
         // First request
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             Application::STATE_END,
@@ -55,7 +60,12 @@ final class ApplicationReinitializationTest extends TestCase
         );
 
         // Second request - reinitialization should properly transition states
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             Application::STATE_END,
@@ -73,11 +83,26 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app = ApplicationFactory::stateless();
 
-        $app->set('workerService', $service);
+        $app->set(
+            'workerService',
+            $service,
+        );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
+
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $service,
@@ -93,12 +118,36 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $service = new stdClass();
 
-        $app = ApplicationFactory::stateless(['persistentComponents' => ['db', 'cache', 'pool*']]);
+        $app = ApplicationFactory::stateless(
+            [
+                'persistentComponents' => [
+                    'db',
+                    'cache',
+                    'pool*',
+                ],
+            ],
+        );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-        $app->set('poolPrimary', $service);
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
+
+        $app->set(
+            'poolPrimary',
+            $service,
+        );
+
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $service,
@@ -114,12 +163,27 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         // registered by an action or a bootstrap component for the current visitor only.
-        $app->set('requestService', new stdClass());
+        $app->set(
+            'requestService',
+            new stdClass(),
+        );
+
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertFalse(
             $app->has('requestService'),
@@ -136,11 +200,15 @@ final class ApplicationReinitializationTest extends TestCase
 
         // Simulate multiple requests to verify stability
         for ($i = 0; $i < 10; $i++) {
-            $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-            $this->assertSiteIndexJsonResponse(
-                $response,
+            $response = $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
             );
+
+            $this->assertSiteIndexJsonResponse($response);
+
             self::assertSame(
                 $app,
                 Yii::$app,
@@ -154,25 +222,32 @@ final class ApplicationReinitializationTest extends TestCase
      */
     public function testPersistentComponentAddedToListWithPatternsRestoresItsEventHandlers(): void
     {
-        $app = ApplicationFactory::stateless(
-            [
-                'components' => [
-                    'mailer' => ['class' => Component::class],
-                ],
-            ],
-        );
+        $app = ApplicationFactory::stateless(['components' => ['mailer' => ['class' => Component::class]]]);
 
         $app->persistentComponents = ['queue*'];
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         // the list changes during the request; the component is loaded before anything else reads the list.
-        $app->persistentComponents = ['queue*', 'mailer'];
+        $app->persistentComponents = [
+            'queue*',
+            'mailer',
+        ];
 
-        /** @var Component $mailer */
+        /**
+         * @var Component $mailer
+         */
         $mailer = $app->get('mailer');
 
-        $mailer->on('ping', static fn(): null => null);
+        $mailer->on(
+            'ping',
+            static fn(): null => null,
+        );
 
         $app->finalize();
 
@@ -201,13 +276,24 @@ final class ApplicationReinitializationTest extends TestCase
         // the list holds a reference, so the entry changes without the list being assigned again.
         $app->persistentComponents = [&$entry];
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $mailer = $app->get('mailer');
         $queue = $app->get('queueMain');
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $mailer,
@@ -225,7 +311,13 @@ final class ApplicationReinitializationTest extends TestCase
         $entry = 'queue*';
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertNotSame(
             $mailer,
@@ -244,22 +336,26 @@ final class ApplicationReinitializationTest extends TestCase
      */
     public function testPersistentComponentLoadedBeforeFirstRequestIsRebuiltOnceItStopsBeingPersistent(): void
     {
-        $app = ApplicationFactory::stateless(
-            [
-                'components' => [
-                    'mailer' => ['class' => Component::class],
-                ],
-            ],
-        );
+        $app = ApplicationFactory::stateless(['components' => ['mailer' => ['class' => Component::class]]]);
 
         $app->persistentComponents = ['mailer'];
 
         $mailer = new Component();
 
         // instance the worker loads before its first request, for example to warm a connection.
-        $app->set('mailer', $mailer);
+        $app->set(
+            'mailer',
+            $mailer,
+        );
+
         $app->get('mailer');
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $mailer,
@@ -270,7 +366,13 @@ final class ApplicationReinitializationTest extends TestCase
         $app->persistentComponents = [];
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertNotSame(
             $mailer,
@@ -288,20 +390,26 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response1);
 
         $cache1 = $app->cache;
 
         // Second request
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response2,
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response2);
 
         $cache2 = $app->cache;
 
@@ -326,15 +434,29 @@ final class ApplicationReinitializationTest extends TestCase
             ],
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $mailer = $app->get('mailer');
         $queue = $app->get('queueMain');
 
-        $app->persistentComponents = ['mailer', 'queue*'];
+        $app->persistentComponents = [
+            'mailer',
+            'queue*',
+        ];
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $mailer,
@@ -350,7 +472,13 @@ final class ApplicationReinitializationTest extends TestCase
         $app->persistentComponents = [];
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertNotSame(
             $mailer,
@@ -380,12 +508,23 @@ final class ApplicationReinitializationTest extends TestCase
             ],
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $formatter = $app->formatter;
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $formatter,
@@ -404,13 +543,32 @@ final class ApplicationReinitializationTest extends TestCase
      */
     public function testPersistentErrorHandlerStillAnswersLaterRequests(): void
     {
-        $app = ApplicationFactory::stateless(['persistentComponents' => ['db', 'cache', 'errorHandler']]);
+        $app = ApplicationFactory::stateless(
+            [
+                'persistentComponents' => [
+                    'db',
+                    'cache',
+                    'errorHandler',
+                ],
+            ],
+        );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
+
         $app->finalize();
 
         // Yii calls `exit(1)` during reinitialization when the error handler definition is missing.
-        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $response = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             200,
@@ -432,7 +590,12 @@ final class ApplicationReinitializationTest extends TestCase
 
         try {
             for ($i = 0; $i < 3; $i++) {
-                $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+                $app->handle(
+                    HelperFactory::createRequest(
+                        'GET',
+                        'site/index',
+                    ),
+                );
 
                 self::assertSame(
                     $configured,
@@ -454,23 +617,25 @@ final class ApplicationReinitializationTest extends TestCase
      */
     public function testReinitializationHandlesErrorsCorrectly(): void
     {
-        $app = ApplicationFactory::stateless(
-            [
-                'components' => [
-                    'errorHandler' => ['errorAction' => null],
-                ],
-            ],
-        );
+        $app = ApplicationFactory::stateless(['components' => ['errorHandler' => ['errorAction' => null]]]);
 
         // First request - success
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
 
+        $this->assertSiteIndexJsonResponse($response1);
+
         // Second request - error
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/trigger-exception'));
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/trigger-exception',
+            ),
+        );
 
         self::assertSame(
             500,
@@ -479,11 +644,14 @@ final class ApplicationReinitializationTest extends TestCase
         );
 
         // Third request - success again (verify recovery)
-        $response3 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response3,
+        $response3 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response3);
     }
 
     /**
@@ -492,12 +660,18 @@ final class ApplicationReinitializationTest extends TestCase
      */
     public function testReinitializationKeepsConfigAdjustedAfterParentPreInit(): void
     {
-        /** @var array<string, mixed> $config */
+        /**
+         * @var array<string, mixed> $config
+         */
         $config = ReflectionHelper::inaccessibleProperty(
             ApplicationFactory::stateless(
                 [
                     'name' => 'Configured',
-                    'persistentComponents' => ['db', 'cache', 'mailer'],
+                    'persistentComponents' => [
+                        'db',
+                        'cache',
+                        'mailer',
+                    ],
                     'components' => ['mailer' => ['class' => Component::class]],
                 ],
             ),
@@ -530,7 +704,12 @@ final class ApplicationReinitializationTest extends TestCase
         };
 
         for ($i = 1; $i <= 3; $i++) {
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
 
             self::assertSame(
                 "Adjusted {$i}",
@@ -553,7 +732,9 @@ final class ApplicationReinitializationTest extends TestCase
             );
 
             $app->get('mailer');
+
             $app->name = 'Changed';
+
             $app->finalize();
         }
     }
@@ -576,16 +757,26 @@ final class ApplicationReinitializationTest extends TestCase
         $sizes = [];
 
         for ($i = 0; $i < 5; $i++) {
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
 
             // one new ID per request, as an action that names a component after the current visitor.
-            $app->set("visitor{$i}", ['class' => Component::class]);
+            $app->set(
+                "visitor{$i}",
+                ['class' => Component::class],
+            );
+
             $app->get("visitor{$i}");
+
             $app->finalize();
 
             $size = 0;
 
-            foreach ((new ReflectionClass(Application::class))->getProperties() as $property) {
+            foreach (new ReflectionClass(Application::class)->getProperties() as $property) {
                 if ($property->getDeclaringClass()->getName() === Application::class) {
                     $value = $property->getValue($app);
 
@@ -612,21 +803,27 @@ final class ApplicationReinitializationTest extends TestCase
         $app = ApplicationFactory::stateless();
 
         // First request
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response1);
 
         $webAlias1 = Yii::getAlias('@web');
         $webrootAlias1 = Yii::getAlias('@webroot');
 
         // Second request
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response2,
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response2);
 
         $webAlias2 = Yii::getAlias('@web');
         $webrootAlias2 = Yii::getAlias('@webroot');
@@ -652,12 +849,23 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app->language = 'pt-BR';
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $app->language = 'es-ES';
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             'pt-BR',
@@ -673,14 +881,25 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         // data providers an action creates without an explicit ID for the current visitor.
         new ArrayDataProvider();
         new ArrayDataProvider();
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $dataProvider = new ArrayDataProvider();
 
@@ -714,7 +933,7 @@ final class ApplicationReinitializationTest extends TestCase
         );
         self::assertSame(
             'dp-1',
-            (new ArrayDataProvider())->id,
+            new ArrayDataProvider()->id,
             "Second data provider of a request must be 'dp-1'.",
         );
     }
@@ -726,10 +945,16 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         // widgets rendered for the current visitor, the last one left open by a failed render.
-        (new Widget())->getId();
+        new Widget()->getId();
+
         Widget::begin();
 
         $pjax = new ReflectionClass(Pjax::class);
@@ -738,7 +963,13 @@ final class ApplicationReinitializationTest extends TestCase
         $pjax->setStaticPropertyValue('counter', 2);
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             [],
@@ -752,7 +983,7 @@ final class ApplicationReinitializationTest extends TestCase
         );
         self::assertSame(
             'w0',
-            (new Widget())->getId(),
+            new Widget()->getId(),
             "First automatic widget ID must be 'w0'.",
         );
     }
@@ -764,7 +995,12 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $basePath = $app->getBasePath();
 
@@ -772,7 +1008,13 @@ final class ApplicationReinitializationTest extends TestCase
         Yii::setAlias('@app', '/changed');
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $basePath,
@@ -812,7 +1054,12 @@ final class ApplicationReinitializationTest extends TestCase
         ];
 
         for ($i = 0; $i < 3; $i++) {
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
 
             self::assertSame(
                 $configured,
@@ -850,15 +1097,27 @@ final class ApplicationReinitializationTest extends TestCase
         $app = ApplicationFactory::stateless();
 
         try {
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
 
             // state an action or a locale component changes for the current visitor only.
             $app->language = 'es-ES';
             $app->sourceLanguage = 'es-ES';
 
             $app->setTimeZone($timeZone === 'America/Caracas' ? 'Europe/Madrid' : 'America/Caracas');
+
             $app->finalize();
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
 
             self::assertSame(
                 'en-US',
@@ -895,11 +1154,21 @@ final class ApplicationReinitializationTest extends TestCase
             ],
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $expected = Yii::getAlias($alias);
 
@@ -908,7 +1177,12 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $expected,
@@ -937,13 +1211,24 @@ final class ApplicationReinitializationTest extends TestCase
             ],
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $aliases = Yii::$aliases;
+
         $expected = $read($app);
 
         // path an action changes for the current visitor only, with the aliases put back as they were.
@@ -953,7 +1238,12 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $expected,
@@ -981,17 +1271,32 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app = ApplicationFactory::pathSpy(array_intersect_key($paths, array_flip($configured)));
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $app->finalize();
 
         $app->pathCalls = [];
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             [],
@@ -1004,7 +1309,12 @@ final class ApplicationReinitializationTest extends TestCase
 
         $app->finalize();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             $configured,
@@ -1022,28 +1332,29 @@ final class ApplicationReinitializationTest extends TestCase
     {
         ErrorHandlerSpy::reset();
 
-        $app = ApplicationFactory::stateless(
-            [
-                'components' => [
-                    'errorHandler' => [
-                        'class' => ErrorHandlerSpy::class,
-                    ],
-                ],
-            ],
+        $app = ApplicationFactory::stateless(['components' => ['errorHandler' => ['class' => ErrorHandlerSpy::class]]]);
+
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
 
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $this->assertSiteIndexJsonResponse($response1);
 
-        $this->assertSiteIndexJsonResponse(
-            $response1,
-        );
         self::assertSame(
             0,
             ErrorHandlerSpy::$unregisterCalls,
             'The first request should not unregister an error handler on a fresh application instance.',
         );
 
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $this->assertSiteIndexJsonResponse(
             $response2,
@@ -1063,29 +1374,31 @@ final class ApplicationReinitializationTest extends TestCase
         $app = ApplicationFactory::stateless(
             [
                 'persistentComponents' => ['customPersistent'],
-                'components' => [
-                    'customPersistent' => [
-                        'class' => Component::class,
-                    ],
-                ],
+                'components' => ['customPersistent' => ['class' => Component::class]],
             ],
         );
 
         // First request
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response1);
 
         $customComponent1 = $app->get('customPersistent');
 
         // Second request
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response2,
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response2);
 
         $customComponent2 = $app->get('customPersistent');
 
@@ -1103,16 +1416,24 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response1);
 
         $request1 = $app->request;
         $response1Component = $app->response;
 
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/statuscode'));
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/statuscode',
+            ),
+        );
 
         self::assertSame(
             201,
@@ -1142,22 +1463,30 @@ final class ApplicationReinitializationTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $response1 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response1,
+        $response1 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response1);
+
         self::assertSame(
             $app,
             Yii::$app,
             'Yii::$app should reference the same Application instance after first request.',
         );
 
-        $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
-
-        $this->assertSiteIndexJsonResponse(
-            $response2,
+        $response2 = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
         );
+
+        $this->assertSiteIndexJsonResponse($response2);
+
         self::assertSame(
             $app,
             Yii::$app,

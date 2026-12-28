@@ -4,27 +4,35 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\provider;
 
+use ArrayObject;
+use HttpSoft\Message\StreamTrait;
+use yii\base\InvalidConfigException;
 use yii\di\{Container, Instance};
 use yii2\extensions\psrbridge\tests\support\stub\di\{
     AbstractColor,
     AbstractPart,
     Car,
     Color,
+    CountedPart,
     Door,
     Engine,
     EngineInterface,
     Garage,
     HiddenPart,
+    Hitch,
     HitchInterface,
     Level,
     PartFactory,
     Trailer,
+    Wheel,
 };
 
 /**
  * Data provider for {@see \yii2\extensions\psrbridge\tests\di\ContainerTest},
- * {@see \yii2\extensions\psrbridge\tests\di\ContainerIsolationTest} and
- * {@see \yii2\extensions\psrbridge\tests\di\ContainerPsrTest} test cases.
+ * {@see \yii2\extensions\psrbridge\tests\di\ContainerIsolationTest},
+ * {@see \yii2\extensions\psrbridge\tests\di\ContainerPsrTest},
+ * {@see \yii2\extensions\psrbridge\tests\di\LazyTest} and
+ * {@see \yii2\extensions\psrbridge\tests\http\stateless\ApplicationContainerReplacementTest} test cases.
  */
 final class ContainerProvider
 {
@@ -155,18 +163,36 @@ final class ContainerProvider
     {
         return [
             'closure' => [
-                static fn(object $container, array $params, array $config): Color => PartFactory::create(
-                    $container,
-                    $params,
-                    $config,
-                ),
+                PartFactory::create(...),
             ],
             'invokable object' => [new PartFactory()],
             'static method' => [
-                [
-                    PartFactory::class,
-                    'create',
-                ],
+                PartFactory::create(...),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{bool, bool}>
+     */
+    public static function lazyServiceContainers(): array
+    {
+        return [
+            'bridge ghost' => [
+                true,
+                false,
+            ],
+            'bridge proxy' => [
+                true,
+                true,
+            ],
+            'Yii ghost' => [
+                false,
+                false,
+            ],
+            'Yii proxy' => [
+                false,
+                true,
             ],
         ];
     }
@@ -239,6 +265,44 @@ final class ContainerProvider
                 'missing',
                 'Failed to instantiate component or class "missing".',
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{class-string}>
+     */
+    public static function unsupportedLazyProxies(): array
+    {
+        return [
+            'abstract class with state' => [AbstractPart::class],
+            'enum' => [Level::class],
+            'interface' => [EngineInterface::class],
+            'internal class' => [ArrayObject::class],
+            'internal ancestor' => [InvalidConfigException::class],
+            'no properties' => [Hitch::class],
+            'static state only' => [CountedPart::class],
+            'trait with state' => [StreamTrait::class],
+            'virtual state only' => [
+                new class {
+                    public int $value {
+                        get => 1;
+                    }
+
+                    public function __construct() {}
+                }::class,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, array{class-string}>
+     */
+    public static function unsupportedLazyServices(): array
+    {
+        return [
+            ...self::unsupportedLazyProxies(),
+            'no constructor' => [Wheel::class],
+            'non-public constructor' => [Instance::class],
         ];
     }
 }

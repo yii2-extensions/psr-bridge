@@ -34,6 +34,18 @@ enum Message: string
     case CONTAINER_CLASS_NOT_INSTANTIABLE = 'Can not instantiate %s.';
 
     /**
+     * Error when a factory cannot provide a lazy proxy for the requested class.
+     */
+    case CONTAINER_INVALID_LAZY_PROXY = "Lazy proxy '%s' requires a concrete user-defined class with a backed "
+        . 'instance property and no internal ancestor.';
+
+    /**
+     * Error when a service cannot be initialized on first state access.
+     */
+    case CONTAINER_INVALID_LAZY_SERVICE = "Lazy service '%s' requires an instantiable user-defined class with a "
+        . 'public constructor, a backed instance property and no internal ancestor.';
+
+    /**
      * Error when a seek target lies outside the contents of a content stream.
      */
     case CONTENT_STREAM_SEEK_POSITION_INVALID = 'Cannot seek outside the stream contents.';

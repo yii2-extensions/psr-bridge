@@ -6,8 +6,8 @@ namespace yii2\extensions\psrbridge\tests\creator;
 
 use PHPUnit\Framework\Attributes\Group;
 use yii2\extensions\psrbridge\creator\InputBody;
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ThrowingStreamFactory;
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 /**
  * Unit tests for {@see InputBody} opening `php://input` on demand.

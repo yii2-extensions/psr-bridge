@@ -29,7 +29,7 @@ final class SiteController extends Controller
     /**
      * Mock time for cookies.
      */
-    private const MOCK_TIME = 1755867797;
+    private const int MOCK_TIME = 1755867797;
 
     public function actionAddCookiesToResponse(): void
     {

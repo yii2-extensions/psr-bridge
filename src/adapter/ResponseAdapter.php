@@ -92,7 +92,9 @@ final class ResponseAdapter
             $this->psrResponse->statusText,
         );
 
-        /** @var array<string, string[]> $headers */
+        /**
+         * @var array<string, string[]> $headers
+         */
         $headers = $this->psrResponse->getHeaders()->toArray();
 
         // add headers

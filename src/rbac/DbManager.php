@@ -250,7 +250,9 @@ class DbManager extends \yii\rbac\DbManager
                 return;
             }
 
-            /** @var array{array<Item>, array<Rule>, array<mixed>} $loaded */
+            /**
+             * @var array{array<Item>, array<Rule>, array<mixed>} $loaded
+             */
             $loaded = [
                 $this->items,
                 $this->rules,
@@ -266,7 +268,9 @@ class DbManager extends \yii\rbac\DbManager
 
         [, $items, $serializedRules, $this->parents] = self::$structure;
 
-        /** @var array<Rule> $rules */
+        /**
+         * @var array<Rule> $rules
+         */
         $rules = unserialize($serializedRules);
 
         $this->items = array_map(self::copyItem(...), $items);

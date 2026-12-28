@@ -9,8 +9,8 @@ use Psr\Http\Message\UploadedFileInterface;
 use yii\base\InvalidArgumentException;
 use yii2\extensions\psrbridge\creator\UploadedFileCreator;
 use yii2\extensions\psrbridge\exception\Message;
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\StreamFactorySpy;
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use const UPLOAD_ERR_NO_FILE;
 use const UPLOAD_ERR_OK;
@@ -471,7 +471,9 @@ final class UploadedFileCreatorTest extends TestCase
             "Should create an 'UploadedFileInterface' for failed multiple upload entries.",
         );
 
-        /** @var UploadedFileInterface $failedDocument */
+        /**
+         * @var UploadedFileInterface $failedDocument
+         */
         $failedDocument = $documents[1];
 
         self::assertSame(

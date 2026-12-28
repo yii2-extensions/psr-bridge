@@ -11,8 +11,8 @@ use Yii;
 use yii\base\InvalidConfigException;
 use yii\di\{Container, NotInstantiableException};
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerWithContext;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function html_entity_decode;
 

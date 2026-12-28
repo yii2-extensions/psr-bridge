@@ -10,7 +10,7 @@ use yii\di\NotInstantiableException;
 /**
  * Stands for a constructor parameter whose default value is evaluated for each object, such as `new NullLogger()`.
  */
-final class ParameterDefault
+final readonly class ParameterDefault
 {
     /**
      * Stores the parameter and optional class to resolve before evaluating its default.
@@ -19,8 +19,8 @@ final class ParameterDefault
      * @param string|null $class Class the container is asked for before the default applies, if any.
      */
     public function __construct(
-        private readonly ReflectionParameter $parameter,
-        private readonly string|null $class = null,
+        private ReflectionParameter $parameter,
+        private string|null $class = null,
     ) {}
 
     /**

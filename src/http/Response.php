@@ -72,7 +72,9 @@ class Response extends \yii\web\Response
             }
         }
 
-        /** @var int|null $lifetime */
+        /**
+         * @var int|null $lifetime
+         */
         $lifetime = $cookieParams['lifetime'] ?? null;
 
         if ($lifetime > 0) {

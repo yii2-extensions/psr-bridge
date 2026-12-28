@@ -18,7 +18,7 @@ use function ucwords;
 /**
  * Emits PSR-7 responses through PHP SAPI.
  */
-final class SapiEmitter
+final readonly class SapiEmitter
 {
     /**
      * Configures the maximum bytes read in each body-emission chunk.
@@ -27,7 +27,7 @@ final class SapiEmitter
      *
      * @throws InvalidArgumentException when the buffer length is less than 1.
      */
-    public function __construct(private readonly int $bufferLength = 8192)
+    public function __construct(private int $bufferLength = 8192)
     {
         if ($bufferLength < 1) {
             throw new InvalidArgumentException(
@@ -98,7 +98,7 @@ final class SapiEmitter
 
             match ($name) {
                 'Set-Cookie' => array_map(
-                    static fn(string $value) => header("$name: $value", false),
+                    static fn(string $value): null => header("$name: $value", false),
                     $values,
                 ),
                 default => header("$name: " . implode(', ', $values)),

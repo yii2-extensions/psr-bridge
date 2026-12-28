@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\adapter;
 
-use PHPUnit\Framework\Attributes\{Group, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, TestWith};
 use PHPUnit\Framework\MockObject\Exception;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 use yii2\extensions\psrbridge\adapter\RangeStream;
 use yii2\extensions\psrbridge\exception\Message;
+use yii2\extensions\psrbridge\tests\provider\RangeProvider;
 use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use function fopen;
@@ -20,10 +21,11 @@ use function str_repeat;
 
 use const SEEK_CUR;
 use const SEEK_END;
-use const SEEK_SET;
 
 /**
  * Unit tests for the {@see RangeStream} PSR-7 range-bounded stream wrapper.
+ *
+ * {@see RangeProvider} for test case data providers.
  */
 #[Group('adapter')]
 final class RangeStreamTest extends TestCase
@@ -41,6 +43,7 @@ final class RangeStreamTest extends TestCase
         fseek($resource, 0);
 
         $stream = HelperFactory::createStreamFactory()->createStreamFromResource($resource);
+
         $rangeStream = new RangeStream($stream, 0, 3);
 
         $rangeStream->close();
@@ -136,6 +139,7 @@ final class RangeStreamTest extends TestCase
         fseek($resource, 0);
 
         $stream = HelperFactory::createStreamFactory()->createStreamFromResource($resource);
+
         $rangeStream = new RangeStream($stream, 0, 3);
 
         $detached = $rangeStream->detach();
@@ -167,6 +171,7 @@ final class RangeStreamTest extends TestCase
         fseek($resource, 0);
 
         $stream = HelperFactory::createStreamFactory()->createStreamFromResource($resource);
+
         $rangeStream = new RangeStream($stream, 2, 5);
 
         self::assertSame(
@@ -283,7 +288,9 @@ final class RangeStreamTest extends TestCase
         );
 
         $stream = HelperFactory::createStreamFactory()->createStreamFromResource($resource);
+
         $rangeStream = new RangeStream($stream, 2, 5);
+
         $metadata = $rangeStream->getMetadata();
 
         self::assertIsArray(
@@ -569,6 +576,7 @@ final class RangeStreamTest extends TestCase
     public function testTellReturnsZeroWhenUnderlyingIsBelowBegin(): void
     {
         $stream = $this->stream('0123456789');
+
         $rangeStream = new RangeStream($stream, 2, 5);
 
         $stream->seek(0);
@@ -658,12 +666,7 @@ final class RangeStreamTest extends TestCase
         $rangeStream->rewind();
     }
 
-    #[TestWith([false, SEEK_SET])]
-    #[TestWith([false, SEEK_CUR])]
-    #[TestWith([false, SEEK_END])]
-    #[TestWith([true, SEEK_SET])]
-    #[TestWith([true, SEEK_CUR])]
-    #[TestWith([true, SEEK_END])]
+    #[DataProviderExternal(RangeProvider::class, 'unavailableStreamSeeks')]
     public function testThrowRuntimeExceptionWhenSeekingUnavailableStream(bool $detach, int $whence): void
     {
         $rangeStream = new RangeStream($this->stream('test'), 0, 3);
@@ -727,10 +730,18 @@ final class RangeStreamTest extends TestCase
     {
         $stream = $this->createMock(StreamInterface::class);
 
-        $stream->method('isSeekable')->willReturn(true);
-        $stream->method('eof')->willReturn(false);
-        $stream->method('tell')->willReturn(0);
-        $stream->method('read')->willThrowException(new RuntimeException('Read failed.'));
+        $stream
+            ->method('isSeekable')
+            ->willReturn(true);
+        $stream
+            ->method('eof')
+            ->willReturn(false);
+        $stream
+            ->method('tell')
+            ->willReturn(0);
+        $stream
+            ->method('read')
+            ->willThrowException(new RuntimeException('Read failed.'));
 
         $rangeStream = new RangeStream($stream, 0, 3);
 

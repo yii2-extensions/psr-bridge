@@ -26,7 +26,8 @@ jobs:
     with:
       composer-command: require yiisoft/yii2:${{ matrix.yii }}
       concurrency-group: phpunit-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
-      extensions: mbstring, gd, pdo, pdo_sqlite, runkit7, sodium, sockets
+      extensions: mbstring, gd, pdo, pdo_sqlite, sodium, sockets
       ignore-platform-reqs-php-version: "[8.6]"
+      php-version: "[8.4, 8.5, 8.6]"
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

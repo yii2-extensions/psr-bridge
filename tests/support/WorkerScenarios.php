@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\support\scenario;
 
 use Closure;
+use HttpSoft\Message\Uri;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use yii\helpers\ArrayHelper;
+use yii2\extensions\psrbridge\http\ErrorHandler;
 use HttpSoft\Message\{ResponseFactory, ServerRequest, StreamFactory, UploadedFileFactory};
 use InvalidArgumentException;
 use RuntimeException;
@@ -39,6 +45,7 @@ use const UPLOAD_ERR_OK;
 /**
  * @param Closure(): mixed $callback
  * @param array<string, mixed> $config
+ *
  * @return Application<\yii\web\IdentityInterface>
  */
 function application(Closure $callback, array $config = []): Application
@@ -48,8 +55,8 @@ function application(Closure $callback, array $config = []): Application
         'basePath' => sys_get_temp_dir(),
         'runtimePath' => sys_get_temp_dir() . '/psr-bridge-regressions',
         'container' => ['definitions' => [
-            \Psr\Http\Message\ResponseFactoryInterface::class => ResponseFactory::class,
-            \Psr\Http\Message\StreamFactoryInterface::class => StreamFactory::class,
+            ResponseFactoryInterface::class => ResponseFactory::class,
+            StreamFactoryInterface::class => StreamFactory::class,
         ]],
         'controllerMap' => ['probe' => ['class' => ProbeController::class, 'callback' => $callback]],
         'components' => [
@@ -68,7 +75,7 @@ function application(Closure $callback, array $config = []): Application
         ],
     ];
 
-    return new Application(\yii\helpers\ArrayHelper::merge($base, $config));
+    return new Application(ArrayHelper::merge($base, $config));
 }
 
 /**
@@ -82,7 +89,7 @@ function request(array $cookies = []): ServerRequest
 /**
  * @return array<array-key, string>
  */
-function cookies(\Psr\Http\Message\ResponseInterface $response): array
+function cookies(ResponseInterface $response): array
 {
     $result = [];
 
@@ -103,7 +110,7 @@ function cookies(\Psr\Http\Message\ResponseInterface $response): array
 function run(string $scenario): array
 {
     if ($scenario === 'yii-overrides') {
-        $handler = new class extends \yii2\extensions\psrbridge\http\ErrorHandler {
+        $handler = new class extends ErrorHandler {
             // @phpstan-ignore missingType.return (This regression deliberately preserves an untyped Yii override.)
             public function register()
             {
@@ -138,15 +145,17 @@ function run(string $scenario): array
             [
                 'components' => [
                     'errorHandler' => [
-                        'class' => \yii2\extensions\psrbridge\http\ErrorHandler::class,
+                        'class' => ErrorHandler::class,
                         'on shutdown' => static function (): void {
-                            /** @var string $file */
-                            $file = $GLOBALS['shutdown-file'] ?? throw new \RuntimeException('Missing shutdown marker.');
+                            /**
+                             * @var string $file
+                             */
+                            $file = $GLOBALS['shutdown-file'] ?? throw new RuntimeException('Missing shutdown marker.');
                             file_put_contents($file, "handled\n", FILE_APPEND);
                         },
                     ],
                 ],
-            ]
+            ],
         );
 
         for ($i = 0; $i < 4; $i++) {
@@ -349,7 +358,7 @@ function run(string $scenario): array
                         'probe',
                         static function () use (&$temporary): void {
                             $temporary++;
-                        }
+                        },
                     );
                 }
 
@@ -399,7 +408,7 @@ function run(string $scenario): array
                 return [
                     'alive' => count(array_filter($refs, static fn(WeakReference $ref): bool => $ref->get() !== null)),
                 ];
-            }
+            },
         );
         $psr = $app->handle(request());
 
@@ -415,7 +424,7 @@ function run(string $scenario): array
                 Yii::$app->response->cookies->add(new Cookie(['name' => 'before-error', 'value' => 'kept']));
 
                 throw new ForbiddenHttpException('denied');
-            }
+            },
         );
         $psr = $app->handle(request());
 
@@ -499,10 +508,10 @@ function run(string $scenario): array
         $bound->setPsr7Request(
             request()
                 ->withUri(
-                    new \HttpSoft\Message\Uri(
-                        $scenario === 'https-current' ? 'https://example.test/' : 'http://example.test/'
-                    )
-                )
+                    new Uri(
+                        $scenario === 'https-current' ? 'https://example.test/' : 'http://example.test/',
+                    ),
+                ),
         );
 
         return ['secure' => $bound->getIsSecureConnection()];
@@ -537,7 +546,7 @@ function run(string $scenario): array
                 $GLOBALS['download-process'] = $process;
 
                 return $response->sendStreamAsFile($pipes[1], 'pipe.txt', ['fileSize' => 6]);
-            }
+            },
         );
 
         $psr = $app->handle(request());

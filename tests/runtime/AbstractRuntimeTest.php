@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 use yii\base\InvalidConfigException;
 use yii2\extensions\psrbridge\runtime\AbstractRuntime;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\runtime\ServerRuntime;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for the {@see AbstractRuntime} base of the server descriptions.
@@ -24,9 +24,14 @@ final class AbstractRuntimeTest extends TestCase
     {
         $app = ApplicationFactory::stateless(['components' => ['runtime' => ['class' => stdClass::class]]]);
 
-        (new ServerRuntime($app))->register();
+        new ServerRuntime($app)->register();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertInstanceOf(
             stdClass::class,
@@ -49,7 +54,13 @@ final class AbstractRuntimeTest extends TestCase
         $requestCounts = [1, 2];
 
         foreach ($requestCounts as $requests) {
-            $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+            $app->handle(
+                HelperFactory::createRequest(
+                    'GET',
+                    'site/index',
+                ),
+            );
+
             $app->finalize();
 
             self::assertSame(
@@ -78,11 +89,16 @@ final class AbstractRuntimeTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertSame(
             [],
-            (new ServerRuntime($app, worker: false))->getWorkerStats(),
+            new ServerRuntime($app, worker: false)->getWorkerStats(),
             'One application per request has no history.',
         );
     }

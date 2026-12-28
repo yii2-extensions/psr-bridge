@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use RuntimeException;
 use PHPUnit\Framework\Attributes\{PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use WeakReference;
 use yii2\extensions\psrbridge\http\{ErrorHandler, Session};
@@ -46,7 +47,7 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
     }
 
     public function testErrorDispatcherIsRegisteredOnceAndDoesNotRetainOldHandlers(): void
@@ -74,7 +75,7 @@ final class ShutdownDispatchTest extends TestCase
         gc_collect_cycles();
 
         self::assertNull(
-            ($references[0] ?? throw new \RuntimeException('Missing weak reference.'))->get(),
+            ($references[0] ?? throw new RuntimeException('Missing weak reference.'))->get(),
             'Old handlers must be released.',
         );
         self::assertCount(
@@ -83,7 +84,7 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one error dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
 
         self::assertSame(
             1,
@@ -116,7 +117,7 @@ final class ShutdownDispatchTest extends TestCase
         gc_collect_cycles();
 
         self::assertNull(
-            ($references[0] ?? throw new \RuntimeException('Missing weak reference.'))->get(),
+            ($references[0] ?? throw new RuntimeException('Missing weak reference.'))->get(),
             'Old sessions must be released.',
         );
         self::assertCount(
@@ -125,7 +126,7 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one session dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
 
         self::assertSame(
             1,

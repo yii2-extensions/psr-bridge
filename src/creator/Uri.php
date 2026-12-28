@@ -36,6 +36,10 @@ final class Uri implements UriInterface
         'https' => 443,
     ];
     /**
+     * Bytes that a path holds as they are, as a `trim()` character list.
+     */
+    private const string PATH_BYTES = 'a..zA..Z0..9_-~!$&\'()*+,;=:@/.';
+    /**
      * Matches what a path cannot hold.
      */
     private const string PATH_PATTERN = '~[^a-zA-Z0-9_\-.\~!$&\'()*+,;=%:@/]++|%(?![a-fA-F0-9]{2})~';
@@ -47,6 +51,10 @@ final class Uri implements UriInterface
      * Matches what a query string or a fragment cannot hold.
      */
     private const string QUERY_PATTERN = '~[^a-zA-Z0-9_\-.\~!$&\'()*+,;=%:@/?]++|%(?![a-fA-F0-9]{2})~';
+    /**
+     * Bytes that a user name or a password holds as they are, as a `trim()` character list.
+     */
+    private const string USER_INFO_BYTES = 'a..zA..Z0..9_-~!$&\'()*+,;=.';
     /**
      * Matches what a user name or a password cannot hold.
      */
@@ -161,7 +169,7 @@ final class Uri implements UriInterface
 
             $parts = explode('?', $parts[0], 2);
 
-            $uri->path = self::encode($parts[0], self::PATH_PATTERN);
+            $uri->path = self::encode($parts[0], self::PATH_PATTERN, self::PATH_BYTES);
             $uri->query = self::normalizeQuery($parts[1] ?? '');
         }
 
@@ -250,7 +258,6 @@ final class Uri implements UriInterface
     public function withFragment(string $fragment): self
     {
         $new = clone $this;
-
         $new->fragment = self::normalizeFragment($fragment);
 
         return $new;
@@ -262,7 +269,6 @@ final class Uri implements UriInterface
     public function withHost(string $host): self
     {
         $new = clone $this;
-
         $new->host = strtolower($host);
 
         return $new;
@@ -274,8 +280,7 @@ final class Uri implements UriInterface
     public function withPath(string $path): self
     {
         $new = clone $this;
-
-        $new->path = self::encode($path, self::PATH_PATTERN);
+        $new->path = self::encode($path, self::PATH_PATTERN, self::PATH_BYTES);
 
         return $new;
     }
@@ -292,7 +297,6 @@ final class Uri implements UriInterface
     public function withPort(int|null $port): self
     {
         $new = clone $this;
-
         $new->port = self::validatePort($port);
 
         return $new;
@@ -304,7 +308,6 @@ final class Uri implements UriInterface
     public function withQuery(string $query): self
     {
         $new = clone $this;
-
         $new->query = self::normalizeQuery($query);
 
         return $new;
@@ -322,7 +325,6 @@ final class Uri implements UriInterface
     public function withScheme(string $scheme): self
     {
         $new = clone $this;
-
         $new->scheme = self::normalizeScheme($scheme);
 
         return $new;
@@ -334,7 +336,6 @@ final class Uri implements UriInterface
     public function withUserInfo(string $user, string|null $password = null): self
     {
         $new = clone $this;
-
         $new->userInfo = self::normalizeUserInfo($user, $password);
 
         return $new;
@@ -345,17 +346,21 @@ final class Uri implements UriInterface
      *
      * @param string $value Component value.
      * @param non-empty-string $pattern Pattern of the parts to encode.
+     * @param non-empty-string $plain Bytes the component holds as they are, as a `trim()` character list.
      *
      * @return string Encoded value.
      */
-    private static function encode(string $value, string $pattern): string
+    private static function encode(string $value, string $pattern, string $plain): string
     {
-        // `null` would mean a pattern error, which these patterns cannot raise.
-        return preg_replace_callback(
-            $pattern,
-            static fn(array $matches): string => rawurlencode(implode('', $matches)),
-            $value,
-        ) ?? '';
+        // most components have nothing to encode, so one check spares the expression; `null` would mean a pattern
+        // error, which these patterns cannot raise.
+        return ltrim($value, $plain) === ''
+            ? $value
+            : preg_replace_callback(
+                $pattern,
+                static fn(array $matches): string => rawurlencode(implode('', $matches)),
+                $value,
+            ) ?? '';
     }
 
     /**
@@ -365,7 +370,7 @@ final class Uri implements UriInterface
     {
         return $fragment === ''
             ? ''
-            : self::encode(ltrim($fragment, '#'), self::QUERY_PATTERN);
+            : self::encode(ltrim($fragment, '#'), self::QUERY_PATTERN, self::PLAIN_BYTES);
     }
 
     /**
@@ -375,7 +380,7 @@ final class Uri implements UriInterface
     {
         return $query === ''
             ? ''
-            : self::encode(ltrim($query, '?'), self::QUERY_PATTERN);
+            : self::encode(ltrim($query, '?'), self::QUERY_PATTERN, self::PLAIN_BYTES);
     }
 
     /**
@@ -405,11 +410,11 @@ final class Uri implements UriInterface
             return '';
         }
 
-        $userInfo = self::encode($user, self::USER_INFO_PATTERN);
+        $userInfo = self::encode($user, self::USER_INFO_PATTERN, self::USER_INFO_BYTES);
 
         return $password === null
             ? $userInfo
-            : $userInfo . ':' . self::encode($password, self::USER_INFO_PATTERN);
+            : $userInfo . ':' . self::encode($password, self::USER_INFO_PATTERN, self::USER_INFO_BYTES);
     }
 
     /**
@@ -429,9 +434,11 @@ final class Uri implements UriInterface
 
         $this->scheme = self::normalizeScheme($parts['scheme'] ?? '');
         $this->userInfo = self::normalizeUserInfo($parts['user'] ?? '', $parts['pass'] ?? null);
+
         $this->host = strtolower($parts['host'] ?? '');
+
         $this->port = self::validatePort($parts['port'] ?? null);
-        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN);
+        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN, self::PATH_BYTES);
         $this->query = self::normalizeQuery($parts['query'] ?? '');
         $this->fragment = self::normalizeFragment($parts['fragment'] ?? '');
     }

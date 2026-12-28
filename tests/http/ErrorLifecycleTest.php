@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use yii\base\ErrorException;
+use yii2\extensions\psrbridge\tests\support\FatalErrorProbe;
+use yii2\extensions\psrbridge\tests\support\NonCliSapi;
 use PHPUnit\Framework\Attributes\{PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use RuntimeException;
 use Throwable;
@@ -146,6 +149,7 @@ final class ErrorLifecycleTest extends TestCase
             protected function renderException($exception): Response
             {
                 $this->rendered = $exception;
+
                 return new Response(['charset' => 'UTF-8']);
             }
         };
@@ -161,7 +165,7 @@ final class ErrorLifecycleTest extends TestCase
             },
         );
 
-        \yii2\extensions\psrbridge\tests\support\FatalErrorProbe::$error = [
+        FatalErrorProbe::$error = [
             'type' => E_ERROR,
             'message' => 'Synthetic fatal record',
             'file' => __FILE__,
@@ -177,7 +181,7 @@ final class ErrorLifecycleTest extends TestCase
                 'The shutdown event should have been dispatched exactly once.',
             );
             self::assertInstanceOf(
-                \yii\base\ErrorException::class,
+                ErrorException::class,
                 $handler->rendered,
                 'Fatal record must render as an ErrorException.',
             );
@@ -188,11 +192,11 @@ final class ErrorLifecycleTest extends TestCase
             );
             self::assertCount(
                 1,
-                \yii2\extensions\psrbridge\tests\support\FatalErrorProbe::$exitCallbacks,
+                FatalErrorProbe::$exitCallbacks,
                 'Fatal handling must register one exit callback.',
             );
         } finally {
-            \yii2\extensions\psrbridge\tests\support\FatalErrorProbe::$error = null;
+            FatalErrorProbe::$error = null;
         }
     }
 
@@ -200,7 +204,7 @@ final class ErrorLifecycleTest extends TestCase
     {
         require_once __DIR__ . '/../support/NonCliSapi.php';
 
-        \yii2\extensions\psrbridge\tests\support\NonCliSapi::configure('yii2\\extensions\\psrbridge\\http');
+        NonCliSapi::configure('yii2\\extensions\\psrbridge\\http');
 
         $handler = new ErrorHandler();
 
@@ -269,6 +273,7 @@ final class ErrorLifecycleTest extends TestCase
             public function handleException($exception): Response
             {
                 $this->seen = $exception;
+
                 return new Response(['charset' => 'UTF-8']);
             }
         };

@@ -15,6 +15,8 @@ use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 
 /**
  * Checks output cleanup and error-response contracts without redefining global Yii constants.
+ *
+ * {@see ErrorHandlerProvider} for test case data providers.
  */
 #[Group('http')]
 #[RunTestsInSeparateProcesses]
@@ -35,9 +37,12 @@ final class ErrorHandlerBoundaryTest extends TestCase
                         'discardExistingOutput' => false,
                         'errorAction' => $returnsResponse ? 'site/error-with-response' : 'site/error',
                     ],
-                    'response' => ['class' => Response::class, 'charset' => 'UTF-8'],
+                    'response' => [
+                        'class' => Response::class,
+                        'charset' => 'UTF-8',
+                    ],
                 ],
-            ]
+            ],
         );
 
         $handler = Yii::$app->errorHandler;
@@ -127,6 +132,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
             public function renderFile($_file_, $_params_): string
             {
                 $this->displayErrorsDuringRender = ini_get('display_errors');
+
                 $this->parameters = $_params_;
 
                 return $_file_;
@@ -142,6 +148,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
         $handler->exceptionView = 'exception-view';
 
         $exception = $userException ? new UserException('visible message') : new RuntimeException('internal message');
+
         $response = $handler->handleException($exception);
 
         self::assertSame(
@@ -175,7 +182,10 @@ final class ErrorHandlerBoundaryTest extends TestCase
                         'discardExistingOutput' => false,
                         'errorAction' => 'site/error-with-response',
                     ],
-                    'response' => ['class' => Response::class, 'charset' => 'UTF-8'],
+                    'response' => [
+                        'class' => Response::class,
+                        'charset' => 'UTF-8',
+                    ],
                 ],
             ],
         );
@@ -206,10 +216,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
         );
     }
 
-    #[TestWith([false, false, 2])]
-    #[TestWith([false, true, 2])]
-    #[TestWith([true, false, 1])]
-    #[TestWith([true, true, 1])]
+    #[DataProviderExternal(ErrorHandlerProvider::class, 'outputBufferCleanup')]
     public function testOutputCleanupCleansOnlyFailedBufferRemovals(
         bool $testEnvironment,
         bool $removed,
@@ -249,7 +256,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
             true,
         );
 
-        (new ErrorHandler())->clearOutput();
+        new ErrorHandler()->clearOutput();
 
         self::assertSame(
             $expectedAttempts,

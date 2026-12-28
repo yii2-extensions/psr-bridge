@@ -25,12 +25,12 @@ use function unserialize;
  *
  * `ServerRequestInterface` PSR-7 server request contract.
  */
-final class ServerRequestAdapter
+final readonly class ServerRequestAdapter
 {
     /**
      * Adapted PSR-7 ServerRequestInterface instance.
      */
-    public readonly ServerRequestInterface $psrRequest;
+    public ServerRequestInterface $psrRequest;
 
     /**
      * Adapts a PSR-7 request and parses its body when a matching parser is configured.
@@ -54,6 +54,7 @@ final class ServerRequestAdapter
      * Returns the parsed body, removing the method override key from array bodies when it is non-`null`.
      *
      * @param string $methodParam Method override key to exclude.
+     *
      * @return array<mixed>|object Body parameters, or `[]` when no parsed body exists.
      */
     public function getBodyParams(string $methodParam): array|object

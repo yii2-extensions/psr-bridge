@@ -32,7 +32,10 @@ final class DbManagerStructureTest extends TestCase
 
         $transaction = $db->beginTransaction();
 
-        $writer->removeChild(new Role(['name' => 'roleA']), new Permission(['name' => 'edit']));
+        $writer->removeChild(
+            new Role(['name' => 'roleA']),
+            new Permission(['name' => 'edit']),
+        );
 
         // reads the committed structure and keeps it under the version the writer started.
         self::assertTrue(
@@ -58,7 +61,7 @@ final class DbManagerStructureTest extends TestCase
         );
 
         // another worker is another process, which holds no structure yet.
-        (new ReflectionProperty(DbManager::class, 'structure'))->setValue(null, null);
+        new ReflectionProperty(DbManager::class, 'structure')->setValue(null, null);
 
         // changed behind the managers, so only a cached copy still holds the permission.
         $this->storage()->connect()->createCommand()->delete('auth_item_child')->execute();
@@ -114,9 +117,16 @@ final class DbManagerStructureTest extends TestCase
 
         $pdo->beginTransaction();
 
-        $db->createCommand('SELECT COUNT(*) FROM auth_item')->queryScalar();
+        $db->createCommand(
+            <<<SQL
+            SELECT COUNT(*) FROM auth_item
+            SQL,
+        )->queryScalar();
 
-        $this->createManager()->removeChild(new Role(['name' => 'roleA']), new Permission(['name' => 'edit']));
+        $this->createManager()->removeChild(
+            new Role(['name' => 'roleA']),
+            new Permission(['name' => 'edit']),
+        );
 
         self::assertTrue(
             $reader->checkAccess('100', 'edit'),

@@ -13,8 +13,8 @@ use yii\base\InvalidConfigException;
 use yii\web\UrlManager;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\PersistentUrlManagerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{UrlManagerSpy, UrlRuleBootstrap};
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for the state {@see Application} restores on persistent URL managers between requests in stateless mode.
@@ -27,7 +27,7 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
     /**
      * Component list that keeps the URL manager next to the default persistent components.
      */
-    private const PERSISTENT_COMPONENTS = [
+    private const array PERSISTENT_COMPONENTS = [
         'db',
         'cache',
         'urlManager',

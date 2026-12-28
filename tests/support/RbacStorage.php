@@ -23,18 +23,18 @@ use function stripos;
  *
  * Users `100` and `101` have `roleA`, which grants `edit` and, through a rule, `own`. Nobody has `roleB`.
  */
-final class RbacStorage
+final readonly class RbacStorage
 {
     /**
      * Cache every worker shares.
      */
-    public readonly ArrayCache $cache;
+    public ArrayCache $cache;
     /**
      * Configuration of a connection to the database.
      *
      * @var array{class: class-string<Connection>, dsn: string}
      */
-    public readonly array $connection;
+    public array $connection;
 
     /**
      * @param string $path Path of an empty file, which becomes the database.
@@ -57,7 +57,7 @@ final class RbacStorage
             __DIR__ . '/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql',
         );
         $statements = array_filter(
-            array_map('trim', explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
+            array_map(trim(...), explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
             static fn(string $statement): bool => $statement !== '',
         );
 

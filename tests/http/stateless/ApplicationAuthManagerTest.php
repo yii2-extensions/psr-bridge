@@ -12,8 +12,8 @@ use yii\rbac\{DbManager, Permission, PhpManager, Role};
 use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\AuthManagerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, RbacStorage, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\Identity;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, RbacStorage, TestCase};
 
 /**
  * Unit tests for the RBAC managers {@see Application} is asked to keep across requests in stateless mode.

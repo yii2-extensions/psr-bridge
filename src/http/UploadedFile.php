@@ -261,7 +261,9 @@ class UploadedFile extends \yii\web\UploadedFile
             ?? throw new InvalidConfigException(Message::PSR7_REQUEST_ADAPTER_NOT_SET->getMessage());
 
         if (self::$_files === []) {
-            /** @var array<string, mixed[]|UploadedFileInterface> $uploadedFiles */
+            /**
+             * @var array<string, mixed[]|UploadedFileInterface> $uploadedFiles
+             */
             $uploadedFiles = $adapter->getUploadedFiles();
 
             foreach ($uploadedFiles as $name => $file) {

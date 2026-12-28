@@ -3,6 +3,12 @@
 Each release lists first what every application has to do, then the cases that apply only to some applications. When
 upgrading across several releases, apply them in order, oldest first.
 
+## 0.7.0
+
+### Every application (0.7.0)
+
+1. Upgrade PHP to `8.4` or later for Composer, CLI commands, web requests and workers before updating the bridge.
+
 ## 0.6.0
 
 ### Every application (0.6.0)

@@ -1,0 +1,19 @@
+{
+    "$schema": "./vendor/phpbench/phpbench/phpbench.schema.json",
+    "runner.bootstrap": "benchmarks/bootstrap.php",
+    "runner.path": "benchmarks/phpbench",
+    "runner.iterations": 5,
+    "runner.revs": 50,
+    "runner.warmup": 3,
+    "runner.php_config": {
+        "opcache.enable": "1",
+        "opcache.enable_cli": "1",
+        "opcache.file_cache": "",
+        "opcache.file_cache_only": "0",
+        "opcache.file_update_protection": "0",
+        "opcache.jit": "disable",
+        "opcache.jit_buffer_size": "0",
+        "pcov.enabled": "0",
+        "xdebug.mode": "off"
+    }
+}

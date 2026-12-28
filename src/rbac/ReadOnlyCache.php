@@ -14,14 +14,14 @@ use function array_keys;
  * {@see DbManager} reads through it while its database connection is inside a transaction: the transaction may see
  * data older than what other workers already committed, and such data must not reach the cache they share.
  */
-final class ReadOnlyCache implements CacheInterface
+final readonly class ReadOnlyCache implements CacheInterface
 {
     /**
      * Wraps a cache for reads without allowing writes.
      *
      * @param CacheInterface $cache Cache to read from.
      */
-    public function __construct(private readonly CacheInterface $cache) {}
+    public function __construct(private CacheInterface $cache) {}
 
     /**
      * Rejects new cache entries without changing the wrapped cache.

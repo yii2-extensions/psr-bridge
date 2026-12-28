@@ -15,7 +15,6 @@ use yii\di\Instance;
 use yii2\extensions\psrbridge\di\Container;
 use yii2\extensions\psrbridge\exception\EntryNotInstantiableException;
 use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\di\{
     BareConfigurable,
     BrokenPart,
@@ -34,6 +33,7 @@ use yii2\extensions\psrbridge\tests\support\stub\di\{
     Tow,
     Wheel,
 };
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 
 /**
  * Unit tests for {@see Container} definitions, constructor arguments, property values and references.
@@ -202,6 +202,38 @@ final class ContainerTest extends TestCase
         );
     }
 
+    public function testArgumentsOfVariadicOnlyConstructorStayLocalToEachLookup(): void
+    {
+        $container = new Container();
+        $service = new readonly class {
+            /**
+             * @var array<mixed>
+             */
+            public array $arguments;
+
+            public function __construct(mixed ...$arguments)
+            {
+                $this->arguments = $arguments;
+            }
+        };
+
+        self::assertSame(
+            [],
+            $container->get($service::class)->arguments,
+            'A lookup without arguments must pass zero values.',
+        );
+        self::assertSame(
+            [[], 'orders'],
+            $container->get($service::class, [[], 'orders'])->arguments,
+            'An explicit empty array must occupy the first position.',
+        );
+        self::assertSame(
+            [],
+            $container->get($service::class)->arguments,
+            'Cached metadata must not retain the previous values.',
+        );
+    }
+
     public function testArrayReferencesAreResolvedOnlyWhenEnabled(): void
     {
         $container = new Container();
@@ -332,7 +364,7 @@ final class ContainerTest extends TestCase
 
     public function testConfigurableWithoutParametersIsConfiguredAfterItsConstructor(): void
     {
-        $part = (new Container())->get(
+        $part = new Container()->get(
             BareConfigurable::class,
             [],
             ['size' => 3],
@@ -1105,7 +1137,7 @@ final class ContainerTest extends TestCase
             'does not have a constructor',
         );
 
-        (new Container())->get(
+        new Container()->get(
             stdClass::class,
             [1],
         );
