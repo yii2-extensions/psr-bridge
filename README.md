@@ -119,8 +119,8 @@ definitions and implements `Psr\Container\ContainerInterface`. Yii's `has()` rep
 Use `container.definitions` for a fresh instance per lookup or `container.singletons` for a shared instance. Ordinary
 class definitions still build the service during lookup.
 
-The following example uses `di\LazyService` from the **0.7 development line** with PHP 8.4 or later. The `^0.6`
-installation above covers the quick start.
+The following example uses `di\Lazy` from the **0.7 development line** with PHP 8.4 or later. The `^0.6` installation
+above covers the quick start.
 
 A shop shows its return window on every product page. Only customers who expand the full policy need its translated
 text. Put this class on the application's Composer autoload path.
@@ -144,9 +144,9 @@ use app\shop\ReturnPolicy;
 use HttpSoft\Message\Stream;
 use Psr\Http\Message\{StreamFactoryInterface, StreamInterface};
 use yii\di\Container as YiiContainer;
-use yii2\extensions\psrbridge\di\LazyService;
+use yii2\extensions\psrbridge\di\Lazy;
 
-$config['container']['definitions']['shop.returns.text'] = LazyService::proxy(
+$config['container']['definitions']['shop.returns.text'] = Lazy::proxy(
     Stream::class,
     static function (YiiContainer $di, array $params): StreamInterface {
         $file = $params['language'] === 'es' ? 'returns-es.txt' : 'returns-en.txt';
@@ -157,7 +157,7 @@ $config['container']['definitions']['shop.returns.text'] = LazyService::proxy(
     },
 );
 
-$config['container']['definitions'][ReturnPolicy::class] = LazyService::ghost(
+$config['container']['definitions'][ReturnPolicy::class] = Lazy::ghost(
     ReturnPolicy::class,
     static function (YiiContainer $di): array {
         $language = Yii::$app->request->getPreferredLanguage(['en', 'es']);

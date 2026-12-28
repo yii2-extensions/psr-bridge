@@ -25,7 +25,7 @@ use function array_any;
  *
  * @template T of object
  */
-final readonly class LazyService
+final readonly class Lazy
 {
     /**
      * Constructor invoked on the ghost when its state is first accessed.

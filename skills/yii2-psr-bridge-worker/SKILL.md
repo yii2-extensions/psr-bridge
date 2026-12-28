@@ -58,12 +58,12 @@ callables, each receiving the application; use them for worker-lifetime state th
 request builds its own instance. After `finalize()`, call `clean()` and stop the worker when it returns `true`: memory
 reached 90% of the limit or a cleanup step failed.
 
-Use `di\LazyService::ghost(...)` when the application controls a public constructor. The callback supplies arguments to
-initialize the same object. Use `di\LazyService::proxy(...)` when a factory builds a separate, compatible non-lazy
-instance. Both need a concrete user-defined class with stored instance state and no internal ancestor. Keep ordinary
-definitions when every caller needs the service or expects setup errors during lookup. List lazy singletons that use
-visitor data in `requestScopedSingletons`, avoid capturing request objects in the definition and read their state only
-after request attachment.
+Use `di\Lazy::ghost(...)` when the application controls a public constructor. The callback supplies arguments to
+initialize the same object. Use `di\Lazy::proxy(...)` when a factory builds a separate, compatible non-lazy instance.
+Both need a concrete user-defined class with stored instance state and no internal ancestor. Keep ordinary definitions
+when every caller needs the service or expects setup errors during lookup. List lazy singletons that use visitor data in
+`requestScopedSingletons`, avoid capturing request objects in the definition and read their state only after request
+attachment.
 
 The bridge never opens the session itself; the application does when it first uses it. On every request the bridge
 closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for missing or

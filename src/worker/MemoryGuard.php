@@ -87,7 +87,7 @@ final class MemoryGuard
      */
     public function getMemoryLimit(): int
     {
-        return $this->memoryLimit;
+        return $this->cachedMemoryLimit ?? $this->memoryLimit;
     }
 
     /**
@@ -121,7 +121,8 @@ final class MemoryGuard
      */
     private function isMemoryThresholdReached(): bool
     {
-        return memory_get_usage(true) >= $this->memoryLimit * self::RECYCLE_RATIO;
+        // Reads the cached value directly: this runs after every request.
+        return memory_get_usage(true) >= ($this->cachedMemoryLimit ?? $this->memoryLimit) * self::RECYCLE_RATIO;
     }
 
     /**

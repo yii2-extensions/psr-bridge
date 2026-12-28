@@ -14,7 +14,7 @@ use RuntimeException;
 use TypeError;
 use WeakReference;
 use yii\di\Instance;
-use yii2\extensions\psrbridge\di\{Container, LazyService};
+use yii2\extensions\psrbridge\di\{Container, Lazy};
 use yii2\extensions\psrbridge\exception\InvalidEntryException;
 use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
 use yii2\extensions\psrbridge\tests\support\stub\di\{
@@ -28,12 +28,12 @@ use yii2\extensions\psrbridge\tests\support\stub\di\{
 };
 
 /**
- * Unit tests for {@see LazyService} as a transient or shared Yii container definition.
+ * Unit tests for {@see Lazy} as a transient or shared Yii container definition.
  *
  * {@see ContainerProvider} for test case data providers.
  */
 #[Group('di')]
-final class LazyServiceTest extends TestCase
+final class LazyTest extends TestCase
 {
     public function testFactoryArgumentsBelongToEachGhost(): void
     {
@@ -46,7 +46,7 @@ final class LazyServiceTest extends TestCase
         );
         $container->set(
             Color::class,
-            LazyService::ghost(
+            Lazy::ghost(
                 Color::class,
                 static fn(\yii\di\Container $di, array $params, array $config): array => [
                     [
@@ -130,8 +130,8 @@ final class LazyServiceTest extends TestCase
         $container->setSingleton(
             Engine::class,
             $proxy
-                ? LazyService::proxy(Engine::class, static fn(): Engine => new Engine(...$arguments()))
-                : LazyService::ghost(Engine::class, $arguments),
+                ? Lazy::proxy(Engine::class, static fn(): Engine => new Engine(...$arguments()))
+                : Lazy::ghost(Engine::class, $arguments),
         );
 
         $engine = $container->get(Engine::class);
@@ -174,8 +174,8 @@ final class LazyServiceTest extends TestCase
         $container->setSingleton(
             Crate::class,
             $proxy
-                ? LazyService::proxy(Crate::class, static fn(): Crate => new Crate())
-                : LazyService::ghost(Crate::class, static fn(): array => []),
+                ? Lazy::proxy(Crate::class, static fn(): Crate => new Crate())
+                : Lazy::ghost(Crate::class, static fn(): array => []),
         );
 
         $before = CountedPart::$created;
@@ -242,7 +242,7 @@ final class LazyServiceTest extends TestCase
 
         $container->set(
             EngineInterface::class,
-            LazyService::ghost(Engine::class, $arguments),
+            Lazy::ghost(Engine::class, $arguments),
         );
 
         $engine = $container->get(EngineInterface::class);
@@ -282,7 +282,7 @@ final class LazyServiceTest extends TestCase
 
         $container->setSingleton(
             EngineInterface::class,
-            new LazyService(
+            new Lazy(
                 Engine::class,
                 static function () use (&$calls): array {
                     ++$calls;
@@ -367,7 +367,7 @@ final class LazyServiceTest extends TestCase
 
         $container->set(
             Instance::class,
-            LazyService::proxy(Instance::class, static fn(): Instance => Instance::of(Engine::class)),
+            Lazy::proxy(Instance::class, static fn(): Instance => Instance::of(Engine::class)),
         );
 
         self::assertSame(
@@ -388,7 +388,7 @@ final class LazyServiceTest extends TestCase
         );
         $container->setSingleton(
             StreamInterface::class,
-            LazyService::proxy(
+            Lazy::proxy(
                 Stream::class,
                 static function (\yii\di\Container $di) use (&$calls): StreamInterface {
                     ++$calls;
@@ -435,7 +435,7 @@ final class LazyServiceTest extends TestCase
 
         $container->setSingleton(
             Wheel::class,
-            LazyService::proxy(Wheel::class, static fn(): Wheel => $wheel),
+            Lazy::proxy(Wheel::class, static fn(): Wheel => $wheel),
         );
 
         $proxy = $container->get(Wheel::class);
@@ -489,7 +489,7 @@ final class LazyServiceTest extends TestCase
         );
         $container->set(
             Color::class,
-            LazyService::proxy(Color::class, new PartFactory()),
+            Lazy::proxy(Color::class, new PartFactory()),
             ['engine' => Instance::of(Engine::class)],
         );
 
@@ -540,7 +540,7 @@ final class LazyServiceTest extends TestCase
             $class,
         );
 
-        new LazyService($class, static fn(): array => []);
+        new Lazy($class, static fn(): array => []);
     }
 
     /**
@@ -554,7 +554,7 @@ final class LazyServiceTest extends TestCase
             $class,
         );
 
-        LazyService::proxy($class, static fn(): never => self::fail('The factory must stay idle.'));
+        Lazy::proxy($class, static fn(): never => self::fail('The factory must stay idle.'));
     }
 
     public function testThrowTypeErrorWhenTheProxyFactoryReturnsAnIncompatibleObject(): void
@@ -563,7 +563,7 @@ final class LazyServiceTest extends TestCase
 
         $container->set(
             Engine::class,
-            LazyService::proxy(Engine::class, static fn(): Wheel => new Wheel()),
+            Lazy::proxy(Engine::class, static fn(): Wheel => new Wheel()),
         );
 
         $engine = $container->get(Engine::class);
@@ -584,7 +584,7 @@ final class LazyServiceTest extends TestCase
 
         $container->set(
             Engine::class,
-            $proxy ? LazyService::proxy(Engine::class, $initializer) : LazyService::ghost(Engine::class, $initializer),
+            $proxy ? Lazy::proxy(Engine::class, $initializer) : Lazy::ghost(Engine::class, $initializer),
         );
 
         $argument = new Engine();

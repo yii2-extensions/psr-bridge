@@ -198,7 +198,7 @@ Run these checks for session isolation, response finalization and lazy service i
 ```bash
 composer tests -- tests/http/stateless/ApplicationSessionTest.php
 composer tests -- tests/http/stateless/ApplicationFinalizeTest.php
-composer tests -- --filter LazyService
+composer tests -- --filter Lazy
 ```
 
 ## Workflow security checks

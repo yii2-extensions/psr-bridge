@@ -31,7 +31,7 @@ use yii2\extensions\psrbridge\tests\support\stub\di\{
  * Data provider for {@see \yii2\extensions\psrbridge\tests\di\ContainerTest},
  * {@see \yii2\extensions\psrbridge\tests\di\ContainerIsolationTest},
  * {@see \yii2\extensions\psrbridge\tests\di\ContainerPsrTest},
- * {@see \yii2\extensions\psrbridge\tests\di\LazyServiceTest} and
+ * {@see \yii2\extensions\psrbridge\tests\di\LazyTest} and
  * {@see \yii2\extensions\psrbridge\tests\http\stateless\ApplicationContainerReplacementTest} test cases.
  */
 final class ContainerProvider

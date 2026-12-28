@@ -36,6 +36,10 @@ final class Uri implements UriInterface
         'https' => 443,
     ];
     /**
+     * Bytes that a path holds as they are, as a `trim()` character list.
+     */
+    private const string PATH_BYTES = 'a..zA..Z0..9_-~!$&\'()*+,;=:@/.';
+    /**
      * Matches what a path cannot hold.
      */
     private const string PATH_PATTERN = '~[^a-zA-Z0-9_\-.\~!$&\'()*+,;=%:@/]++|%(?![a-fA-F0-9]{2})~';
@@ -48,6 +52,10 @@ final class Uri implements UriInterface
      */
     private const string QUERY_PATTERN = '~[^a-zA-Z0-9_\-.\~!$&\'()*+,;=%:@/?]++|%(?![a-fA-F0-9]{2})~';
     /**
+     * Bytes that a user name or a password holds as they are, as a `trim()` character list.
+     */
+    private const string USER_INFO_BYTES = 'a..zA..Z0..9_-~!$&\'()*+,;=.';
+    /**
      * Matches what a user name or a password cannot hold.
      */
     private const string USER_INFO_PATTERN = '~[^a-zA-Z0-9_\-.\~!$&\'()*+,;=%]++|%(?![a-fA-F0-9]{2})~';
@@ -55,17 +63,11 @@ final class Uri implements UriInterface
     /**
      * Percent-encoded fragment, without the leading `#`.
      */
-    private string $fragment = '' {
-        set => $value === ''
-            ? ''
-            : self::encode(ltrim($value, '#'), self::QUERY_PATTERN);
-    }
+    private string $fragment = '';
     /**
      * Lowercase host.
      */
-    private string $host = '' {
-        set => strtolower($value);
-    }
+    private string $host = '';
     /**
      * Percent-encoded path, with every leading slash it was given.
      */
@@ -73,17 +75,7 @@ final class Uri implements UriInterface
     /**
      * Port, even when it is the default one of the scheme.
      */
-    private int|null $port = null {
-        set {
-            if ($value !== null && ($value < 1 || $value > 65535)) {
-                throw new InvalidArgumentException(
-                    Message::URI_PORT_INVALID->getMessage($value),
-                );
-            }
-
-            $this->port = $value;
-        }
-    }
+    private int|null $port = null;
     /**
      * Percent-encoded query string, without the leading `?`.
      */
@@ -91,19 +83,7 @@ final class Uri implements UriInterface
     /**
      * Lowercase scheme.
      */
-    private string $scheme = '' {
-        set {
-            $scheme = strtolower(rtrim($value, ':/'));
-
-            if ($scheme !== '' && isset(self::DEFAULT_PORTS[$scheme]) === false) {
-                throw new InvalidArgumentException(
-                    Message::URI_SCHEME_UNSUPPORTED->getMessage(),
-                );
-            }
-
-            $this->scheme = $scheme;
-        }
-    }
+    private string $scheme = '';
     /**
      * Percent-encoded user name, with the password after a colon when there is one.
      */
@@ -185,11 +165,11 @@ final class Uri implements UriInterface
         } else {
             $parts = explode('#', $target, 2);
 
-            $uri->fragment = $parts[1] ?? '';
+            $uri->fragment = self::normalizeFragment($parts[1] ?? '');
 
             $parts = explode('?', $parts[0], 2);
 
-            $uri->path = self::encode($parts[0], self::PATH_PATTERN);
+            $uri->path = self::encode($parts[0], self::PATH_PATTERN, self::PATH_BYTES);
             $uri->query = self::normalizeQuery($parts[1] ?? '');
         }
 
@@ -278,8 +258,7 @@ final class Uri implements UriInterface
     public function withFragment(string $fragment): self
     {
         $new = clone $this;
-
-        $new->fragment = $fragment;
+        $new->fragment = self::normalizeFragment($fragment);
 
         return $new;
     }
@@ -290,7 +269,7 @@ final class Uri implements UriInterface
     public function withHost(string $host): self
     {
         $new = clone $this;
-        $new->host = $host;
+        $new->host = strtolower($host);
 
         return $new;
     }
@@ -301,7 +280,7 @@ final class Uri implements UriInterface
     public function withPath(string $path): self
     {
         $new = clone $this;
-        $new->path = self::encode($path, self::PATH_PATTERN);
+        $new->path = self::encode($path, self::PATH_PATTERN, self::PATH_BYTES);
 
         return $new;
     }
@@ -318,7 +297,7 @@ final class Uri implements UriInterface
     public function withPort(int|null $port): self
     {
         $new = clone $this;
-        $new->port = $port;
+        $new->port = self::validatePort($port);
 
         return $new;
     }
@@ -346,7 +325,7 @@ final class Uri implements UriInterface
     public function withScheme(string $scheme): self
     {
         $new = clone $this;
-        $new->scheme = $scheme;
+        $new->scheme = self::normalizeScheme($scheme);
 
         return $new;
     }
@@ -367,11 +346,17 @@ final class Uri implements UriInterface
      *
      * @param string $value Component value.
      * @param non-empty-string $pattern Pattern of the parts to encode.
+     * @param non-empty-string $plain Bytes the component holds as they are, as a `trim()` character list.
      *
      * @return string Encoded value.
      */
-    private static function encode(string $value, string $pattern): string
+    private static function encode(string $value, string $pattern, string $plain): string
     {
+        // most components have nothing to encode, so one check spares the expression.
+        if (ltrim($value, $plain) === '') {
+            return $value;
+        }
+
         // `null` would mean a pattern error, which these patterns cannot raise.
         return preg_replace_callback(
             $pattern,
@@ -381,13 +366,41 @@ final class Uri implements UriInterface
     }
 
     /**
+     * Removes the `#` a caller may pass before the fragment, and encodes it.
+     */
+    private static function normalizeFragment(string $fragment): string
+    {
+        return $fragment === ''
+            ? ''
+            : self::encode(ltrim($fragment, '#'), self::QUERY_PATTERN, self::PLAIN_BYTES);
+    }
+
+    /**
      * Removes the `?` a caller may pass before the query string, and encodes it.
      */
     private static function normalizeQuery(string $query): string
     {
         return $query === ''
             ? ''
-            : self::encode(ltrim($query, '?'), self::QUERY_PATTERN);
+            : self::encode(ltrim($query, '?'), self::QUERY_PATTERN, self::PLAIN_BYTES);
+    }
+
+    /**
+     * Removes the `:` or `://` a caller may pass after the scheme, and converts it to lowercase.
+     *
+     * @throws InvalidArgumentException when the scheme is not supported.
+     */
+    private static function normalizeScheme(string $scheme): string
+    {
+        $scheme = strtolower(rtrim($scheme, ':/'));
+
+        if ($scheme !== '' && isset(self::DEFAULT_PORTS[$scheme]) === false) {
+            throw new InvalidArgumentException(
+                Message::URI_SCHEME_UNSUPPORTED->getMessage(),
+            );
+        }
+
+        return $scheme;
     }
 
     /**
@@ -399,11 +412,11 @@ final class Uri implements UriInterface
             return '';
         }
 
-        $userInfo = self::encode($user, self::USER_INFO_PATTERN);
+        $userInfo = self::encode($user, self::USER_INFO_PATTERN, self::USER_INFO_BYTES);
 
         return $password === null
             ? $userInfo
-            : "{$userInfo}:" . self::encode($password, self::USER_INFO_PATTERN);
+            : $userInfo . ':' . self::encode($password, self::USER_INFO_PATTERN, self::USER_INFO_BYTES);
     }
 
     /**
@@ -421,16 +434,30 @@ final class Uri implements UriInterface
             );
         }
 
-        $this->scheme = $parts['scheme'] ?? '';
-
+        $this->scheme = self::normalizeScheme($parts['scheme'] ?? '');
         $this->userInfo = self::normalizeUserInfo($parts['user'] ?? '', $parts['pass'] ?? null);
 
-        $this->host = $parts['host'] ?? '';
-        $this->port = $parts['port'] ?? null;
+        $this->host = strtolower($parts['host'] ?? '');
 
-        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN);
+        $this->port = self::validatePort($parts['port'] ?? null);
+        $this->path = self::encode($parts['path'] ?? '', self::PATH_PATTERN, self::PATH_BYTES);
         $this->query = self::normalizeQuery($parts['query'] ?? '');
+        $this->fragment = self::normalizeFragment($parts['fragment'] ?? '');
+    }
 
-        $this->fragment = $parts['fragment'] ?? '';
+    /**
+     * Returns the port when it is valid.
+     *
+     * @throws InvalidArgumentException when the port is outside the range from `1` to `65535`.
+     */
+    private static function validatePort(int|null $port): int|null
+    {
+        if ($port !== null && ($port < 1 || $port > 65535)) {
+            throw new InvalidArgumentException(
+                Message::URI_PORT_INVALID->getMessage($port),
+            );
+        }
+
+        return $port;
     }
 }

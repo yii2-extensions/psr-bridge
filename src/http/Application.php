@@ -1021,7 +1021,13 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             return true;
         }
 
-        return array_any($this->persistentPatterns, fn(string $pattern): bool => fnmatch($pattern, $id, FNM_NOESCAPE));
+        foreach ($this->persistentPatterns as $pattern) {
+            if (fnmatch($pattern, $id, FNM_NOESCAPE)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

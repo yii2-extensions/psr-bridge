@@ -10,7 +10,7 @@ use WeakReference;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\di\Instance;
-use yii2\extensions\psrbridge\di\{Container, LazyService};
+use yii2\extensions\psrbridge\di\{Container, Lazy};
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
 use yii2\extensions\psrbridge\tests\support\stub\ApplicationWithYiiContainer;
@@ -316,8 +316,8 @@ final class ApplicationContainerReplacementTest extends TestCase
         };
 
         $service = $proxy
-            ? LazyService::proxy(Color::class, static fn(): Color => new Color($configuration()))
-            : LazyService::ghost(Color::class, static fn(): array => [$configuration()]);
+            ? Lazy::proxy(Color::class, static fn(): Color => new Color($configuration()))
+            : Lazy::ghost(Color::class, static fn(): array => [$configuration()]);
 
         $app = ApplicationFactory::stateless(
             [

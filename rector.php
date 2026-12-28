@@ -6,6 +6,7 @@ use PHPForge\CodingStandard\Linter;
 use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
+use Rector\Php84\Rector\Foreach_\{ForeachToArrayAllRector, ForeachToArrayAnyRector};
 use Rector\TypeDeclaration\Rector\ClassLike\AddVoidReturnTypeWhereNoReturnRector;
 
 return Linter::AUTO->rector(__DIR__)
@@ -25,5 +26,8 @@ return Linter::AUTO->rector(__DIR__)
             ClassPropertyAssignToConstructorPromotionRector::class => [
                 __DIR__ . '/src/adapter/RangeStream.php',
             ],
+            // A plain loop is faster than a callback per element.
+            ForeachToArrayAllRector::class,
+            ForeachToArrayAnyRector::class,
         ],
     );

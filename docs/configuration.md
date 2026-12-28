@@ -43,14 +43,14 @@ $config['replaceContainer'] = false;
 
 ### Lazy services
 
-Both the bridge and Yii's original container accept `di\LazyService` definitions. Choose how to create each service
-based on who builds it and when the caller needs its state.
+Both the bridge and Yii's original container accept `di\Lazy` definitions. Choose how to create each service based on
+who builds it and when the caller needs its state.
 
-| When to use it                                                                             | Definition                           | What happens                                                                |
-| ------------------------------------------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------- |
-| Every action needs the service, it has no stored state, or setup must fail during `get()`. | Ordinary class or factory            | Yii builds the service during lookup.                                       |
-| You control the public constructor and want to keep the same object identity.              | Ghost with `LazyService::ghost(...)` | The callback supplies arguments for the constructor on the injected object. |
-| A factory or named constructor creates the object, even with a private constructor.        | Proxy with `LazyService::proxy(...)` | The callback returns a separate instance that holds the state.              |
+| When to use it                                                                             | Definition                    | What happens                                                                |
+| ------------------------------------------------------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------- |
+| Every action needs the service, it has no stored state, or setup must fail during `get()`. | Ordinary class or factory     | Yii builds the service during lookup.                                       |
+| You control the public constructor and want to keep the same object identity.              | Ghost with `Lazy::ghost(...)` | The callback supplies arguments for the constructor on the injected object. |
+| A factory or named constructor creates the object, even with a private constructor.        | Proxy with `Lazy::proxy(...)` | The callback returns a separate instance that holds the state.              |
 
 #### Ghost for a request's language
 
@@ -59,14 +59,14 @@ the language and initializes the injected instance. A ghost also works when a co
 `WeakMap` key and the caller must look up that same key.
 
 ```php
-use yii2\extensions\psrbridge\di\LazyService;
+use yii2\extensions\psrbridge\di\Lazy;
 
 final readonly class RequestLocale
 {
     public function __construct(public string $language) {}
 }
 
-$config['container']['singletons'][RequestLocale::class] = LazyService::ghost(
+$config['container']['singletons'][RequestLocale::class] = Lazy::ghost(
     RequestLocale::class,
     static fn(): array => [Yii::$app->request->getPreferredLanguage(['en', 'es'])],
 );
@@ -74,7 +74,7 @@ $config['requestScopedSingletons'][] = RequestLocale::class;
 ```
 
 Return all required constructor arguments, including any Yii configuration array. Existing definitions using
-`new LazyService($class, $arguments)` with a closure create the same kind of ghost.
+`new Lazy($class, $arguments)` with a closure create the same kind of ghost.
 
 #### Proxy for a file opened by a PSR-17 factory
 
@@ -87,7 +87,7 @@ use HttpSoft\Message\Stream;
 use Psr\Http\Message\StreamInterface;
 use yii\di\Container as YiiContainer;
 
-$config['container']['definitions']['shop.returns.text'] = LazyService::proxy(
+$config['container']['definitions']['shop.returns.text'] = Lazy::proxy(
     Stream::class,
     static function (YiiContainer $di): StreamInterface {
         $language = $di->get(RequestLocale::class)->language;
@@ -232,9 +232,9 @@ $config['requestScopedSingletons'] = [Greeter::class];
 ```
 
 Every listed ID must be defined in `container.singletons` as a class, a configuration array or a callable factory such
-as [`LazyService`](#lazy-services). A missing ID or a prebuilt instance raises `InvalidConfigException`. An object that
-kept a reference to the previous instance still holds it. Lazy initialization changes when the constructor runs. It does
-not shorten a singleton's lifetime. The container replaces a scoped singleton when the next request starts. Unreachable
+as [`Lazy`](#lazy-services). A missing ID or a prebuilt instance raises `InvalidConfigException`. An object that kept a
+reference to the previous instance still holds it. Lazy initialization changes when the constructor runs. It does not
+shorten a singleton's lifetime. The container replaces a scoped singleton when the next request starts. Unreachable
 reference cycles may survive until the next collection by `clean()`.
 
 Two limits apply. Listing an ID that is an alias of another singleton does not create that other singleton again,

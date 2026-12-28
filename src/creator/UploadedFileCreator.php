@@ -333,7 +333,13 @@ final readonly class UploadedFileCreator
      */
     private function hasRequiredKeys(array $file): bool
     {
-        return array_all(self::REQUIRED_KEYS, fn(string $key): bool => !(array_key_exists($key, $file) === false));
+        foreach (self::REQUIRED_KEYS as $key) {
+            if (array_key_exists($key, $file) === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
