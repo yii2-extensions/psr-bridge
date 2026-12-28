@@ -1,4 +1,4 @@
-preset: psr12
+preset: recommended
 risky: true
 
 version: 8.4
