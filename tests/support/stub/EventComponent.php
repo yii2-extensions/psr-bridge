@@ -14,7 +14,7 @@ final class EventComponent extends Component
     /**
      * Event name for internal testing.
      */
-    public const EVENT_TEST_INTERNAL = 'test.internal.event';
+    public const string EVENT_TEST_INTERNAL = 'test.internal.event';
 
     public function triggerTestEvent(): void
     {

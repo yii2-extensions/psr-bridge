@@ -99,7 +99,7 @@ final class ErrorHandlerTest extends TestCase
             'Pre-existing data that should be cleared',
             $response->data,
             "Response data should not be 'Pre-existing data that should be cleared' when reusing existing response "
-            .'for error handling.',
+            . 'for error handling.',
         );
         self::assertSame(
             'another-value',

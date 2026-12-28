@@ -9,6 +9,4 @@ use yii\di\Container;
 /**
  * Stub of a container an application puts in `Yii::$container` itself.
  */
-final class CustomContainer extends Container
-{
-}
+final class CustomContainer extends Container {}

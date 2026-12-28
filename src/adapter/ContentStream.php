@@ -28,7 +28,7 @@ final class ContentStream implements StreamInterface
     /**
      * Stream contents, or `null` after {@see close()} or {@see detach()}.
      */
-    private ?string $content;
+    private string|null $content;
     /**
      * Current read and write position, in bytes.
      */
@@ -113,7 +113,7 @@ final class ContentStream implements StreamInterface
      *
      * @return mixed Empty array when `$key` is `null`; `null` otherwise.
      */
-    public function getMetadata(?string $key = null): mixed
+    public function getMetadata(string|null $key = null): mixed
     {
         return $key === null ? [] : null;
     }
@@ -123,7 +123,7 @@ final class ContentStream implements StreamInterface
      *
      * @return int|null Size in bytes, or `null` when closed or detached.
      */
-    public function getSize(): ?int
+    public function getSize(): int|null
     {
         return $this->content === null ? null : strlen($this->content);
     }
@@ -199,7 +199,7 @@ final class ContentStream implements StreamInterface
      * @param int $whence One of `SEEK_SET` (absolute), `SEEK_CUR` (relative to current), `SEEK_END` (relative to end).
      *
      * @throws RuntimeException when the mode is invalid, the target lies outside the contents, or the stream is closed
-     *                          or detached.
+     * or detached.
      */
     public function seek(int $offset, int $whence = SEEK_SET): void
     {

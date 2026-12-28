@@ -52,6 +52,9 @@ Repeat in the other checkout with `--with yiisoft/yii2:22.0.x-dev`. Keep advisor
 
 ## Coding standards (ECS)
 
+ECS uses PER Coding Style and the PHP 8.4 rules from `php-forge/coding-standard`. StyleCI uses the `recommended` preset
+with project overrides.
+
 Check coding standards without modifying files.
 
 ```bash

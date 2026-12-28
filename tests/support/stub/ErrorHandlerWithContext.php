@@ -13,8 +13,8 @@ use yii2\extensions\psrbridge\http\ErrorHandler;
 final class ErrorHandlerWithContext extends ErrorHandler
 {
     /**
-     * @param stdClass             $context Singleton resolved from the container when the handler is built.
-     * @param array<string, mixed> $config  Name-value pairs used to initialize the object properties.
+     * @param stdClass $context Singleton resolved from the container when the handler is built.
+     * @param array<string, mixed> $config Name-value pairs used to initialize the object properties.
      */
     public function __construct(public readonly stdClass $context, array $config = [])
     {

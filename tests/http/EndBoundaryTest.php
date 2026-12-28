@@ -28,7 +28,7 @@ use function ob_get_level;
 use function ob_start;
 use function yii2\extensions\psrbridge\tests\support\scenario\{application, cookies, decode, request, sessionName};
 
-require_once __DIR__.'/../support/WorkerScenarios.php';
+require_once __DIR__ . '/../support/WorkerScenarios.php';
 
 /**
  * Exercises {@see Application::end()} at the worker boundary, in fresh processes because Pjax closes every output
@@ -1214,8 +1214,8 @@ final class EndBoundaryTest extends TestCase
     /**
      * Handles a request that may close the output buffers of the test process and opens them again afterwards.
      *
-     * @param Application<\yii\web\IdentityInterface> $app     Application handling the request.
-     * @param ServerRequest                           $request Request to handle.
+     * @param Application<\yii\web\IdentityInterface> $app Application handling the request.
+     * @param ServerRequest $request Request to handle.
      *
      * @return array{ResponseInterface, int} Response, and the buffer level the request left.
      */
@@ -1281,7 +1281,7 @@ final class EndBoundaryTest extends TestCase
                 return $controller->render('@probe-views/pjax');
             },
             [
-                'aliases' => ['@probe-views' => __DIR__.'/../support/scenario/views'],
+                'aliases' => ['@probe-views' => __DIR__ . '/../support/scenario/views'],
                 'components' => ['assetManager' => ['bundles' => false]],
             ],
         );

@@ -205,11 +205,11 @@ final class ContainerTest extends TestCase
     public function testArgumentsOfVariadicOnlyConstructorStayLocalToEachLookup(): void
     {
         $container = new Container();
-        $service = new class {
+        $service = new readonly class {
             /**
              * @var array<mixed>
              */
-            public readonly array $arguments;
+            public array $arguments;
 
             public function __construct(mixed ...$arguments)
             {
@@ -727,7 +727,7 @@ final class ContainerTest extends TestCase
             string $name,
             EngineInterface $engine,
             EngineInterface $spare,
-            ?HitchInterface $hitch = null,
+            HitchInterface|null $hitch = null,
         ): array => [$name, $engine, $spare, $hitch];
 
         self::assertEquals(

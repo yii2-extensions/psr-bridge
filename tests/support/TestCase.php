@@ -89,7 +89,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/index'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<'JSON'
+            <<<JSON
             {"hello":"world"}
             JSON,
             $response->getBody()->getContents(),
@@ -115,7 +115,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/post'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<'JSON'
+            <<<JSON
             {"action": "upload"}
             JSON,
             $response->getBody()->getContents(),
@@ -127,7 +127,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      * Attaches a PSR-7 request that carries the given uploads to {@see UploadedFile}, each backed by a temporary file.
      *
      * @param array<string, array{name: string, type: string, error: int, size: int}> $files Upload metadata indexed
-     *                                                                                       by input name.
+     * by input name.
      *
      * @return array<string, string> Temporary file paths indexed by input name.
      */
@@ -319,7 +319,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $_SERVER = [];
 
         // isolate session files per test, so IDs stored by one test are unknown to the next and nothing is left behind.
-        $sessionSavePath = sys_get_temp_dir().'/psr-bridge-session-'.uniqid('', true);
+        $sessionSavePath = sys_get_temp_dir() . '/psr-bridge-session-' . uniqid('', true);
 
         if (mkdir($sessionSavePath, 0o700) === false) {
             throw new RuntimeException(

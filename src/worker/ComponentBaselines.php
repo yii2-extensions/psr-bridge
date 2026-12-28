@@ -28,7 +28,7 @@ final class ComponentBaselines
      *
      * @var WeakMap<UrlManager, array<string, mixed>>|null
      */
-    private ?WeakMap $urlManagers = null;
+    private WeakMap|null $urlManagers = null;
 
     /**
      * Initializes the application's empty event-handler baseline.

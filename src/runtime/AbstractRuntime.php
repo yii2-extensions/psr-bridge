@@ -22,9 +22,7 @@ abstract class AbstractRuntime implements RuntimeInterface
      *
      * @phpstan-param Application<IdentityInterface> $app
      */
-    public function __construct(private readonly Application $app)
-    {
-    }
+    public function __construct(private readonly Application $app) {}
 
     /**
      * Returns no details; override it for a server that has some.

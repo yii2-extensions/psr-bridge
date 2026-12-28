@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\http;
 
 use HttpSoft\Message\ServerRequest;
+use HttpSoft\Message\StreamFactory;
+use Psr\Http\Message\StreamInterface;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, TestWith};
 use yii2\extensions\psrbridge\http\Request;
 use yii2\extensions\psrbridge\tests\provider\RequestBoundaryProvider;
@@ -83,7 +85,7 @@ final class RequestBoundaryTest extends TestCase
     {
         $request = new Request();
 
-        $request->setPsr7Request(new ServerRequest(serverParams: ['HTTPS' => $https], uri: $scheme.'://example.test/'));
+        $request->setPsr7Request(new ServerRequest(serverParams: ['HTTPS' => $https], uri: $scheme . '://example.test/'));
 
         self::assertSame(
             $expected,
@@ -157,7 +159,7 @@ final class RequestBoundaryTest extends TestCase
         $request->setPsr7Request(
             new ServerRequest(
                 serverParams: ['REMOTE_ADDR' => '10.0.0.2'],
-                headers: ['Forwarded' => 'for=198.51.100.42;proto='.$proto],
+                headers: ['Forwarded' => 'for=198.51.100.42;proto=' . $proto],
                 uri: 'http://example.test/',
             ),
         );
@@ -230,7 +232,7 @@ final class RequestBoundaryTest extends TestCase
 
     public function testMethodResolutionDoesNotReadAnUnparsedBodyAgain(): void
     {
-        $body = $this->createMock(\Psr\Http\Message\StreamInterface::class);
+        $body = $this->createMock(StreamInterface::class);
 
         $body
             ->expects(self::never())
@@ -471,7 +473,7 @@ final class RequestBoundaryTest extends TestCase
             $request->setPsr7Request(
                 new ServerRequest(
                     headers: ['Content-Type' => 'application/x-www-form-urlencoded'],
-                    body: new \HttpSoft\Message\StreamFactory()->createStream('name=%C3%A9'),
+                    body: new StreamFactory()->createStream('name=%C3%A9'),
                     method: 'PUT',
                     uri: 'http://example.test/',
                 ),

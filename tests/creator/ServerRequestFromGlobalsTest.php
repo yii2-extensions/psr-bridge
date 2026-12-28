@@ -27,7 +27,7 @@ use const UPLOAD_ERR_OK;
 final class ServerRequestFromGlobalsTest extends TestCase
 {
     /**
-     * @param array<string, mixed>  $server
+     * @param array<string, mixed> $server
      * @param array<string, string> $expected
      */
     #[DataProviderExternal(RequestProvider::class, 'redirectedHeaders')]

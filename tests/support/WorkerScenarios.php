@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\support\scenario;
 
 use Closure;
+use HttpSoft\Message\Uri;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use yii\helpers\ArrayHelper;
+use yii2\extensions\psrbridge\http\ErrorHandler;
 use HttpSoft\Message\{ResponseFactory, ServerRequest, StreamFactory, UploadedFileFactory};
 use InvalidArgumentException;
 use RuntimeException;
@@ -37,7 +43,7 @@ use const PHP_BINARY;
 use const UPLOAD_ERR_OK;
 
 /**
- * @param Closure(): mixed     $callback
+ * @param Closure(): mixed $callback
  * @param array<string, mixed> $config
  *
  * @return Application<\yii\web\IdentityInterface>
@@ -47,10 +53,10 @@ function application(Closure $callback, array $config = []): Application
     $base = [
         'id' => 'worker-regressions',
         'basePath' => sys_get_temp_dir(),
-        'runtimePath' => sys_get_temp_dir().'/psr-bridge-regressions',
+        'runtimePath' => sys_get_temp_dir() . '/psr-bridge-regressions',
         'container' => ['definitions' => [
-            \Psr\Http\Message\ResponseFactoryInterface::class => ResponseFactory::class,
-            \Psr\Http\Message\StreamFactoryInterface::class => StreamFactory::class,
+            ResponseFactoryInterface::class => ResponseFactory::class,
+            StreamFactoryInterface::class => StreamFactory::class,
         ]],
         'controllerMap' => ['probe' => ['class' => ProbeController::class, 'callback' => $callback]],
         'components' => [
@@ -69,7 +75,7 @@ function application(Closure $callback, array $config = []): Application
         ],
     ];
 
-    return new Application(\yii\helpers\ArrayHelper::merge($base, $config));
+    return new Application(ArrayHelper::merge($base, $config));
 }
 
 /**
@@ -83,7 +89,7 @@ function request(array $cookies = []): ServerRequest
 /**
  * @return array<array-key, string>
  */
-function cookies(\Psr\Http\Message\ResponseInterface $response): array
+function cookies(ResponseInterface $response): array
 {
     $result = [];
 
@@ -104,7 +110,7 @@ function cookies(\Psr\Http\Message\ResponseInterface $response): array
 function run(string $scenario): array
 {
     if ($scenario === 'yii-overrides') {
-        $handler = new class extends \yii2\extensions\psrbridge\http\ErrorHandler {
+        $handler = new class extends ErrorHandler {
             // @phpstan-ignore missingType.return (This regression deliberately preserves an untyped Yii override.)
             public function register()
             {
@@ -139,10 +145,12 @@ function run(string $scenario): array
             [
                 'components' => [
                     'errorHandler' => [
-                        'class' => \yii2\extensions\psrbridge\http\ErrorHandler::class,
+                        'class' => ErrorHandler::class,
                         'on shutdown' => static function (): void {
-                            /** @var string $file */
-                            $file = $GLOBALS['shutdown-file'] ?? throw new \RuntimeException('Missing shutdown marker.');
+                            /**
+                             * @var string $file
+                             */
+                            $file = $GLOBALS['shutdown-file'] ?? throw new RuntimeException('Missing shutdown marker.');
                             file_put_contents($file, "handled\n", FILE_APPEND);
                         },
                     ],
@@ -155,8 +163,8 @@ function run(string $scenario): array
             $app->finalize();
         }
 
-        require __DIR__.'/fatal-fixture.php';
-        require __DIR__.'/fatal-fixture.php';
+        require __DIR__ . '/fatal-fixture.php';
+        require __DIR__ . '/fatal-fixture.php';
     }
 
     if (str_starts_with($scenario, 'auth-')) {
@@ -500,7 +508,7 @@ function run(string $scenario): array
         $bound->setPsr7Request(
             request()
                 ->withUri(
-                    new \HttpSoft\Message\Uri(
+                    new Uri(
                         $scenario === 'https-current' ? 'https://example.test/' : 'http://example.test/'
                     )
                 )

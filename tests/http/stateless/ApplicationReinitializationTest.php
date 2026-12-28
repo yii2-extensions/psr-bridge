@@ -239,7 +239,9 @@ final class ApplicationReinitializationTest extends TestCase
             'mailer',
         ];
 
-        /** @var Component $mailer */
+        /**
+         * @var Component $mailer
+         */
         $mailer = $app->get('mailer');
 
         $mailer->on(
@@ -654,11 +656,13 @@ final class ApplicationReinitializationTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if the property does not exist or is inaccessible.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testReinitializationKeepsConfigAdjustedAfterParentPreInit(): void
     {
-        /** @var array<string, mixed> $config */
+        /**
+         * @var array<string, mixed> $config
+         */
         $config = ReflectionHelper::inaccessibleProperty(
             ApplicationFactory::stateless(
                 [
@@ -674,7 +678,7 @@ final class ApplicationReinitializationTest extends TestCase
             'config',
         );
 
-        $app = new class($config) extends Application {
+        $app = new class ($config) extends Application {
             public int $preparations = 0;
 
             /**
@@ -1190,7 +1194,7 @@ final class ApplicationReinitializationTest extends TestCase
     }
 
     /**
-     * @param Closure(\yii\base\Application): string       $read   Reads the path.
+     * @param Closure(\yii\base\Application): string $read Reads the path.
      * @param Closure(\yii\base\Application, string): void $change Sets the path.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.

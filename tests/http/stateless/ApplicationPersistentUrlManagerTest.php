@@ -27,7 +27,7 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
     /**
      * Component list that keeps the URL manager next to the default persistent components.
      */
-    private const PERSISTENT_COMPONENTS = [
+    private const array PERSISTENT_COMPONENTS = [
         'db',
         'cache',
         'urlManager',
@@ -64,9 +64,9 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
     }
 
     /**
-     * @param array<string, string>       $config
+     * @param array<string, string> $config
      * @param Closure(UrlManager): string $read
-     * @param Closure(UrlManager): void   $change
+     * @param Closure(UrlManager): void $change
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -199,7 +199,7 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if the property does not exist or is inaccessible.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testRuleCacheHoldsRoutesOfCurrentRequestOnly(): void
     {

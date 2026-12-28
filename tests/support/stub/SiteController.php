@@ -29,7 +29,7 @@ final class SiteController extends Controller
     /**
      * Mock time for cookies.
      */
-    private const MOCK_TIME = 1755867797;
+    private const int MOCK_TIME = 1755867797;
 
     public function actionAddCookiesToResponse(): void
     {
@@ -70,7 +70,7 @@ final class SiteController extends Controller
     }
 
     /**
-     * @return array{isGuest: bool, identity: string|null}
+     * @return  array{isGuest: bool, identity: string|null}
      */
     public function actionCheckauth(): array
     {
@@ -138,7 +138,7 @@ final class SiteController extends Controller
             HTML;
         }
 
-        return <<<'HTML'
+        return <<<HTML
         <div id="custom-error-action">Custom error page from errorAction</div>
         HTML;
     }
@@ -159,7 +159,7 @@ final class SiteController extends Controller
             </div>
             HTML;
         } else {
-            $this->response->data = <<<'HTML'
+            $this->response->data = <<<HTML
             <div id="custom-response-error">
             Custom Response object from error action.
             </div>
@@ -426,7 +426,7 @@ final class SiteController extends Controller
     }
 
     /**
-     * @throws Exception                        if an unexpected error occurs during execution.
+     * @throws Exception if an unexpected error occurs during execution.
      * @throws RangeNotSatisfiableHttpException if the requested range is not satisfiable.
      */
     public function actionStream(): Response
@@ -464,7 +464,7 @@ final class SiteController extends Controller
     /**
      * @return array<array-key, string|null>
      */
-    public function actionUpdate(?string $id = null): array
+    public function actionUpdate(string|null $id = null): array
     {
         $this->response->format = Response::FORMAT_JSON;
 

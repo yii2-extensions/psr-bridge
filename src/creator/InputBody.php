@@ -23,16 +23,14 @@ final class InputBody
     /**
      * Stream opened by {@see open()}, or `null` until the first call.
      */
-    private ?StreamInterface $stream = null;
+    private StreamInterface|null $stream = null;
 
     /**
      * Creates a new instance of the {@see InputBody} class.
      *
      * @param StreamFactoryInterface $streamFactory Factory to create the stream.
      */
-    public function __construct(private readonly StreamFactoryInterface $streamFactory)
-    {
-    }
+    public function __construct(private readonly StreamFactoryInterface $streamFactory) {}
 
     /**
      * Returns the stream of the request body, opened in read-only binary mode by the first call.

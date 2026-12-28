@@ -11,7 +11,7 @@ use LogicException;
  */
 final class OutputBufferGuard
 {
-    private const MAX_ATTEMPTS = 16;
+    private const int MAX_ATTEMPTS = 16;
     private static int $attempts = 0;
 
     public static function endClean(): bool

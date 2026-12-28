@@ -44,7 +44,7 @@ final class MemoryGuard
     /**
      * Cached value or `null` until the next read of {@see memoryLimit}.
      */
-    private ?int $cachedMemoryLimit = null;
+    private int|null $cachedMemoryLimit = null;
     /**
      * Counts {@see clean()} calls since the last forced collection of reference cycles.
      */
@@ -95,7 +95,7 @@ final class MemoryGuard
      *
      * @return int|null Threshold in bytes, or `null` when the limit is unlimited.
      */
-    public function getRecycleThreshold(): ?int
+    public function getRecycleThreshold(): int|null
     {
         $limit = $this->memoryLimit;
 

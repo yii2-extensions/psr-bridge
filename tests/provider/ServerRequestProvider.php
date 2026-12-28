@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\provider;
 
 use Closure;
+use Psr\Http\Message\UploadedFileInterface;
 use stdClass;
 use yii2\extensions\psrbridge\creator\ServerRequest;
 use yii2\extensions\psrbridge\exception\Message;
@@ -123,7 +124,7 @@ final class ServerRequestProvider
             ],
             'uploaded files' => [
                 ['uploadedFiles' => ['a' => ['b' => 'file']]],
-                Message::UPLOADED_FILES_INVALID->getMessage('Psr\Http\Message\UploadedFileInterface', 'string'),
+                Message::UPLOADED_FILES_INVALID->getMessage(UploadedFileInterface::class, 'string'),
             ],
         ];
     }

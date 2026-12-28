@@ -24,11 +24,11 @@ final class InterleavingCache extends ArrayCache
      *
      * @var array{string, Closure(): void}|null
      */
-    public ?array $beforeSet = null;
+    public array|null $beforeSet = null;
     /**
      * Suffix of the keys the cache refuses to store, as a cache server that is down does; `null` stores every key.
      */
-    public ?string $rejected = null;
+    public string|null $rejected = null;
 
     public function set($key, $value, $duration = null, $dependency = null): bool
     {

@@ -35,7 +35,7 @@ interface RuntimeInterface
      *
      * @return string|null Version, or `null` when the server does not tell it.
      */
-    public function getVersion(): ?string;
+    public function getVersion(): string|null;
 
     /**
      * Returns the statistics of the worker that serves the current request.

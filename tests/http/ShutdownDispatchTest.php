@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use RuntimeException;
 use PHPUnit\Framework\Attributes\{PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use WeakReference;
 use yii2\extensions\psrbridge\http\{ErrorHandler, Session};
@@ -20,7 +21,7 @@ final class ShutdownDispatchTest extends TestCase
     #[TestWith([false])]
     public function testDispatcherToleratesCollectionOfItsCurrentTarget(bool $errorHandler): void
     {
-        require_once __DIR__.'/../support/ShutdownProbe.php';
+        require_once __DIR__ . '/../support/ShutdownProbe.php';
 
         if ($errorHandler) {
             $current = new ErrorHandler();
@@ -46,23 +47,23 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
     }
 
     public function testErrorDispatcherIsRegisteredOnceAndDoesNotRetainOldHandlers(): void
     {
-        require_once __DIR__.'/../support/ShutdownProbe.php';
+        require_once __DIR__ . '/../support/ShutdownProbe.php';
 
         $references = [];
         $handler = null;
 
-        for ($i = 0; $i < 4; $i++) {
+        for ($i = 0; $i < 4; ++$i) {
             $handler = new class extends ErrorHandler {
                 public int $fatalCalls = 0;
 
                 public function handleFatalError(): void
                 {
-                    $this->fatalCalls++;
+                    ++$this->fatalCalls;
                 }
             };
             $handler->register();
@@ -74,7 +75,7 @@ final class ShutdownDispatchTest extends TestCase
         gc_collect_cycles();
 
         self::assertNull(
-            ($references[0] ?? throw new \RuntimeException('Missing weak reference.'))->get(),
+            ($references[0] ?? throw new RuntimeException('Missing weak reference.'))->get(),
             'Old handlers must be released.',
         );
         self::assertCount(
@@ -83,7 +84,7 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one error dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
 
         self::assertSame(
             1,
@@ -94,18 +95,18 @@ final class ShutdownDispatchTest extends TestCase
 
     public function testSessionDispatcherIsRegisteredOnceAndClosesTheCurrentSubclass(): void
     {
-        require_once __DIR__.'/../support/ShutdownProbe.php';
+        require_once __DIR__ . '/../support/ShutdownProbe.php';
 
         $references = [];
         $session = null;
 
-        for ($i = 0; $i < 4; $i++) {
+        for ($i = 0; $i < 4; ++$i) {
             $session = new class extends Session {
                 public int $closed = 0;
 
                 public function close(): void
                 {
-                    $this->closed++;
+                    ++$this->closed;
                     parent::close();
                 }
             };
@@ -116,7 +117,7 @@ final class ShutdownDispatchTest extends TestCase
         gc_collect_cycles();
 
         self::assertNull(
-            ($references[0] ?? throw new \RuntimeException('Missing weak reference.'))->get(),
+            ($references[0] ?? throw new RuntimeException('Missing weak reference.'))->get(),
             'Old sessions must be released.',
         );
         self::assertCount(
@@ -125,7 +126,7 @@ final class ShutdownDispatchTest extends TestCase
             'Exactly one session dispatcher must be registered.',
         );
 
-        (ShutdownProbe::$callbacks[0] ?? throw new \RuntimeException('Missing dispatcher.'))();
+        (ShutdownProbe::$callbacks[0] ?? throw new RuntimeException('Missing dispatcher.'))();
 
         self::assertSame(
             1,

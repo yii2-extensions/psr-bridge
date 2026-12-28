@@ -24,7 +24,6 @@ use yii2\extensions\psrbridge\worker\{
     WorkerUsage,
     YiiInternals,
 };
-
 use function array_diff_key;
 use function array_flip;
 use function array_intersect_key;
@@ -134,7 +133,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Response selected by {@see end()} for the request being handled; `null` selects the `response` component.
      */
-    private ?Response $endResponse = null;
+    private Response|null $endResponse = null;
     /**
      * Indicates that a {@see handle()} call is running, so an overlapping call is rejected.
      */
@@ -148,7 +147,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Stores the converted Yii response awaiting after-send finalization.
      */
-    private ?Response $lastResponse = null;
+    private Response|null $lastResponse = null;
     /**
      * Language, source language and time zone the worker had before its first request.
      */
@@ -175,14 +174,14 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @var array<mixed>|null
      */
-    private ?array $preparedConfig = null;
+    private array|null $preparedConfig = null;
     /**
      * Base path and time zone the first request ended up with, and the `vendorPath` and `runtimePath` it applied;
      * `null` marks a path the configuration left to its default.
      *
      * @var array{basePath: string, vendorPath: string|null, runtimePath: string|null, timeZone: string}|null
      */
-    private ?array $preparedPaths = null;
+    private array|null $preparedPaths = null;
     /**
      * Indicates that {@see prepareForRequest()} reached the step that attaches the PSR-7 request being handled.
      */
@@ -192,7 +191,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @var array<string, mixed>|null
      */
-    private ?array $restoredAliases = null;
+    private array|null $restoredAliases = null;
     /**
      * Indicates that {@see prepareForRequest()} isolated the PHP session state for the request being handled.
      */
@@ -214,7 +213,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @var array<array-key, int>|null
      */
-    private ?array $workerComponentIds = null;
+    private array|null $workerComponentIds = null;
 
     /**
      * Initializes a new application instance.
@@ -288,10 +287,10 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * While the response is converted, for example in a before-send handler, the exception propagates from
      * {@see handle()} because no response can be returned. Code that catches `ExitException` keeps the request running.
      *
-     * @param int                     $status   Exit status, kept in the exception.
+     * @param int $status Exit status, kept in the exception.
      * @param \yii\base\Response|null $response Response to return instead of the `response` component.
      *
-     * @throws ExitException            always, to unwind the request code.
+     * @throws ExitException always, to unwind the request code.
      * @throws InvalidArgumentException when `$response` is neither `null` nor a bridge {@see Response}.
      *
      * @return never
@@ -331,7 +330,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * @param bool $success Whether emission completed successfully.
      *
      * @throws Throwable when an after-send handler, the stream close, the rollback, a resetter, event cleanup, or
-     *                   logger flush fails.
+     * logger flush fails.
      */
     public function finalize(bool $success = true): void
     {
@@ -384,8 +383,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      * Returns the component and records the event handlers a persistent component has when it is created, and the URL
      * state when it is a URL manager.
      *
-     * @param string $id             Component ID.
-     * @param bool   $throwException Whether to throw when `$id` is not registered.
+     * @param string $id Component ID.
+     * @param bool $throwException Whether to throw when `$id` is not registered.
      *
      * @throws InvalidConfigException when `$id` refers to a nonexistent component ID.
      *
@@ -482,11 +481,11 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @param ServerRequestInterface $request Request to process.
      *
-     * @throws ExitException        when {@see end()} is called while the response is converted, for example from a
-     *                              before-send handler.
+     * @throws ExitException when {@see end()} is called while the response is converted, for example from a
+     * before-send handler.
      * @throws InvalidCallException when called while another call is still running on this application, for example
-     *                              from a Fiber or from code that runs inside the request.
-     * @throws Throwable            When initialization, error handling, or response conversion cannot produce a response.
+     * from a Fiber or from code that runs inside the request.
+     * @throws Throwable When initialization, error handling, or response conversion cannot produce a response.
      *
      * @return ResponseInterface Prepared response; after-send processing remains deferred.
      */
@@ -699,7 +698,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     protected function reinitializeApplication(): void
     {
         if ($this->has('session', true)) {
-            /** @var \yii\web\Session $session */
+            /**
+             * @var \yii\web\Session $session
+             */
             $session = $this->get('session');
 
             if ($session->getIsActive()) {
@@ -729,9 +730,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
         // the first request defines the worker baseline: the components registered once the configuration is applied,
         // which are those of the configuration and those registered before the request.
-        if ($this->workerComponentIds === null) {
-            $this->workerComponentIds = array_flip(array_keys($this->getComponents()));
-        }
+        $this->workerComponentIds ??= array_flip(array_keys($this->getComponents()));
     }
 
     /**
@@ -765,7 +764,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     protected function syncSessionIdFromRequestCookies(): void
     {
-        /** @var \yii\web\Session $session */
+        /**
+         * @var \yii\web\Session $session
+         */
         $session = $this->get('session');
 
         $session->close();
@@ -799,8 +800,8 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @param Response $response Yii response to convert.
      *
-     * @throws ExitException            when a before-send or after-prepare handler calls {@see end()}.
-     * @throws InvalidConfigException   when configuration is invalid.
+     * @throws ExitException when a before-send or after-prepare handler calls {@see end()}.
+     * @throws InvalidConfigException when configuration is invalid.
      * @throws NotInstantiableException when a service cannot be instantiated.
      *
      * @return ResponseInterface PSR-7 response produced by the conversion.
@@ -910,7 +911,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      *
      * @return Response Response to convert.
      */
-    private function endRequest(?Response $response): Response
+    private function endRequest(Response|null $response): Response
     {
         if ($this->state === self::STATE_BEFORE_REQUEST || $this->state === self::STATE_HANDLING_REQUEST) {
             $this->state = self::STATE_AFTER_REQUEST;
@@ -1019,13 +1020,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
             return true;
         }
 
-        foreach ($this->persistentPatterns as $pattern) {
-            if (fnmatch($pattern, $id, FNM_NOESCAPE)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->persistentPatterns, fn(string $pattern): bool => fnmatch($pattern, $id, FNM_NOESCAPE));
     }
 
     /**
@@ -1116,7 +1111,9 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
 
             $this->state = self::STATE_HANDLING_REQUEST;
 
-            /** @var Response $response */
+            /**
+             * @var Response $response
+             */
             $response = $this->handleRequest($this->get('request'));
 
             $this->state = self::STATE_AFTER_REQUEST;

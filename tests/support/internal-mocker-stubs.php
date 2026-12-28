@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$stubs = require __DIR__.'/../../vendor/xepozz/internal-mocker/src/stubs.php';
+$stubs = require __DIR__ . '/../../vendor/xepozz/internal-mocker/src/stubs.php';
 
 if (is_array($stubs) === false) {
     return [];

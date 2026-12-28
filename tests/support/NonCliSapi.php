@@ -11,6 +11,6 @@ final class NonCliSapi
 {
     public static function configure(string $namespace): void
     {
-        define($namespace.'\\PHP_SAPI', 'fpm-fcgi');
+        define($namespace . '\\PHP_SAPI', 'fpm-fcgi');
     }
 }

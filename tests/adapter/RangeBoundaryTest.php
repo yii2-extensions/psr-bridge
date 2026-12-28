@@ -70,7 +70,7 @@ final class RangeBoundaryTest extends TestCase
             'Process must be open.',
         );
 
-        $range = new RangeStream(new Stream($pipes[1] ?? throw new \RuntimeException('Missing pipe.')), 0, 5);
+        $range = new RangeStream(new Stream($pipes[1] ?? throw new RuntimeException('Missing pipe.')), 0, 5);
 
         try {
             self::assertFalse(

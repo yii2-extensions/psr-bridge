@@ -57,7 +57,7 @@ class Request extends \yii\web\Request
     /**
      * Adapter of the attached PSR-7 request; `null` until {@see setPsr7Request()} is called.
      */
-    private ?ServerRequestAdapter $adapter = null;
+    private ServerRequestAdapter|null $adapter = null;
     /**
      * @var array<mixed>|object|null Explicit body override for the attached request.
      */
@@ -65,11 +65,11 @@ class Request extends \yii\web\Request
     /**
      * @var string|null Explicitly configured script URL.
      */
-    private ?string $configuredScriptUrl = null;
+    private string|null $configuredScriptUrl = null;
     /**
      * @var HeaderCollection|null PSR-7 headers collection.
      */
-    private ?HeaderCollection $psrHeaders = null;
+    private HeaderCollection|null $psrHeaders = null;
 
     /**
      * Returns Basic credentials from the Authorization header, or from the `PHP_AUTH_USER` and `PHP_AUTH_PW` server
@@ -165,7 +165,7 @@ class Request extends \yii\web\Request
      * Validated PSR cookies must contain a valid Yii signature and matching encoded cookie name.
      *
      * @throws InvalidConfigException when no PSR request has been attached, or when cookie validation is enabled
-     *                                without a key.
+     * without a key.
      *
      * @return CookieCollection Current request cookies.
      */
@@ -187,7 +187,7 @@ class Request extends \yii\web\Request
      *
      * @return string|null CSRF token value from the request header, or `null` if not present.
      */
-    public function getCsrfTokenFromHeader(): ?string
+    public function getCsrfTokenFromHeader(): string|null
     {
         $csrfToken = $this->getHeaders()->get($this->csrfHeader);
 
@@ -235,7 +235,9 @@ class Request extends \yii\web\Request
             return strcasecmp($proto, 'https') === 0;
         }
 
-        /** @var array<string, list<string>> $protocolHeaders */
+        /**
+         * @var array<string, list<string>> $protocolHeaders
+         */
         $protocolHeaders = $this->secureProtocolHeaders;
 
         foreach ($protocolHeaders as $header => $values) {
@@ -350,7 +352,7 @@ class Request extends \yii\web\Request
      *
      * @return string|null Remote host name for the current request, or `null` if not available.
      */
-    public function getRemoteHost(): ?string
+    public function getRemoteHost(): string|null
     {
         $remoteHost = $this->getServerParam('REMOTE_HOST');
 
@@ -364,7 +366,7 @@ class Request extends \yii\web\Request
      *
      * @return string|null Remote IP address for the current request, or `null` if not available or invalid.
      */
-    public function getRemoteIP(): ?string
+    public function getRemoteIP(): string|null
     {
         $remoteIP = $this->getServerParam('REMOTE_ADDR');
 
@@ -398,7 +400,7 @@ class Request extends \yii\web\Request
      *
      * @return string|null Server name for the current request, or `null` if not available.
      */
-    public function getServerName(): ?string
+    public function getServerName(): string|null
     {
         $serverName = $this->getServerParam('SERVER_NAME');
 
@@ -408,8 +410,8 @@ class Request extends \yii\web\Request
     /**
      * Returns a server parameter of the attached request by name.
      *
-     * @param string $name    Name of the server parameter to retrieve.
-     * @param mixed  $default Default value to return if the parameter is not set.
+     * @param string $name Name of the server parameter to retrieve.
+     * @param mixed $default Default value to return if the parameter is not set.
      *
      * @throws InvalidConfigException when no PSR request has been attached.
      *
@@ -442,7 +444,7 @@ class Request extends \yii\web\Request
      *
      * @return int|null Server port number, or `null` if unavailable.
      */
-    public function getServerPort(): ?int
+    public function getServerPort(): int|null
     {
         $headers = $this->getHeaders();
 
@@ -504,7 +506,7 @@ class Request extends \yii\web\Request
      * Resolves the route with Yii's URL manager and merges route parameters over PSR query parameters.
      *
      * @throws InvalidConfigException when no PSR request has been attached.
-     * @throws NotFoundHttpException  when the URL manager cannot resolve the request.
+     * @throws NotFoundHttpException when the URL manager cannot resolve the request.
      *
      * @return array<mixed> Route and merged parameters as a two-element array.
      */
@@ -512,7 +514,9 @@ class Request extends \yii\web\Request
     {
         $adapter = $this->adapter ?? $this->throwRequestNotAttached();
 
-        /** @var array{0: string, 1: array<string, mixed>}|false $result */
+        /**
+         * @var array{0: string, 1: array<string, mixed>}|false $result
+         */
         $result = Yii::$app->getUrlManager()->parseRequest($this);
 
         if ($result !== false) {
@@ -553,7 +557,7 @@ class Request extends \yii\web\Request
      * @param ServerRequestInterface $request Request to bind.
      *
      * @throws InvalidConfigException when a configured parser does not implement Yii's request parser contract.
-     * @throws Throwable              when a configured parser rejects the body.
+     * @throws Throwable when a configured parser rejects the body.
      */
     public function setPsr7Request(ServerRequestInterface $request): void
     {

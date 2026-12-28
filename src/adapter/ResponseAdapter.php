@@ -41,23 +41,22 @@ final class ResponseAdapter
     /**
      * File stream created by the last conversion, kept so it can be closed after emission.
      */
-    private ?RangeStream $fileStream = null;
+    private RangeStream|null $fileStream = null;
 
     /**
      * Creates a new instance of the {@see ResponseAdapter} class.
      *
-     * @param Response                 $psrResponse     Yii Response instance to adapt.
+     * @param Response $psrResponse Yii Response instance to adapt.
      * @param ResponseFactoryInterface $responseFactory PSR-7 ResponseFactoryInterface instance for response creation.
-     * @param StreamFactoryInterface   $streamFactory   PSR-7 StreamFactoryInterface instance for file stream creation.
-     * @param Security                 $security        Security component used to sign outgoing cookie values.
+     * @param StreamFactoryInterface $streamFactory PSR-7 StreamFactoryInterface instance for file stream creation.
+     * @param Security $security Security component used to sign outgoing cookie values.
      */
     public function __construct(
         private readonly Response $psrResponse,
         private readonly ResponseFactoryInterface $responseFactory,
         private readonly StreamFactoryInterface $streamFactory,
         private readonly Security $security,
-    ) {
-    }
+    ) {}
 
     /**
      * Closes the file stream created by the last conversion, releasing its handle.
@@ -78,8 +77,8 @@ final class ResponseAdapter
      * - Response body is a {@see ContentStream} over the Yii Response content, or a stream the PSR-7
      *   StreamFactoryInterface creates from the Yii Response file handle.
      *
-     * @param bool   $enableCookieValidation Whether to sign outgoing cookie values.
-     * @param string $cookieValidationKey    Secret key, required when validation is enabled.
+     * @param bool $enableCookieValidation Whether to sign outgoing cookie values.
+     * @param string $cookieValidationKey Secret key, required when validation is enabled.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      *
@@ -93,7 +92,9 @@ final class ResponseAdapter
             $this->psrResponse->statusText,
         );
 
-        /** @var array<string, string[]> $headers */
+        /**
+         * @var array<string, string[]> $headers
+         */
         $headers = $this->psrResponse->getHeaders()->toArray();
 
         // add headers
@@ -115,8 +116,8 @@ final class ResponseAdapter
     /**
      * Formats non-`null` cookie values as separate Set-Cookie headers, including empty or expired values.
      *
-     * @param bool   $enableValidation Whether to sign cookie values.
-     * @param string $validationKey    Secret key used to sign cookie values.
+     * @param bool $enableValidation Whether to sign cookie values.
+     * @param string $validationKey Secret key used to sign cookie values.
      *
      * @throws InvalidConfigException when cookie signing is enabled without a key.
      *
@@ -260,7 +261,7 @@ final class ResponseAdapter
      * - All attributes are appended in compliance with RFC 6265 for interoperability with HTTP clients.
      * - An empty `SameSite` value is omitted instead of being emitted as a bare attribute.
      *
-     * @param Cookie $cookie     Cookie instance to format.
+     * @param Cookie $cookie Cookie instance to format.
      * @param string $signingKey Secret key used to sign the value, or an empty `string` to send it unsigned.
      *
      * @return string Formatted 'Set-Cookie' header string.
@@ -286,7 +287,7 @@ final class ResponseAdapter
             $value = $this->security->hashData(serialize([$cookie->name, $cookie->value]), $signingKey);
         }
 
-        $header = urlencode($cookie->name).'='.urlencode($value);
+        $header = urlencode($cookie->name) . '=' . urlencode($value);
 
         if ($expire !== null && $expire !== 0) {
             $expires = gmdate('D, d-M-Y H:i:s T', $expire);
@@ -311,7 +312,7 @@ final class ResponseAdapter
 
         foreach ($attributes as $key => $val) {
             if ($val !== null) {
-                $header .= "; {$key}".($val !== '' ? "={$val}" : '');
+                $header .= "; {$key}" . ($val !== '' ? "={$val}" : '');
             }
         }
 

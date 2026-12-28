@@ -21,14 +21,14 @@ use function is_string;
  * A request-scoped singleton must not outlive a request, for example because it captures a request-scoped component.
  * Registering it again from its `container.singletons` definition drops the instance built for the previous request.
  */
-final class RequestScopedSingletons
+final readonly class RequestScopedSingletons
 {
     /**
      * `container.singletons` definitions of the application config, indexed by singleton ID.
      *
      * @var array<mixed>
      */
-    private readonly array $definitions;
+    private array $definitions;
 
     /**
      * Records singleton definitions from the application configuration.
@@ -64,7 +64,7 @@ final class RequestScopedSingletons
      * @param array<int, string> $ids Singleton IDs to check.
      *
      * @throws InvalidConfigException when a listed ID is missing from the definitions or is defined there as a prebuilt
-     *                                instance.
+     * instance.
      */
     public function validate(array $ids): void
     {

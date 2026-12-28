@@ -79,7 +79,7 @@ final class ApplicationAuthTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/auth'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<'JSON'
+            <<<JSON
             {"username":"admin","password":null}
             JSON,
             $response->getBody()->getContents(),

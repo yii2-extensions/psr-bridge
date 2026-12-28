@@ -181,7 +181,7 @@ final class UploadedFileTest extends TestCase
     public function testFullPathReachesUploadedFileFromFileSpecification(
         array $files,
         string $name,
-        ?string $expected,
+        string|null $expected,
     ): void {
         $creator = new UploadedFileCreator(
             HelperFactory::createUploadedFileFactory(),

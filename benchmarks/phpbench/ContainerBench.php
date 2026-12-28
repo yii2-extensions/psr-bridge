@@ -23,13 +23,13 @@ final class ContainerBench
     /**
      * Validated batch for the current variant, or `null` before PHPBench calls the setup method.
      */
-    private ?ContainerWorkload $workload = null;
+    private ContainerWorkload|null $workload = null;
 
     /**
      * Runs one timed batch without preparing the registry again.
      *
-     * @throws InvalidConfigException   when response conversion fails.
-     * @throws LogicException           when PHPBench skipped setup.
+     * @throws InvalidConfigException when response conversion fails.
+     * @throws LogicException when PHPBench skipped setup.
      * @throws NotInstantiableException when a required service cannot be resolved.
      */
     public function benchResolution(): void
@@ -54,10 +54,10 @@ final class ContainerBench
      * Builds the inputs and validates one operation before the timer starts.
      *
      * @param array{container: class-string<Container>, scenario: key-of<ContainerWorkload::REPETITIONS>} $params
-     *                                                                                                            Current variant from {@see cases()}.
+     * Current variant from {@see cases()}.
      *
-     * @throws InvalidConfigException   when a service definition or component configuration is invalid.
-     * @throws LogicException           when the setup check fails.
+     * @throws InvalidConfigException when a service definition or component configuration is invalid.
+     * @throws LogicException when the setup check fails.
      * @throws NotInstantiableException when the container cannot build a required dependency.
      */
     public function prepare(array $params): void

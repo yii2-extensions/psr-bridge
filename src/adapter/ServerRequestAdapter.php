@@ -25,12 +25,12 @@ use function unserialize;
  *
  * `ServerRequestInterface` PSR-7 server request contract.
  */
-final class ServerRequestAdapter
+final readonly class ServerRequestAdapter
 {
     /**
      * Adapted PSR-7 ServerRequestInterface instance.
      */
-    public readonly ServerRequestInterface $psrRequest;
+    public ServerRequestInterface $psrRequest;
 
     /**
      * Adapts a PSR-7 request and parses its body when a matching parser is configured.
@@ -75,8 +75,8 @@ final class ServerRequestAdapter
     /**
      * Returns PSR cookies with optional Yii signature and encoded-name validation.
      *
-     * @param bool   $enableValidation Whether to require signed Yii cookie values.
-     * @param string $validationKey    Secret key, required when validation is enabled.
+     * @param bool $enableValidation Whether to require signed Yii cookie values.
+     * @param string $validationKey Secret key, required when validation is enabled.
      *
      * @throws InvalidConfigException when validation is enabled without a key.
      *
@@ -213,7 +213,7 @@ final class ServerRequestAdapter
         $url = $uri->getPath();
 
         if ($uri->getQuery() !== '') {
-            $url .= '?'.$uri->getQuery();
+            $url .= '?' . $uri->getQuery();
         }
 
         return $url;
@@ -225,9 +225,9 @@ final class ServerRequestAdapter
      * The body parameter is checked first, then the header value. An override of `GET`, `HEAD` or `OPTIONS` is
      * ignored, and so is an empty header value; the method of the PSR-7 request is returned then.
      *
-     * @param array<mixed>|object|null $parsedBody     Parsed body to look for `$methodParam` in.
-     * @param string                   $headerOverride Value of the `X-Http-Method-Override` header, or `''` when there is none.
-     * @param string                   $methodParam    Name of the HTTP method override parameter to check in the body.
+     * @param array<mixed>|object|null $parsedBody Parsed body to look for `$methodParam` in.
+     * @param string $headerOverride Value of the `X-Http-Method-Override` header, or `''` when there is none.
+     * @param string $methodParam Name of the HTTP method override parameter to check in the body.
      *
      * @return string Resolved HTTP method, in uppercase when it comes from an override.
      */

@@ -73,7 +73,7 @@ final class MockerExtension implements Extension
                 'function' => static fn(
                     string $string,
                     bool $replace = true,
-                    ?int $http_response_code = null,
+                    int|null $http_response_code = null,
                 ) => MockerFunctions::header(
                     $string,
                     $replace,
@@ -88,7 +88,7 @@ final class MockerExtension implements Extension
             [
                 'namespace' => 'yii2\extensions\psrbridge\emitter',
                 'name' => 'header_remove',
-                'function' => static fn(?string $header = null) => MockerFunctions::header_remove($header),
+                'function' => static fn(string|null $header = null) => MockerFunctions::header_remove($header),
             ],
             [
                 'namespace' => 'yii2\extensions\psrbridge\emitter',
@@ -101,7 +101,7 @@ final class MockerExtension implements Extension
             [
                 'namespace' => 'yii2\extensions\psrbridge\http',
                 'name' => 'http_response_code',
-                'function' => static fn(?int $response_code = null): int => MockerFunctions::http_response_code(
+                'function' => static fn(int|null $response_code = null): int => MockerFunctions::http_response_code(
                     $response_code,
                 ),
             ],
@@ -137,9 +137,9 @@ final class MockerExtension implements Extension
 
         // one file per process, inside the project: the default one is shared, and a process running in parallel, as
         // under mutation testing, can read it while another one is writing it.
-        $path = dirname(__DIR__, 2).'/runtime/.phpunit.cache/function-mocks-'.getmypid().'.php';
+        $path = dirname(__DIR__, 2) . '/runtime/.phpunit.cache/function-mocks-' . getmypid() . '.php';
 
-        $mocker = new Mocker($path, __DIR__.'/internal-mocker-stubs.php');
+        $mocker = new Mocker($path, __DIR__ . '/internal-mocker-stubs.php');
 
         try {
             $mocker->load($mocks);

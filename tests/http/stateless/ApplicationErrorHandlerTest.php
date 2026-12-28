@@ -39,7 +39,9 @@ final class ApplicationErrorHandlerTest extends TestCase
         $app = ApplicationFactory::stateless(
             [
                 'on beforeRequest' => static function (Event $event): void {
-                    /** @var Application<IdentityInterface> $sender */
+                    /**
+                     * @var Application<IdentityInterface> $sender
+                     */
                     $sender = $event->sender;
 
                     $sender->request->setBodyParams(['marker' => 'kept']);
@@ -364,7 +366,7 @@ final class ApplicationErrorHandlerTest extends TestCase
         self::assertTrue(
             $exceptionLogFound,
             "Logger should contain an error log entry with category '{$expectedCategory}' and message "
-            ."'Exception error message'.",
+            . "'Exception error message'.",
         );
         self::assertFalse(
             $app->flushLogger,
@@ -604,7 +606,7 @@ final class ApplicationErrorHandlerTest extends TestCase
         );
         self::assertSame(
             LineEndingNormalizer::normalize(
-                <<<'HTML'
+                <<<HTML
                 <div id="custom-response-error">
                 Custom Response object from error action: Exception error message.
                 </div>
@@ -849,8 +851,8 @@ final class ApplicationErrorHandlerTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/profile/123'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<'JSON'
-            {"name":"Not Found","message":"Page not found.","code":0,"status":404,"type":"yii\\web\\NotFoundHttpException"}
+            <<<JSON
+            {"name":"Not Found","message":"Page not found.","code":0,"status":404,"type":"yii\\\\web\\\\NotFoundHttpException"}
             JSON,
             $response->getBody()->getContents(),
             'Response body should contain JSON with NotFoundHttpException details.',
@@ -868,7 +870,7 @@ final class ApplicationErrorHandlerTest extends TestCase
             'basePath' => __DIR__,
         ];
 
-        $app = new class($config) extends Application {
+        $app = new class ($config) extends Application {
             protected function reinitializeApplication(): void
             {
                 throw new RuntimeException('Bootstrap failed');

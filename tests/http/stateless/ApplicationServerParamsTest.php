@@ -23,7 +23,7 @@ final class ApplicationServerParamsTest extends TestCase
     #[DataProviderExternal(ApplicationProvider::class, 'remoteIPAddresses')]
     public function testGetRemoteIPHandlesValidAndInvalidAddresses(
         int|string $remoteAddr,
-        ?string $expectedIP,
+        string|null $expectedIP,
         string $assertionMessage,
     ): void {
         $app = ApplicationFactory::stateless();
@@ -54,7 +54,7 @@ final class ApplicationServerParamsTest extends TestCase
     #[DataProviderExternal(ApplicationProvider::class, 'serverPortHeaders')]
     public function testGetServerPortHandlesValidAndInvalidServerPortFromHeaders(
         array $headers,
-        ?int $expectedPort,
+        int|null $expectedPort,
         string $assertionMessage,
     ): void {
         $app = ApplicationFactory::stateless(

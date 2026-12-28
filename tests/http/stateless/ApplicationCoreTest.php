@@ -134,7 +134,7 @@ final class ApplicationCoreTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws JsonException          if JSON encoding fails.
+     * @throws JsonException if JSON encoding fails.
      */
     public function testHandleThrowsExceptionWithCorrectMessageWhenFallbackParserIsInvalid(): void
     {
@@ -173,8 +173,8 @@ final class ApplicationCoreTest extends TestCase
             "Expected Content-Type 'text/html; charset=UTF-8' for route 'site/post'.",
         );
         self::assertStringContainsString(
-            'Fallback request parser is invalid. It must implement the &apos;'.RequestParserInterface::class
-            .'&apos;.',
+            'Fallback request parser is invalid. It must implement the &apos;' . RequestParserInterface::class
+            . '&apos;.',
             $response->getBody()->getContents(),
             'Response body should contain the expected error message for invalid fallback parser.',
         );
@@ -220,7 +220,7 @@ final class ApplicationCoreTest extends TestCase
         );
         self::assertStringContainsString(
             'The &apos;application/xml&apos; request parser is invalid. It must implement the &apos;'
-            .RequestParserInterface::class.'&apos;.',
+            . RequestParserInterface::class . '&apos;.',
             $response->getBody()->getContents(),
             'Response body should contain the expected error message for invalid fallback parser.',
         );
@@ -312,7 +312,7 @@ final class ApplicationCoreTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws JsonException          if JSON encoding fails.
+     * @throws JsonException if JSON encoding fails.
      */
     public function testRequestParsesBodyWithConfiguredParsers(): void
     {
@@ -346,7 +346,7 @@ final class ApplicationCoreTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws JsonException          if JSON encoding fails.
+     * @throws JsonException if JSON encoding fails.
      */
     public function testRequestUsesWildcardParser(): void
     {
@@ -387,7 +387,7 @@ final class ApplicationCoreTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if the property does not exist or is inaccessible.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testResponseAdapterCachingAndResetBehaviorAcrossMultipleRequests(): void
     {
@@ -415,7 +415,7 @@ final class ApplicationCoreTest extends TestCase
             $adapter1,
             ReflectionHelper::inaccessibleProperty($bridgeResponse1, 'adapter'),
             "Multiple calls to 'getPsr7Response()' should return the same cached adapter instance, "
-            .'confirming adapter caching behavior.',
+            . 'confirming adapter caching behavior.',
         );
 
         $response2 = $app->handle(HelperFactory::createRequest('GET', 'site/statuscode'));
@@ -550,7 +550,7 @@ final class ApplicationCoreTest extends TestCase
             ],
             $app->coreComponents(),
             "'coreComponents()' should return the expected mapping of component IDs to class definitions after "
-            .'handling a request.',
+            . 'handling a request.',
         );
     }
 
@@ -572,7 +572,7 @@ final class ApplicationCoreTest extends TestCase
             "'@web' alias should be set to an empty string after handling a request.",
         );
         self::assertSame(
-            dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'support',
+            dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'support',
             Yii::getAlias('@webroot'),
             "'@webroot' alias should be set to the 'tests/support' directory after handling a request.",
         );
@@ -582,7 +582,7 @@ final class ApplicationCoreTest extends TestCase
     {
         parent::setUp();
 
-        $this->logFile = dirname(__DIR__, 3).'/runtime/logs/flush-test.log';
+        $this->logFile = dirname(__DIR__, 3) . '/runtime/logs/flush-test.log';
 
         if (file_exists($this->logFile)) {
             unlink($this->logFile);

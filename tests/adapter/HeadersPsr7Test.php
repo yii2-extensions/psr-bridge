@@ -54,7 +54,7 @@ final class HeadersPsr7Test extends TestCase
             'multipart/form-data; boundary=----WebKitFormBoundary',
             $request->getContentType(),
             "'getContentType()' should return the 'Content-Type' header from the PSR-7 request when present, "
-            ."overriding 'text/plain' from \$_SERVER['CONTENT_TYPE'].",
+            . "overriding 'text/plain' from \$_SERVER['CONTENT_TYPE'].",
         );
     }
 
@@ -126,7 +126,7 @@ final class HeadersPsr7Test extends TestCase
             '',
             $request->getCsrfTokenFromHeader(),
             'CSRF token from header should return empty string when CSRF header is present but empty in the PSR-7 '
-            .'request.',
+            . 'request.',
         );
     }
 

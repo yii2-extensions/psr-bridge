@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\adapter;
 
 use ErrorException;
+use RuntimeException;
 use HttpSoft\Message\{ResponseFactory, ServerRequest, StreamFactory};
 use PHPUnit\Framework\Attributes\{DataProviderExternal, PreserveGlobalState, RunTestsInSeparateProcesses};
 use Yii;
@@ -104,7 +105,7 @@ final class AdapterBoundaryTest extends TestCase
                 1 => 0,
                 3 => 'extra',
             ],
-            default => throw new \RuntimeException(
+            default => throw new RuntimeException(
                 'Unknown malformed tuple.',
             ),
         };
@@ -147,7 +148,7 @@ final class AdapterBoundaryTest extends TestCase
 
             public function validateData($data, $key, $rawHash = false)
             {
-                $this->calls++;
+                ++$this->calls;
 
                 return parent::validateData($data, $key, $rawHash);
             }

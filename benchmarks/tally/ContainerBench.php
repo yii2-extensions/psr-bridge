@@ -10,7 +10,7 @@ use yii\base\InvalidConfigException;
 use yii\di\{Container, NotInstantiableException};
 use yii2\extensions\psrbridge\benchmarks\ContainerWorkload;
 
-require_once dirname(__DIR__).'/bootstrap.php';
+require_once dirname(__DIR__) . '/bootstrap.php';
 
 /**
  * Counts instructions, simulated cycles and PHP heap usage for each {@see ContainerWorkload} batch.
@@ -23,16 +23,16 @@ final class ContainerBench
     /**
      * Validated batch for the current data set, or `null` before Tally runs the setup hook.
      */
-    private ?ContainerWorkload $workload = null;
+    private ContainerWorkload|null $workload = null;
 
     /**
      * Executes one batch using the workload prepared for the current data set.
      *
-     * @param class-string<Container>                $container Implementation selected by the data provider.
-     * @param key-of<ContainerWorkload::REPETITIONS> $scenario  Operation selected for this count.
+     * @param class-string<Container> $container Implementation selected by the data provider.
+     * @param key-of<ContainerWorkload::REPETITIONS> $scenario Operation selected for this count.
      *
-     * @throws InvalidConfigException   when response conversion fails.
-     * @throws LogicException           when Tally skipped setup.
+     * @throws InvalidConfigException when response conversion fails.
+     * @throws LogicException when Tally skipped setup.
      * @throws NotInstantiableException when a required service cannot be resolved.
      */
     #[DataProvider('cases')]
@@ -45,7 +45,7 @@ final class ContainerBench
      * Converts the shared named inputs into positional arguments for Tally.
      *
      * @return iterable<string, array{class-string<Container>, key-of<ContainerWorkload::REPETITIONS>}>
-     *                                                                                                  Data sets keyed by the same report labels as PHPBench.
+     * Data sets keyed by the same report labels as PHPBench.
      */
     public static function cases(): iterable
     {
@@ -60,11 +60,11 @@ final class ContainerBench
     /**
      * Prepares the registry and verifies the expected result before counting starts.
      *
-     * @param class-string<Container>                $container Implementation to instantiate.
-     * @param key-of<ContainerWorkload::REPETITIONS> $scenario  Operation to validate and measure.
+     * @param class-string<Container> $container Implementation to instantiate.
+     * @param key-of<ContainerWorkload::REPETITIONS> $scenario Operation to validate and measure.
      *
-     * @throws InvalidConfigException   when a service definition or component configuration is invalid.
-     * @throws LogicException           when the setup check fails.
+     * @throws InvalidConfigException when a service definition or component configuration is invalid.
+     * @throws LogicException when the setup check fails.
      * @throws NotInstantiableException when the container cannot build a required dependency.
      */
     #[Before]

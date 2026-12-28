@@ -25,7 +25,7 @@ use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, 
 #[Group('http')]
 final class ApplicationContainerReplacementTest extends TestCase
 {
-    private ?\yii\di\Container $previousContainer = null;
+    private \yii\di\Container|null $previousContainer = null;
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
@@ -304,7 +304,7 @@ final class ApplicationContainerReplacementTest extends TestCase
         $calls = 0;
 
         $configuration = static function () use (&$calls): array {
-            $calls++;
+            ++$calls;
 
             $request = Yii::$app->request->getPsr7Request();
 

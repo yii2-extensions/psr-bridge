@@ -36,7 +36,7 @@ final class CreatorBoundaryTest extends TestCase
      * @param array<mixed>|null $expected
      */
     #[DataProviderExternal(CreatorBoundaryProvider::class, 'emptyRequestBodies')]
-    public function testNativeEmptyBodySemantics(string $method, string $type, ?array $expected): void
+    public function testNativeEmptyBodySemantics(string $method, string $type, array|null $expected): void
     {
         $_POST = $_GET = $_COOKIE = $_FILES = [];
         $_SERVER = [

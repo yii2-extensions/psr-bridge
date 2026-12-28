@@ -13,7 +13,7 @@ final class Toolbox
 {
     /**
      * @param ArrayObject<int, mixed>|string $bag
-     * @param array<int, object>             $spares
+     * @param array<int, object> $spares
      */
     public function __construct(
         public ArrayObject|string $bag = new ArrayObject(),
@@ -21,6 +21,5 @@ final class Toolbox
         public Level $level = Level::Low,
         public HitchInterface $hitch = new Hitch(),
         public EngineInterface $engine = new Engine(5),
-    ) {
-    }
+    ) {}
 }

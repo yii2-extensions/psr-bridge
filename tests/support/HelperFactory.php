@@ -36,11 +36,11 @@ final class HelperFactory
     /**
      * Creates a PSR-7 {@see ServerRequestInterface} instance.
      *
-     * @param string                                       $method       Request method.
-     * @param string                                       $uri          Request URI.
-     * @param array<string, array<int, string>|int|string> $headers      Request headers.
-     * @param array<string, mixed>|object|null             $parsedBody   Request parsed body.
-     * @param array<string, mixed>                         $serverParams Request server parameters.
+     * @param string $method Request method.
+     * @param string $uri Request URI.
+     * @param array<string, array<int, string>|int|string> $headers Request headers.
+     * @param array<string, mixed>|object|null $parsedBody Request parsed body.
+     * @param array<string, mixed> $serverParams Request server parameters.
      *
      * @return ServerRequestInterface PSR-7 server request instance.
      */
@@ -81,11 +81,11 @@ final class HelperFactory
     /**
      * Creates a PSR-7 {@see ResponseInterface} instance.
      *
-     * @param int                                          $statusCode   Response status code.
-     * @param array<string, array<int, string>|int|string> $headers      Response headers.
-     * @param resource|StreamInterface|string|null         $body         Response body.
-     * @param string                                       $protocol     Response protocol version.
-     * @param string                                       $reasonPhrase Response reason phrase.
+     * @param int $statusCode Response status code.
+     * @param array<string, array<int, string>|int|string> $headers Response headers.
+     * @param resource|StreamInterface|string|null $body Response body.
+     * @param string $protocol Response protocol version.
+     * @param string $reasonPhrase Response reason phrase.
      *
      * @return ResponseInterface PSR-7 response instance.
      */
@@ -121,7 +121,7 @@ final class HelperFactory
      * Creates a PSR-7 {@see StreamInterface} instance.
      *
      * @param string $stream Stream content.
-     * @param string $mode   Stream mode.
+     * @param string $mode Stream mode.
      *
      * @return StreamInterface PSR-7 stream instance.
      */
@@ -143,11 +143,11 @@ final class HelperFactory
     /**
      * Creates a PSR-7 {@see UploadedFile} instance.
      *
-     * @param string                 $name    Client filename.
-     * @param string                 $type    Client media type.
+     * @param string $name Client filename.
+     * @param string $type Client media type.
      * @param StreamInterface|string $tmpName Temporary file name or stream.
-     * @param int                    $error   Upload error code.
-     * @param int                    $size    File size.
+     * @param int $error Upload error code.
+     * @param int $size File size.
      *
      * @return UploadedFileInterface PSR-7 uploaded file instance.
      */

@@ -45,7 +45,7 @@ final class Identity extends BaseObject implements IdentityInterface
         ],
     ];
 
-    public static function findByUsername(string $username): ?self
+    public static function findByUsername(string $username): self|null
     {
         foreach (self::$users as $user) {
             if (strcasecmp($user['username'], $username) === 0) {
@@ -56,12 +56,12 @@ final class Identity extends BaseObject implements IdentityInterface
         return null;
     }
 
-    public static function findIdentity($id): ?IdentityInterface
+    public static function findIdentity($id): IdentityInterface|null
     {
         return isset(self::$users[$id]) ? new self(self::$users[$id]) : null;
     }
 
-    public static function findIdentityByAccessToken($token, $type = null): ?IdentityInterface
+    public static function findIdentityByAccessToken($token, $type = null): IdentityInterface|null
     {
         foreach (self::$users as $user) {
             if ($user['accessToken'] === $token) {

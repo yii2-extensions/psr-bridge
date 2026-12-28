@@ -161,7 +161,7 @@ final class RangeResponseTest extends TestCase
     #[DataProviderExternal(RangeProvider::class, 'preparedDownloads')]
     public function testEmitPreparedDownload(
         string $method,
-        ?string $range,
+        string|null $range,
         string $expected,
         int $status,
         string $contentRange,
@@ -343,7 +343,7 @@ final class RangeResponseTest extends TestCase
         $response->sendContentAsFile('0123456789abcdef', 'fixture.txt');
     }
 
-    private function adapt(Response $response, ?StreamFactoryInterface $factory = null): ResponseInterface
+    private function adapt(Response $response, StreamFactoryInterface|null $factory = null): ResponseInterface
     {
         return new ResponseAdapter(
             $response,
@@ -358,7 +358,7 @@ final class RangeResponseTest extends TestCase
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    private function attachRequest(string $method, ?string $range): void
+    private function attachRequest(string $method, string|null $range): void
     {
         ApplicationFactory::web();
 

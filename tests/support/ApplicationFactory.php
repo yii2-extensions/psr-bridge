@@ -19,9 +19,9 @@ use yii2\extensions\psrbridge\tests\support\stub\{ApplicationPathSpy, Applicatio
  */
 final class ApplicationFactory
 {
-    private const BASE_PATH = __DIR__.'/../..';
+    private const string BASE_PATH = __DIR__ . '/../..';
 
-    private const COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
+    private const string COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
 
     /**
      * Creates a test {@see Application} instance that records the calls that set its vendor and runtime paths.
@@ -110,7 +110,9 @@ final class ApplicationFactory
      */
     public static function web(array $override = []): void
     {
-        /** @var array<string, mixed> $config */
+        /**
+         * @var array<string, mixed> $config
+         */
         $config = ArrayHelper::merge(
             self::commonBase(),
             [
@@ -152,7 +154,7 @@ final class ApplicationFactory
             ],
             'components' => [
                 'request' => [
-                    'scriptFile' => __DIR__.'/index.php',
+                    'scriptFile' => __DIR__ . '/index.php',
                     'scriptUrl' => '/index.php',
                     'parsers' => [
                         'application/json' => JsonParser::class,

@@ -19,7 +19,7 @@ final class LocaleBaseline
      *
      * @var array{language: string, sourceLanguage: string, timeZone: string}|null
      */
-    private ?array $state = null;
+    private array|null $state = null;
 
     /**
      * Records the locale state of the application on the first call and restores it on each later one.

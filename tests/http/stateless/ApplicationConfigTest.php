@@ -47,7 +47,7 @@ final class ApplicationConfigTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if inaccessible method invocation fails.
+     * @throws ReflectionException if inaccessible method invocation fails.
      */
     public function testBuildReinitializationConfigKeepsDefinitionForUnloadedPersistentComponent(): void
     {
@@ -71,7 +71,9 @@ final class ApplicationConfigTest extends TestCase
 
         $app->handle($request);
 
-        /** @var array<string, mixed> $nextConfig */
+        /**
+         * @var array<string, mixed> $nextConfig
+         */
         $nextConfig = ReflectionHelper::invokeMethod($app, 'buildReinitializationConfig');
 
         self::assertArrayHasKey(
@@ -106,7 +108,9 @@ final class ApplicationConfigTest extends TestCase
             ],
         );
 
-        /** @var array<string, mixed> $nextConfig */
+        /**
+         * @var array<string, mixed> $nextConfig
+         */
         $nextConfig = ReflectionHelper::invokeMethod($app, 'buildReinitializationConfig');
 
         self::assertSame(
@@ -126,7 +130,9 @@ final class ApplicationConfigTest extends TestCase
     {
         $app = new Application([]);
 
-        /** @var array<mixed> $nextConfig */
+        /**
+         * @var array<mixed> $nextConfig
+         */
         $nextConfig = ReflectionHelper::invokeMethod($app, 'buildReinitializationConfig');
 
         self::assertSame(
@@ -138,7 +144,7 @@ final class ApplicationConfigTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if inaccessible method invocation fails.
+     * @throws ReflectionException if inaccessible method invocation fails.
      */
     public function testBuildReinitializationConfigSupportsWildcardPersistentComponents(): void
     {
@@ -172,7 +178,9 @@ final class ApplicationConfigTest extends TestCase
         $app->get('redis3');
         $app->get('mailer');
 
-        /** @var array<string, mixed> $nextConfig */
+        /**
+         * @var array<string, mixed> $nextConfig
+         */
         $nextConfig = ReflectionHelper::invokeMethod($app, 'buildReinitializationConfig');
         $components = $nextConfig['components'] ?? null;
 
@@ -239,7 +247,7 @@ final class ApplicationConfigTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testContainerResolvesPsrFactoriesWithDefinitions(): void

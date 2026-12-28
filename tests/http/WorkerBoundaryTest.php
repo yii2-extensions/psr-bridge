@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
+use yii\base\Security;
+use yii2\extensions\psrbridge\tests\support\ApplicationFactory;
+use yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use RuntimeException;
 use WeakReference;
@@ -17,7 +20,7 @@ use yii2\extensions\psrbridge\tests\support\TestCase;
 
 use function yii2\extensions\psrbridge\tests\support\scenario\{application, cookies, request};
 
-require_once __DIR__.'/../support/WorkerScenarios.php';
+require_once __DIR__ . '/../support/WorkerScenarios.php';
 
 /**
  * Exercises session ownership and cleanup at the instrumented worker boundary.
@@ -97,7 +100,7 @@ final class WorkerBoundaryTest extends TestCase
     {
         application(static fn(): array => []);
 
-        \yii2\extensions\psrbridge\tests\support\ApplicationFactory::web();
+        ApplicationFactory::web();
 
         $app = Yii::$app;
         $app->state = Application::STATE_END;
@@ -179,7 +182,7 @@ final class WorkerBoundaryTest extends TestCase
             );
             self::assertSame(
                 '',
-                $jar[$app->session->getName()] ?? throw new \RuntimeException('Missing session cookie.'),
+                $jar[$app->session->getName()] ?? throw new RuntimeException('Missing session cookie.'),
                 'Expired cookie value must be empty.',
             );
         }
@@ -323,7 +326,7 @@ final class WorkerBoundaryTest extends TestCase
 
         self::assertSame(
             '',
-            cookies($response)[$app->session->getName()] ?? throw new \RuntimeException('Missing session cookie.'),
+            cookies($response)[$app->session->getName()] ?? throw new RuntimeException('Missing session cookie.'),
             'Explicit expiration must be preserved.',
         );
         self::assertFalse(
@@ -337,7 +340,7 @@ final class WorkerBoundaryTest extends TestCase
     public function testDistinctPersistentSendersRestoreTheirOwnConfiguredHandlers(): void
     {
         $counts = [0, 0];
-        $class = \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class;
+        $class = ProbeComponent::class;
 
         $app = application(
             static function (): array {
@@ -345,7 +348,7 @@ final class WorkerBoundaryTest extends TestCase
                     $sender = Yii::$app->get($id);
 
                     self::assertInstanceOf(
-                        \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class,
+                        ProbeComponent::class,
                         $sender,
                         'Component must be a probe.',
                     );
@@ -360,19 +363,19 @@ final class WorkerBoundaryTest extends TestCase
                 'components' => [
                     'alpha' => [
                         'class' => $class, 'on probe' => static function () use (&$counts): void {
-                            $counts[0]++;
+                            ++$counts[0];
                         },
                     ],
                     'beta' => [
                         'class' => $class, 'on probe' => static function () use (&$counts): void {
-                            $counts[1]++;
+                            ++$counts[1];
                         },
                     ],
                 ],
             ]
         );
 
-        for ($i = 0; $i < 2; $i++) {
+        for ($i = 0; $i < 2; ++$i) {
             $app->handle(request());
             $app->finalize();
         }
@@ -386,7 +389,7 @@ final class WorkerBoundaryTest extends TestCase
 
     public function testEmptyContainerConfigurationDoesNotInvokeItsExtensionHook(): void
     {
-        $app = new class(['container' => []]) extends Application {
+        $app = new class (['container' => []]) extends Application {
             public int $configured = 0;
 
             /**
@@ -394,7 +397,7 @@ final class WorkerBoundaryTest extends TestCase
              */
             public function setContainer($config): void
             {
-                $this->configured++;
+                ++$this->configured;
                 parent::setContainer($config);
             }
         };
@@ -466,7 +469,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->response->on(
             Response::EVENT_AFTER_SEND,
             static function () use (&$afterSend): void {
-                $afterSend++;
+                ++$afterSend;
             }
         );
 
@@ -547,7 +550,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'errorHandler',
             static function () use (&$created): ErrorHandler {
-                $created++;
+                ++$created;
 
                 return new ErrorHandler();
             }
@@ -593,7 +596,7 @@ final class WorkerBoundaryTest extends TestCase
             [
                 'components' => [
                     'session' => static function () use (&$created): Session {
-                        $created++;
+                        ++$created;
 
                         return new Session();
                     },
@@ -614,7 +617,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'session',
             static function () use (&$created): Session {
-                $created++;
+                ++$created;
 
                 return new Session();
             }
@@ -653,14 +656,14 @@ final class WorkerBoundaryTest extends TestCase
     public function testPersistentComponentsWithoutConfiguredHandlersLoseTemporaryListeners(): void
     {
         $calls = 0;
-        $class = \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class;
+        $class = ProbeComponent::class;
 
         $app = application(
             static function () use (&$calls): array {
                 $sender = Yii::$app->get('probe');
 
                 self::assertInstanceOf(
-                    \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class,
+                    ProbeComponent::class,
                     $sender,
                     'Component must be a probe.',
                 );
@@ -668,7 +671,7 @@ final class WorkerBoundaryTest extends TestCase
                 $sender->on(
                     'probe',
                     static function () use (&$calls): void {
-                        $calls++;
+                        ++$calls;
                     }
                 );
 
@@ -687,7 +690,7 @@ final class WorkerBoundaryTest extends TestCase
         $sender = $app->get('probe');
 
         self::assertInstanceOf(
-            \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class,
+            ProbeComponent::class,
             $sender,
             'Component must be a probe.',
         );
@@ -710,7 +713,7 @@ final class WorkerBoundaryTest extends TestCase
                 Yii::$app->set(
                     'session',
                     static function () use (&$created): Session {
-                        $created++;
+                        ++$created;
 
                         return new Session();
                     }
@@ -762,7 +765,7 @@ final class WorkerBoundaryTest extends TestCase
                 if (Yii::$app->request->headers->has('X-Login')) {
                     Yii::$app->session->open();
                     Yii::$app->user->login(Identity::findIdentity('100')
-                        ?? throw new \RuntimeException('Missing identity.'));
+                        ?? throw new RuntimeException('Missing identity.'));
 
                     if ($close) {
                         Yii::$app->session->close();
@@ -810,14 +813,14 @@ final class WorkerBoundaryTest extends TestCase
     public function testSharedPersistentAliasesRestoreOneConfiguredHandler(): void
     {
         $counts = [0, 0];
-        $class = \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class;
+        $class = ProbeComponent::class;
 
         $app = application(
             static function (): array {
                 $component = Yii::$app->get('alpha');
 
                 self::assertInstanceOf(
-                    \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class,
+                    ProbeComponent::class,
                     $component,
                     'Component must be a probe.',
                 );
@@ -833,13 +836,13 @@ final class WorkerBoundaryTest extends TestCase
                     'alpha' => [
                         'class' => $class,
                         'on probe' => static function () use (&$counts): void {
-                            $counts[0]++;
+                            ++$counts[0];
                         },
                     ],
                     'beta' => [
                         'class' => $class,
                         'on probe' => static function () use (&$counts): void {
-                            $counts[1]++;
+                            ++$counts[1];
                         },
                     ],
                 ],
@@ -859,7 +862,7 @@ final class WorkerBoundaryTest extends TestCase
         $component = $app->get('alpha');
 
         self::assertInstanceOf(
-            \yii2\extensions\psrbridge\tests\support\scenario\ProbeComponent::class,
+            ProbeComponent::class,
             $component,
             'Component must be a probe.',
         );
@@ -886,7 +889,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'session',
             static function () use (&$created): Session {
-                $created++;
+                ++$created;
 
                 return new Session();
             }
@@ -905,7 +908,7 @@ final class WorkerBoundaryTest extends TestCase
     {
         $app = application(static fn(): array => []);
 
-        $cookie = new \yii\base\Security()
+        $cookie = new Security()
             ->hashData(serialize(['PHPSESSID', 'valid-but-unused']), 'worker-regression-key');
 
         $response = $app->handle(request(['PHPSESSID' => $cookie]));
@@ -927,7 +930,7 @@ final class WorkerBoundaryTest extends TestCase
     {
         parent::setUp();
 
-        $this->directory = sys_get_temp_dir().'/bridge-boundary-'.uniqid();
+        $this->directory = sys_get_temp_dir() . '/bridge-boundary-' . uniqid();
 
         mkdir($this->directory, 0o700);
 
@@ -947,7 +950,7 @@ final class WorkerBoundaryTest extends TestCase
 
         parent::tearDown();
 
-        $files = glob($this->directory.'/*');
+        $files = glob($this->directory . '/*');
 
         self::assertIsArray(
             $files,

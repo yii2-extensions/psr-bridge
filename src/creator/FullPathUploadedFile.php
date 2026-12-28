@@ -14,24 +14,23 @@ use Psr\Http\Message\{StreamInterface, UploadedFileInterface};
  * `full_path`, and the bridge copies it to `yii\web\UploadedFile::$fullPath`. Every PSR-7 method delegates to the
  * wrapped file.
  */
-final class FullPathUploadedFile implements UploadedFileInterface
+final readonly class FullPathUploadedFile implements UploadedFileInterface
 {
     /**
      * Wraps an uploaded file and preserves the path reported by PHP.
      *
-     * @param UploadedFileInterface $file     Uploaded file to delegate to.
-     * @param string                $fullPath Path submitted by the browser, as PHP reports it in `full_path`.
+     * @param UploadedFileInterface $file Uploaded file to delegate to.
+     * @param string $fullPath Path submitted by the browser, as PHP reports it in `full_path`.
      */
     public function __construct(
-        private readonly UploadedFileInterface $file,
-        private readonly string $fullPath,
-    ) {
-    }
+        private UploadedFileInterface $file,
+        private string $fullPath,
+    ) {}
 
     /**
      * Returns the client-provided filename of the wrapped upload.
      */
-    public function getClientFilename(): ?string
+    public function getClientFilename(): string|null
     {
         return $this->file->getClientFilename();
     }
@@ -39,7 +38,7 @@ final class FullPathUploadedFile implements UploadedFileInterface
     /**
      * Returns the client-provided media type of the wrapped upload.
      */
-    public function getClientMediaType(): ?string
+    public function getClientMediaType(): string|null
     {
         return $this->file->getClientMediaType();
     }
@@ -63,7 +62,7 @@ final class FullPathUploadedFile implements UploadedFileInterface
     /**
      * Returns the size of the wrapped file in bytes, or `null` if unknown.
      */
-    public function getSize(): ?int
+    public function getSize(): int|null
     {
         return $this->file->getSize();
     }

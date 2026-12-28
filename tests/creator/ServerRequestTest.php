@@ -7,6 +7,7 @@ namespace yii2\extensions\psrbridge\tests\creator;
 use Closure;
 use HttpSoft\Message\Uri as HttpSoftUri;
 use InvalidArgumentException;
+use Psr\Http\Message\UploadedFileInterface;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use ReflectionProperty;
 use stdClass;
@@ -87,7 +88,7 @@ final class ServerRequestTest extends TestCase
 
     /**
      * @param Closure(ServerRequest): ServerRequest $change
-     * @param Closure(ServerRequest): mixed         $read
+     * @param Closure(ServerRequest): mixed $read
      */
     #[DataProviderExternal(ServerRequestProvider::class, 'changes')]
     public function testChangeReturnsCopyAndKeepsOriginal(Closure $change, Closure $read, mixed $expected): void
@@ -266,7 +267,7 @@ final class ServerRequestTest extends TestCase
     {
         $cache = new ReflectionProperty(ServerRequest::class, 'httpVariables');
 
-        $longest = 'HTTP_'.str_repeat('A', 59);
+        $longest = 'HTTP_' . str_repeat('A', 59);
 
         $tooLong = "{$longest}A";
 
@@ -405,7 +406,7 @@ final class ServerRequestTest extends TestCase
     }
 
     /**
-     * @param array<string, string>       $headers
+     * @param array<string, string> $headers
      * @param array<string, list<string>> $expected
      */
     #[DataProviderExternal(ServerRequestProvider::class, 'preservedHosts')]
@@ -674,7 +675,7 @@ final class ServerRequestTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            Message::UPLOADED_FILES_INVALID->getMessage('Psr\Http\Message\UploadedFileInterface', 'int'),
+            Message::UPLOADED_FILES_INVALID->getMessage(UploadedFileInterface::class, 'int'),
         );
 
         new ServerRequest()->withUploadedFiles(['a' => HelperFactory::createUploadedFile(), 'b' => 5]);

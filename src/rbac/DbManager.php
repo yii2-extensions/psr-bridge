@@ -54,26 +54,26 @@ class DbManager extends \yii\rbac\DbManager
      *
      * @var array{string, array<Item>, string, array<mixed>}|null
      */
-    private static ?array $structure = null;
+    private static array|null $structure = null;
     /**
      * Handlers attached to the connection while a change of this manager waits in an open database transaction, as
      * `[on commit, on rollback]`; `null` when no change is waiting.
      *
      * @var array{Closure(): void, Closure(): void}|null
      */
-    private ?array $uncommitted = null;
+    private array|null $uncommitted = null;
     /**
      * Version of the cache this manager reads and writes; `null` until the cache is first used.
      */
-    private ?string $version = null;
+    private string|null $version = null;
 
     /**
      * Checks the permission without the assignments remembered from an earlier check while a change of this manager
      * waits in an open transaction, where a rollback to a savepoint can take them back unnoticed.
      *
-     * @param int|string   $userId
-     * @param string       $permissionName Name of the permission to check.
-     * @param array<mixed> $params         Parameters passed to the rules of the roles and permissions.
+     * @param int|string $userId
+     * @param string $permissionName Name of the permission to check.
+     * @param array<mixed> $params Parameters passed to the rules of the roles and permissions.
      *
      * @return bool Whether the user has the permission.
      */
@@ -104,7 +104,7 @@ class DbManager extends \yii\rbac\DbManager
      * survives it.
      *
      * @throws RuntimeException when the cache does not store the new version, which leaves the earlier data reachable
-     *                          for the other managers.
+     * for the other managers.
      */
     #[Override]
     public function invalidateCache(): void
@@ -250,7 +250,9 @@ class DbManager extends \yii\rbac\DbManager
                 return;
             }
 
-            /** @var array{array<Item>, array<Rule>, array<mixed>} $loaded */
+            /**
+             * @var array{array<Item>, array<Rule>, array<mixed>} $loaded
+             */
             $loaded = [
                 $this->items,
                 $this->rules,
@@ -266,7 +268,9 @@ class DbManager extends \yii\rbac\DbManager
 
         [, $items, $serializedRules, $this->parents] = self::$structure;
 
-        /** @var array<Rule> $rules */
+        /**
+         * @var array<Rule> $rules
+         */
         $rules = unserialize($serializedRules);
 
         $this->items = array_map(self::copyItem(...), $items);

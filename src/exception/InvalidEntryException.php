@@ -10,6 +10,4 @@ use yii\base\InvalidConfigException;
 /**
  * Thrown when a container entry cannot be built because its constructor arguments are invalid.
  */
-final class InvalidEntryException extends InvalidConfigException implements ContainerExceptionInterface
-{
-}
+final class InvalidEntryException extends InvalidConfigException implements ContainerExceptionInterface {}

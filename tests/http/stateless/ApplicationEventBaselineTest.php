@@ -52,17 +52,19 @@ final class ApplicationEventBaselineTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException    if the property does not exist or is inaccessible.
+     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     public function testBehaviorDeclaredByApplicationFromConfigHandlesEventInEveryRequest(): void
     {
-        /** @var array<string, mixed> $config */
+        /**
+         * @var array<string, mixed> $config
+         */
         $config = ReflectionHelper::inaccessibleProperty(
             ApplicationFactory::stateless(['params' => ['withCounter' => true]]),
             'config',
         );
 
-        $app = new class($config) extends Application {
+        $app = new class ($config) extends Application {
             /**
              * @return array<string, class-string>
              */

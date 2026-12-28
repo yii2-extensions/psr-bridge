@@ -9,7 +9,5 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 final class Engine implements EngineInterface
 {
-    public function __construct(public int $power = 1)
-    {
-    }
+    public function __construct(public int $power = 1) {}
 }

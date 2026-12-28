@@ -9,9 +9,7 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 final class HiddenPart
 {
-    private function __construct()
-    {
-    }
+    private function __construct() {}
 
     public static function create(): self
     {

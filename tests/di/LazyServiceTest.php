@@ -234,7 +234,7 @@ final class LazyServiceTest extends TestCase
              */
             public function __invoke(): array
             {
-                $this->calls++;
+                ++$this->calls;
 
                 return ['power' => 42];
             }
@@ -285,7 +285,7 @@ final class LazyServiceTest extends TestCase
             new LazyService(
                 Engine::class,
                 static function () use (&$calls): array {
-                    $calls++;
+                    ++$calls;
 
                     return ['power' => '12'];
                 },
@@ -391,7 +391,7 @@ final class LazyServiceTest extends TestCase
             LazyService::proxy(
                 Stream::class,
                 static function (\yii\di\Container $di) use (&$calls): StreamInterface {
-                    $calls++;
+                    ++$calls;
 
                     return $di->get(StreamFactoryInterface::class)->createStream('Return within 30 days.');
                 },

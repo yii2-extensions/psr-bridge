@@ -70,7 +70,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testConvertResponseWithActiveSession(): void
@@ -189,7 +189,7 @@ final class ResponseTest extends TestCase
                     "Session cookie should start with 'PHPSESSID='",
                 );
                 self::assertStringNotContainsString(
-                    'PHPSESSID='.urlencode($sessionId),
+                    'PHPSESSID=' . urlencode($sessionId),
                     $cookieHeader,
                     "Session cookie value should be hashed, not plain session 'ID'.",
                 );
@@ -251,7 +251,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testConvertResponseWithInactiveSession(): void
@@ -315,7 +315,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testConvertResponseWithoutSession(): void
@@ -425,7 +425,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testFormatSessionCookieWithDefaultParams(): void
@@ -517,7 +517,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testPrepareMethodIsCalledDuringPsr7Conversion(): void
@@ -581,7 +581,7 @@ final class ResponseTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testReadCookieValidationSettingsFromRequestOnEachConversion(): void

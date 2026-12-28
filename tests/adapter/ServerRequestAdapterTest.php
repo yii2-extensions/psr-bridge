@@ -700,7 +700,7 @@ final class ServerRequestAdapterTest extends TestCase
         self::assertInstanceOf(
             ServerRequestInterface::class,
             $request->getPsr7Request(),
-            'Should return a '.ServerRequestInterface::class.' instance when the PSR-7 adapter is set.',
+            'Should return a ' . ServerRequestInterface::class . ' instance when the PSR-7 adapter is set.',
         );
     }
 
