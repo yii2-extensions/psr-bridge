@@ -19,18 +19,19 @@ final class FullPathUploadedFile implements UploadedFileInterface
     /**
      * Wraps an uploaded file and preserves the path reported by PHP.
      *
-     * @param UploadedFileInterface $file Uploaded file to delegate to.
-     * @param string $fullPath Path submitted by the browser, as PHP reports it in `full_path`.
+     * @param UploadedFileInterface $file     Uploaded file to delegate to.
+     * @param string                $fullPath Path submitted by the browser, as PHP reports it in `full_path`.
      */
     public function __construct(
         private readonly UploadedFileInterface $file,
         private readonly string $fullPath,
-    ) {}
+    ) {
+    }
 
     /**
      * Returns the client-provided filename of the wrapped upload.
      */
-    public function getClientFilename(): string|null
+    public function getClientFilename(): ?string
     {
         return $this->file->getClientFilename();
     }
@@ -38,7 +39,7 @@ final class FullPathUploadedFile implements UploadedFileInterface
     /**
      * Returns the client-provided media type of the wrapped upload.
      */
-    public function getClientMediaType(): string|null
+    public function getClientMediaType(): ?string
     {
         return $this->file->getClientMediaType();
     }
@@ -62,7 +63,7 @@ final class FullPathUploadedFile implements UploadedFileInterface
     /**
      * Returns the size of the wrapped file in bytes, or `null` if unknown.
      */
-    public function getSize(): int|null
+    public function getSize(): ?int
     {
         return $this->file->getSize();
     }

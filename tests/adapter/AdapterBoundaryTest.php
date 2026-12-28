@@ -147,7 +147,8 @@ final class AdapterBoundaryTest extends TestCase
 
             public function validateData($data, $key, $rawHash = false)
             {
-                ++$this->calls;
+                $this->calls++;
+
                 return parent::validateData($data, $key, $rawHash);
             }
         };
@@ -204,6 +205,7 @@ final class AdapterBoundaryTest extends TestCase
                 );
             }
         );
+
         try {
             self::assertSame(
                 [],

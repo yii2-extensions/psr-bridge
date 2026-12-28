@@ -31,7 +31,7 @@ final class DbManagerTest extends TestCase
     /**
      * Cache shared by every manager of a test.
      */
-    private InterleavingCache|null $cache = null;
+    private ?InterleavingCache $cache = null;
     /**
      * Path of the SQLite database every connection of a test opens.
      */
@@ -320,7 +320,7 @@ final class DbManagerTest extends TestCase
         );
         self::assertSame(
             $first,
-            'custom' . $this->version('custom'),
+            'custom'.$this->version('custom'),
             'Version must be stored next to the configured cache key.',
         );
 
@@ -343,7 +343,7 @@ final class DbManagerTest extends TestCase
         );
         self::assertSame(
             $manager->cacheKey,
-            'custom' . $this->version('custom'),
+            'custom'.$this->version('custom'),
             'Other managers must read the new version.',
         );
     }
@@ -357,7 +357,7 @@ final class DbManagerTest extends TestCase
         $manager->getRolesByUser(1);
 
         self::assertSame(
-            'tenant' . $this->version('tenant'),
+            'tenant'.$this->version('tenant'),
             $manager->cacheKey,
             'Key set after construction must be the one the version is added to.',
         );
@@ -367,7 +367,7 @@ final class DbManagerTest extends TestCase
         $manager->invalidateCache();
 
         self::assertSame(
-            'other' . $this->version('other'),
+            'other'.$this->version('other'),
             $manager->cacheKey,
             'Key set after the cache was used must replace the earlier one.',
         );
@@ -381,7 +381,7 @@ final class DbManagerTest extends TestCase
         $manager->getRolesByUser(1);
 
         self::assertSame(
-            'third' . $this->version('third'),
+            'third'.$this->version('third'),
             $manager->cacheKey,
             'Key set between two reads must replace the earlier one.',
         );
@@ -704,13 +704,13 @@ final class DbManagerTest extends TestCase
         );
         self::assertSame(
             $other->cacheKey,
-            'rbac' . $this->version('rbac'),
+            'rbac'.$this->version('rbac'),
             'A new version must be stored.',
         );
     }
 
     /**
-     * @throws Exception if the database cannot be prepared.
+     * @throws Exception              if the database cannot be prepared.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     protected function setUp(): void
@@ -724,7 +724,7 @@ final class DbManagerTest extends TestCase
         $manager = $this->createManager(['cache' => null]);
         $db = $this->connection($manager);
 
-        $schema = (string) file_get_contents(__DIR__ . '/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql');
+        $schema = (string) file_get_contents(__DIR__.'/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql');
         $statements = array_filter(
             array_map('trim', explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
             static fn(string $statement): bool => $statement !== '',

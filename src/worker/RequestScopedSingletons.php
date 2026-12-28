@@ -64,7 +64,7 @@ final class RequestScopedSingletons
      * @param array<int, string> $ids Singleton IDs to check.
      *
      * @throws InvalidConfigException when a listed ID is missing from the definitions or is defined there as a prebuilt
-     * instance.
+     *                                instance.
      */
     public function validate(array $ids): void
     {

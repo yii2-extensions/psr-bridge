@@ -44,7 +44,7 @@ final class ApplicationRoutingTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/post'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"foo":"bar","a":{"b":"c"}}
             JSON,
             $response->getBody()->getContents(),
@@ -77,7 +77,7 @@ final class ApplicationRoutingTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/get'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"foo":"bar","a":{"b":"c"}}
             JSON,
             $response->getBody()->getContents(),
@@ -110,7 +110,7 @@ final class ApplicationRoutingTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/query/foo?q=1'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"test":"foo","q":"1","queryParams":{"test":"foo","q":"1"}}
             JSON,
             $response->getBody()->getContents(),

@@ -7,8 +7,8 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 use PHPUnit\Framework\Attributes\{Group, TestWith};
 use yii\base\{Component, Event, InvalidConfigException};
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\EventComponent;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for {@see Application} event handling in stateless mode.
@@ -227,7 +227,6 @@ final class ApplicationEventTest extends TestCase
         $internalEventCaptured = false;
 
         $app = ApplicationFactory::stateless();
-
 
         $eventComponent = new EventComponent();
 

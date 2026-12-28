@@ -24,7 +24,7 @@ final class ApplicationFinalizeTest extends TestCase
 {
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeCleansUpWorkerStateWhenAfterSendHandlerThrows(): void
     {
@@ -103,7 +103,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeFiresAfterSendAndMarksSentOnSuccessfulEmission(): void
     {
@@ -153,7 +153,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeIsIdempotentAcrossRepeatedCalls(): void
     {
@@ -183,7 +183,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeIsSafeWithoutPriorRequest(): void
     {
@@ -215,7 +215,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeReleasesReferencesWhenLoggerFlushThrows(): void
     {
@@ -269,7 +269,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeReleasesReferencesWhenStreamCloseThrows(): void
     {
@@ -316,7 +316,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeRunsAfterSendOnceLazyStreamBodyIsConsumed(): void
     {
@@ -356,7 +356,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeSkipsAfterSendOnFailedEmissionButStillCleansUp(): void
     {
@@ -393,7 +393,7 @@ final class ApplicationFinalizeTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testFinalizeTargetsEmittedResponseWhenActionReturnsOwnInstance(): void
     {

@@ -37,13 +37,13 @@ enum Message: string
      * Error when a factory cannot provide a lazy proxy for the requested class.
      */
     case CONTAINER_INVALID_LAZY_PROXY = "Lazy proxy '%s' requires a concrete user-defined class with a backed "
-        . 'instance property and no internal ancestor.';
+    .'instance property and no internal ancestor.';
 
     /**
      * Error when a service cannot be initialized on first state access.
      */
     case CONTAINER_INVALID_LAZY_SERVICE = "Lazy service '%s' requires an instantiable user-defined class with a "
-        . 'public constructor, a backed instance property and no internal ancestor.';
+    .'public constructor, a backed instance property and no internal ancestor.';
 
     /**
      * Error when a seek target lies outside the contents of a content stream.
@@ -89,7 +89,7 @@ enum Message: string
      * Warning when `handle()` starts while the previous cycle was not finalized.
      */
     case HANDLE_CYCLE_NOT_FINALIZED = "'handle()' was called before 'finalize()'; the previous request was finalized as "
-        . 'a failed emission.';
+    .'a failed emission.';
 
     /**
      * Error when a header name is not an HTTP token.
@@ -100,7 +100,7 @@ enum Message: string
      * Error when a header value is empty, has an unsupported type or holds a control character.
      */
     case HEADER_VALUE_INVALID = "A header value must be a 'string', a number, or a non-empty 'array' of them, without "
-        . 'control characters.';
+    .'control characters.';
 
     /**
      * Error when the fallback request parser is invalid.
@@ -111,7 +111,7 @@ enum Message: string
      * Error when an optional array is invalid in multiple file specification.
      */
     case INVALID_OPTIONAL_ARRAY_IN_MULTI_SPEC = "Invalid optional '%s' array in multiple file specification for '%s'. "
-        . "Expected 'array' or 'null'.";
+    ."Expected 'array' or 'null'.";
 
     /**
      * Error when a specific request parser is invalid.
@@ -142,7 +142,7 @@ enum Message: string
      * Error when a required array is missing or invalid in multiple file specification.
      */
     case MISSING_OR_INVALID_ARRAY_IN_MULTI_SPEC = "Missing or invalid '%s' array in multiple file specification for "
-        . "'%s'.";
+    ."'%s'.";
 
     /**
      * Error when a required key is missing in file specification.
@@ -198,7 +198,7 @@ enum Message: string
      * Error when a request-scoped singleton has no definition, or a prebuilt instance, in the container configuration.
      */
     case REQUEST_SCOPED_SINGLETON_NOT_CONFIGURED = "Request-scoped singleton '%s' must be defined in "
-        . "'container.singletons' as a class, a configuration array or a closure.";
+    ."'container.singletons' as a class, a configuration array or a closure.";
 
     /**
      * Error when a request target contains whitespace.
@@ -209,7 +209,7 @@ enum Message: string
      * Error when the response stream is not in the expected format.
      */
     case RESPONSE_STREAM_FORMAT_INVALID = "Response stream must be an 'array' with exactly '3' elements: "
-        . "['handle', 'begin', 'end'].";
+    ."['handle', 'begin', 'end'].";
 
     /**
      * Error when the response stream handle is invalid.
@@ -220,7 +220,7 @@ enum Message: string
      * Error when the response stream range values are invalid.
      */
     case RESPONSE_STREAM_RANGE_INVALID = 'Response stream range values must be valid: '
-        . "('begin' >= '0' and 'end' >= 'begin'). Received: (begin='%d', end='%d').";
+    ."('begin' >= '0' and 'end' >= 'begin'). Received: (begin='%d', end='%d').";
 
     /**
      * Error when the response byte range length cannot be represented as an integer.

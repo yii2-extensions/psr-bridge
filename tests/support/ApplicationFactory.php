@@ -19,7 +19,7 @@ use yii2\extensions\psrbridge\tests\support\stub\{ApplicationPathSpy, Applicatio
  */
 final class ApplicationFactory
 {
-    private const BASE_PATH = __DIR__ . '/../..';
+    private const BASE_PATH = __DIR__.'/../..';
 
     private const COOKIE_VALIDATION_KEY = 'test-cookie-validation-key';
 
@@ -152,7 +152,7 @@ final class ApplicationFactory
             ],
             'components' => [
                 'request' => [
-                    'scriptFile' => __DIR__ . '/index.php',
+                    'scriptFile' => __DIR__.'/index.php',
                     'scriptUrl' => '/index.php',
                     'parsers' => [
                         'application/json' => JsonParser::class,

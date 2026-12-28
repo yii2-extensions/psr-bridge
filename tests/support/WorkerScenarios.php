@@ -37,8 +37,9 @@ use const PHP_BINARY;
 use const UPLOAD_ERR_OK;
 
 /**
- * @param Closure(): mixed $callback
+ * @param Closure(): mixed     $callback
  * @param array<string, mixed> $config
+ *
  * @return Application<\yii\web\IdentityInterface>
  */
 function application(Closure $callback, array $config = []): Application
@@ -46,7 +47,7 @@ function application(Closure $callback, array $config = []): Application
     $base = [
         'id' => 'worker-regressions',
         'basePath' => sys_get_temp_dir(),
-        'runtimePath' => sys_get_temp_dir() . '/psr-bridge-regressions',
+        'runtimePath' => sys_get_temp_dir().'/psr-bridge-regressions',
         'container' => ['definitions' => [
             \Psr\Http\Message\ResponseFactoryInterface::class => ResponseFactory::class,
             \Psr\Http\Message\StreamFactoryInterface::class => StreamFactory::class,
@@ -154,8 +155,8 @@ function run(string $scenario): array
             $app->finalize();
         }
 
-        require __DIR__ . '/fatal-fixture.php';
-        require __DIR__ . '/fatal-fixture.php';
+        require __DIR__.'/fatal-fixture.php';
+        require __DIR__.'/fatal-fixture.php';
     }
 
     if (str_starts_with($scenario, 'auth-')) {

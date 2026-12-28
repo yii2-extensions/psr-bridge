@@ -85,10 +85,10 @@ final class ContainerWorkload
      * Prepares and checks one case before the timer or instruction counter starts.
      *
      * @param class-string<YiiContainer> $container Container implementation.
-     * @param key-of<self::REPETITIONS> $scenario Operation to measure.
+     * @param key-of<self::REPETITIONS>  $scenario  Operation to measure.
      *
-     * @throws InvalidConfigException when a service definition or component configuration is invalid.
-     * @throws LogicException when the selected operation produces an unexpected result.
+     * @throws InvalidConfigException   when a service definition or component configuration is invalid.
+     * @throws LogicException           when the selected operation produces an unexpected result.
      * @throws NotInstantiableException when a required dependency cannot be built.
      */
     public function __construct(string $container, string $scenario)
@@ -165,7 +165,7 @@ final class ContainerWorkload
      * Pairs each scenario with the two container implementations in a fixed order.
      *
      * @return iterable<string, array{container: class-string<YiiContainer>, scenario: key-of<self::REPETITIONS>}>
-     * Runner arguments keyed by a stable name shared across both tools.
+     *                                                                                                             Runner arguments keyed by a stable name shared across both tools.
      */
     public static function cases(): iterable
     {
@@ -182,12 +182,12 @@ final class ContainerWorkload
     /**
      * Runs a batch without creating inputs or repeating assertions between calls.
      *
-     * @throws InvalidConfigException when the response cannot be converted.
+     * @throws InvalidConfigException   when the response cannot be converted.
      * @throws NotInstantiableException when a required service cannot be resolved.
      */
     public function run(): void
     {
-        for ($i = 0; $i < $this->repetitions; ++$i) {
+        for ($i = 0; $i < $this->repetitions; $i++) {
             ($this->operation)();
         }
     }
@@ -272,11 +272,11 @@ final class ContainerWorkload
     /**
      * Populates the registry and verifies the identity of every tenant's cookie before measurement.
      *
-     * @param YiiContainer $di Container that holds the shared tenant services.
-     * @param bool $permuted Whether to visit the same IDs with a fixed stride of 37 instead of in insertion order.
+     * @param YiiContainer $di       Container that holds the shared tenant services.
+     * @param bool         $permuted Whether to visit the same IDs with a fixed stride of 37 instead of in insertion order.
      *
      * @throws InvalidConfigException when registration fails.
-     * @throws LogicException when a lookup returns the wrong tenant or a different object.
+     * @throws LogicException         when a lookup returns the wrong tenant or a different object.
      *
      * @return Closure(): object Operation that reads all 128 singletons and returns the final cookie.
      */
@@ -284,7 +284,7 @@ final class ContainerWorkload
     {
         $ids = [];
 
-        for ($i = 0; $i < 128; ++$i) {
+        for ($i = 0; $i < 128; $i++) {
             $di->setSingleton(
                 "shop.tenant.$i",
                 new Cookie(
@@ -295,13 +295,13 @@ final class ContainerWorkload
                 ),
             );
 
-            $ids[] = 'shop.tenant.' . ($permuted ? ($i * 37) % 128 : $i);
+            $ids[] = 'shop.tenant.'.($permuted ? ($i * 37) % 128 : $i);
         }
 
         foreach ($ids as $id) {
             $cookie = $di->get($id);
 
-            if (!$cookie instanceof Cookie || $di->get($id) !== $cookie || 'shop.tenant.' . $cookie->value !== $id) {
+            if (!$cookie instanceof Cookie || $di->get($id) !== $cookie || 'shop.tenant.'.$cookie->value !== $id) {
                 throw new LogicException(
                     "Invalid tenant registration for $id.",
                 );
@@ -324,8 +324,8 @@ final class ContainerWorkload
      *
      * @param YiiContainer $di Container without a stream definition.
      *
-     * @throws InvalidConfigException when registration fails.
-     * @throws LogicException when a registered stream cannot be retrieved by identity.
+     * @throws InvalidConfigException   when registration fails.
+     * @throws LogicException           when a registered stream cannot be retrieved by identity.
      * @throws NotInstantiableException when the control lookup fails.
      *
      * @return Closure(): bool Operation that reports whether resolving the missing interface failed.

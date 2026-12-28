@@ -13,6 +13,7 @@ use yii2\extensions\psrbridge\http\{Application, Response};
  * REST application stub for lifecycle hook assertions.
  *
  * @template TUserIdentity of IdentityInterface
+ *
  * @extends Application<TUserIdentity>
  */
 final class ApplicationRest extends Application
@@ -65,6 +66,7 @@ final class ApplicationRest extends Application
      * Runs request preparation and triggers lifecycle hooks.
      *
      * @param ServerRequestInterface $request The incoming PSR-7 server request.
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     public function runPrepareForRequest(ServerRequestInterface $request): void

@@ -15,7 +15,6 @@ use yii\di\Instance;
 use yii2\extensions\psrbridge\di\Container;
 use yii2\extensions\psrbridge\exception\EntryNotInstantiableException;
 use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\di\{
     BareConfigurable,
     BrokenPart,
@@ -34,6 +33,7 @@ use yii2\extensions\psrbridge\tests\support\stub\di\{
     Tow,
     Wheel,
 };
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 
 /**
  * Unit tests for {@see Container} definitions, constructor arguments, property values and references.
@@ -727,7 +727,7 @@ final class ContainerTest extends TestCase
             string $name,
             EngineInterface $engine,
             EngineInterface $spare,
-            HitchInterface|null $hitch = null,
+            ?HitchInterface $hitch = null,
         ): array => [$name, $engine, $spare, $hitch];
 
         self::assertEquals(

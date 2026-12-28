@@ -12,8 +12,8 @@ use yii\rbac\{DbManager, Permission, PhpManager, Role};
 use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\AuthManagerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, RbacStorage, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\Identity;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, RbacStorage, TestCase};
 
 /**
  * Unit tests for the RBAC managers {@see Application} is asked to keep across requests in stateless mode.
@@ -36,13 +36,13 @@ final class ApplicationAuthManagerTest extends TestCase
     /**
      * Database and cache shared by every worker of a test.
      */
-    private RbacStorage|null $storage = null;
+    private ?RbacStorage $storage = null;
 
     /**
-     * @param class-string<DbManager> $class
+     * @param class-string<DbManager>   $class
      * @param Closure(DbManager): mixed $change
      *
-     * @throws Exception if the database cannot be changed.
+     * @throws Exception              if the database cannot be changed.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(AuthManagerProvider::class, 'changesOfAnotherWorker')]
@@ -78,7 +78,7 @@ final class ApplicationAuthManagerTest extends TestCase
     /**
      * @param class-string<DbManager> $class
      *
-     * @throws Exception if the database cannot be changed.
+     * @throws Exception              if the database cannot be changed.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(AuthManagerProvider::class, 'managers')]
@@ -108,7 +108,7 @@ final class ApplicationAuthManagerTest extends TestCase
     }
 
     /**
-     * @throws Exception if the database cannot be changed.
+     * @throws Exception              if the database cannot be changed.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     public function testAccessFollowsTransactionOfAnotherWorkerOnceItCommits(): void
@@ -344,8 +344,8 @@ final class ApplicationAuthManagerTest extends TestCase
     }
 
     /**
-     * @param class-string<DbManager> $class
-     * @param array<string, mixed> $config
+     * @param class-string<DbManager>  $class
+     * @param array<string, mixed>     $config
      * @param Closure(DbManager): bool $visit
      * @param Closure(DbManager): bool $isGranted
      *
@@ -405,8 +405,8 @@ final class ApplicationAuthManagerTest extends TestCase
     /**
      * Creates an application that is asked to keep its RBAC manager.
      *
-     * @param class-string<DbManager> $class Manager class.
-     * @param array<string, mixed> $config Property values of the manager.
+     * @param class-string<DbManager> $class  Manager class.
+     * @param array<string, mixed>    $config Property values of the manager.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      *

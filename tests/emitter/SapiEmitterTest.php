@@ -13,8 +13,8 @@ use yii\base\InvalidArgumentException;
 use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\{HeadersAlreadySentException, Message, OutputAlreadySentException};
 use yii2\extensions\psrbridge\tests\provider\EmitterProvider;
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use function array_shift;
 use function fopen;
@@ -62,7 +62,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithContentRangeAndSmallBuffer(): void
     {
@@ -100,7 +100,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithContentRangeAndSuppressedBody(): void
     {
@@ -140,7 +140,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithCustomBufferLength(): void
     {
@@ -175,7 +175,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithCustomHeadersAndSmallBuffer(): void
     {
@@ -215,7 +215,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     #[DataProviderExternal(EmitterProvider::class, 'reasonPhrase')]
     public function testEmitResponseWithCustomReasonPhrase(
@@ -243,7 +243,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithCustomStatusAndHeaders(): void
     {
@@ -283,7 +283,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithDefaultBufferLength(): void
     {
@@ -318,7 +318,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithEmptyContent(): void
     {
@@ -347,9 +347,9 @@ final class SapiEmitterTest extends TestCase
     }
 
     /**
-     * @throws Exception if an error occurs while creating the mock object.
+     * @throws Exception                   if an error occurs while creating the mock object.
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithEmptySeekableStream(): void
     {
@@ -390,7 +390,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithMultipleHeadersAndSetCookiesPreserved(): void
     {
@@ -431,7 +431,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithMultipleHeaderTypes(): void
     {
@@ -457,7 +457,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithMultipleSetCookieHeaders(): void
     {
@@ -485,7 +485,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     #[DataProviderExternal(EmitterProvider::class, 'noBodyStatusCodes')]
     public function testEmitResponseWithNoBodyStatusCodes(int $code, string $phrase): void
@@ -522,7 +522,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithNonReadableStream(): void
     {
@@ -568,7 +568,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithNormalizedHeaderNames(): void
     {
@@ -593,7 +593,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithoutHeaders(): void
     {
@@ -628,7 +628,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testEmitResponseWithSuppressedBody(): void
     {
@@ -668,16 +668,17 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @param string[] $expected
+     *
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     #[DataProviderExternal(EmitterProvider::class, 'body')]
     public function testEmitResponseWithVariousBodyContents(
         string $contents,
         array $expected,
         int $buffer,
-        int|null $first,
-        int|null $last,
+        ?int $first,
+        ?int $last,
     ): void {
         $isContentRange = (is_int($first) && is_int($last));
         $outputString = $isContentRange ? implode('', $expected) : $contents;
@@ -806,7 +807,7 @@ final class SapiEmitterTest extends TestCase
 
     /**
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      */
     public function testValidateOutputWithZeroBufferLevel(): void
     {

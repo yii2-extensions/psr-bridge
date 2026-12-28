@@ -13,9 +13,9 @@ use yii\di\Instance;
 use yii2\extensions\psrbridge\di\{Container, LazyService};
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ApplicationWithYiiContainer;
 use yii2\extensions\psrbridge\tests\support\stub\di\{Color, CustomContainer, Engine, PlainList};
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for the container {@see Application} installs in `Yii::$container` when the worker starts.
@@ -25,7 +25,7 @@ use yii2\extensions\psrbridge\tests\support\stub\di\{Color, CustomContainer, Eng
 #[Group('http')]
 final class ApplicationContainerReplacementTest extends TestCase
 {
-    private \yii\di\Container|null $previousContainer = null;
+    private ?\yii\di\Container $previousContainer = null;
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
@@ -304,7 +304,7 @@ final class ApplicationContainerReplacementTest extends TestCase
         $calls = 0;
 
         $configuration = static function () use (&$calls): array {
-            ++$calls;
+            $calls++;
 
             $request = Yii::$app->request->getPsr7Request();
 

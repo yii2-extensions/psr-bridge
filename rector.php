@@ -8,17 +8,17 @@ use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\FuncCall\NullToStrictStringFuncCallArgRector;
 
 return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->import(__DIR__ . '/vendor/php-forge/coding-standard/src/rector-84.php');
+    $rectorConfig->import(__DIR__.'/vendor/php-forge/coding-standard/src/rector-84.php');
 
     $rectorConfig->importNames(true, false);
 
     $rectorConfig->skip(
         [
             ArrowFunctionDelegatingCallToFirstClassCallableRector::class => [
-                __DIR__ . '/tests/support/MockerExtension.php',
+                __DIR__.'/tests/support/MockerExtension.php',
             ],
             ClassPropertyAssignToConstructorPromotionRector::class => [
-                __DIR__ . '/src/adapter/RangeStream.php',
+                __DIR__.'/src/adapter/RangeStream.php',
             ],
             NullToStrictStringFuncCallArgRector::class,
         ],
@@ -26,8 +26,8 @@ return static function (RectorConfig $rectorConfig): void {
 
     $rectorConfig->paths(
         [
-            __DIR__ . '/src',
-            __DIR__ . '/tests',
+            __DIR__.'/src',
+            __DIR__.'/tests',
         ],
     );
 };

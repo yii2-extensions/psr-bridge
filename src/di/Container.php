@@ -116,15 +116,15 @@ final class Container extends \yii\di\Container implements ContainerInterface
      *
      * @template T of object
      *
-     * @param class-string<T>|Instance|string $class Entry ID, class name or reference to one.
-     * @param array<mixed> $params Constructor arguments, indexed either by name or by position; they replace the
-     * registered ones with the same index.
-     * @param array<mixed> $config Property values, passed as the last constructor argument of a
-     * `yii\base\Configurable` and written to the object otherwise.
+     * @param class-string<T>|Instance|string $class  Entry ID, class name or reference to one.
+     * @param array<mixed>                    $params Constructor arguments, indexed either by name or by position; they replace the
+     *                                                registered ones with the same index.
+     * @param array<mixed>                    $config Property values, passed as the last constructor argument of a
+     *                                                `yii\base\Configurable` and written to the object otherwise.
      *
-     * @throws EntryNotFoundException when `$class` is not registered and is not a class that can be created.
+     * @throws EntryNotFoundException        when `$class` is not registered and is not a class that can be created.
      * @throws EntryNotInstantiableException when something the entry needs is not found.
-     * @throws InvalidEntryException when constructor arguments are indexed by name and by position.
+     * @throws InvalidEntryException         when constructor arguments are indexed by name and by position.
      *
      * @return ($class is class-string<T> ? T : object) Object, or whatever value a registered factory returned.
      */
@@ -183,8 +183,8 @@ final class Container extends \yii\di\Container implements ContainerInterface
     /**
      * Checks whether an entry is registered as a singleton.
      *
-     * @param string $class Entry ID.
-     * @param bool $checkInstance Whether the instance must be built already.
+     * @param string $class         Entry ID.
+     * @param bool   $checkInstance Whether the instance must be built already.
      */
     public function hasSingleton($class, $checkInstance = false): bool
     {
@@ -196,9 +196,9 @@ final class Container extends \yii\di\Container implements ContainerInterface
     /**
      * Registers an entry that is built on every {@see get()} call, and drops the singleton it replaces.
      *
-     * @param string $class Entry ID.
-     * @param mixed $definition Class name, configuration array, factory, instance or reference to another entry.
-     * @param array<mixed> $params Constructor arguments, indexed either by name or by position.
+     * @param string       $class      Entry ID.
+     * @param mixed        $definition Class name, configuration array, factory, instance or reference to another entry.
+     * @param array<mixed> $params     Constructor arguments, indexed either by name or by position.
      *
      * @throws InvalidConfigException when the definition is invalid.
      */
@@ -246,9 +246,9 @@ final class Container extends \yii\di\Container implements ContainerInterface
     /**
      * Registers an entry that is built once, and drops the instance it replaces.
      *
-     * @param string $class Entry ID.
-     * @param mixed $definition Class name, configuration array, factory, instance or reference to another entry.
-     * @param array<mixed> $params Constructor arguments, indexed either by name or by position.
+     * @param string       $class      Entry ID.
+     * @param mixed        $definition Class name, configuration array, factory, instance or reference to another entry.
+     * @param array<mixed> $params     Constructor arguments, indexed either by name or by position.
      *
      * @throws InvalidConfigException when the definition is invalid.
      */
@@ -268,11 +268,11 @@ final class Container extends \yii\di\Container implements ContainerInterface
     /**
      * Returns the object of a registered entry, and keeps it when the entry is a singleton.
      *
-     * @param string $class Entry ID.
+     * @param string                                                                  $class      Entry ID.
      * @param array<mixed>|(callable(self, array<mixed>, array<mixed>): mixed)|object $definition Definition registered
-     * for the entry.
-     * @param array<mixed> $params Constructor arguments that replace the registered ones with the same index.
-     * @param array<mixed> $config Property values that replace the registered ones with the same name.
+     *                                                                                            for the entry.
+     * @param array<mixed>                                                            $params     Constructor arguments that replace the registered ones with the same index.
+     * @param array<mixed>                                                            $config     Property values that replace the registered ones with the same name.
      *
      * @return object Object, or whatever value a registered factory returned.
      */
@@ -320,12 +320,12 @@ final class Container extends \yii\di\Container implements ContainerInterface
     /**
      * Creates an instance of a class, whether or not an entry is registered under its name.
      *
-     * @param string $class Class name.
+     * @param string       $class  Class name.
      * @param array<mixed> $params Constructor arguments.
      * @param array<mixed> $config Property values, and constructor arguments under the `__construct()` key.
      *
      * @throws EntryNotFoundException when the class does not exist or cannot be instantiated.
-     * @throws InvalidEntryException when constructor arguments are indexed by name and by position.
+     * @throws InvalidEntryException  when constructor arguments are indexed by name and by position.
      */
     private function createObject(string $class, array $params, array $config): object
     {

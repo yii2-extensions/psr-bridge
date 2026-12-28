@@ -16,7 +16,7 @@ final class ProbeController extends Controller
     /**
      * @var Closure(): mixed|null
      */
-    public Closure|null $callback = null;
+    public ?Closure $callback = null;
 
     public function actionIndex(): mixed
     {

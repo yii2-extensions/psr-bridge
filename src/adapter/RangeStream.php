@@ -46,7 +46,7 @@ final class RangeStream implements StreamInterface
     /**
      * Wrapped underlying stream, or `null` after {@see close()} or {@see detach()}.
      */
-    private StreamInterface|null $stream;
+    private ?StreamInterface $stream;
 
     /**
      * Creates a new instance of the {@see RangeStream} class.
@@ -55,8 +55,8 @@ final class RangeStream implements StreamInterface
      * positioned at `$begin` by the caller.
      *
      * @param StreamInterface $stream Underlying stream to expose a bounded view of.
-     * @param int $begin Inclusive byte offset where the range starts (`0`-based, absolute in the underlying stream).
-     * @param int $end Inclusive byte offset where the range ends (absolute in the underlying stream).
+     * @param int             $begin  Inclusive byte offset where the range starts (`0`-based, absolute in the underlying stream).
+     * @param int             $end    Inclusive byte offset where the range ends (absolute in the underlying stream).
      *
      * @throws RuntimeException when the range is invalid or initial positioning fails.
      */
@@ -172,9 +172,9 @@ final class RangeStream implements StreamInterface
      * @param string|null $key Specific metadata key, or `null` to return the full metadata array.
      *
      * @return mixed Metadata value for `$key`, the full metadata array when `$key` is `null`, or `null` when no stream
-     * is available and `$key` is provided.
+     *               is available and `$key` is provided.
      */
-    public function getMetadata(string|null $key = null): mixed
+    public function getMetadata(?string $key = null): mixed
     {
         if ($this->stream === null) {
             return $key === null ? [] : null;
@@ -200,7 +200,7 @@ final class RangeStream implements StreamInterface
      *
      * @return int|null Length of the range in bytes, or `null` after the underlying stream has been detached or closed.
      */
-    public function getSize(): int|null
+    public function getSize(): ?int
     {
         if ($this->stream === null) {
             return null;

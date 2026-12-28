@@ -9,5 +9,7 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 final class Crate
 {
-    public function __construct(public CountedPart|string $part = new CountedPart()) {}
+    public function __construct(public CountedPart|string $part = new CountedPart())
+    {
+    }
 }

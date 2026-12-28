@@ -123,27 +123,27 @@ final class ServerRequest implements ServerRequestInterface
     /**
      * Target set by {@see withRequestTarget()}, or `null` to derive it from the URI.
      */
-    private string|null $requestTarget = null;
+    private ?string $requestTarget = null;
 
     /**
      * Creates a new instance of the {@see ServerRequest} class.
      *
      * Adds a `Host` header from the URI when the URI has a host and `$headers` has no `Host`.
      *
-     * @param string $method HTTP method, kept as received without checking it.
-     * @param string|UriInterface $uri URI, or the request target as received; see {@see Uri::fromRequestTarget()}.
-     * @param array<array-key, mixed> $headers Header values, a `string`, a number or an `array` of them, by name.
-     * @param InputBody|StreamInterface $body Body, or the opener of the `php://input` stream.
-     * @param string $protocolVersion HTTP protocol version.
-     * @param array<mixed> $serverParams Server parameters, such as `$_SERVER`.
-     * @param array<mixed> $cookieParams Cookies, such as `$_COOKIE`.
-     * @param array<mixed> $queryParams Query parameters, such as `$_GET`.
-     * @param array<mixed>|object|null $parsedBody Parsed body, or `null` when the body was not parsed.
-     * @param array<mixed> $uploadedFiles Tree of {@see UploadedFileInterface} instances.
-     * @param array<mixed> $attributes Attributes derived from the request, by name.
+     * @param string                    $method          HTTP method, kept as received without checking it.
+     * @param string|UriInterface       $uri             URI, or the request target as received; see {@see Uri::fromRequestTarget()}.
+     * @param array<array-key, mixed>   $headers         Header values, a `string`, a number or an `array` of them, by name.
+     * @param InputBody|StreamInterface $body            Body, or the opener of the `php://input` stream.
+     * @param string                    $protocolVersion HTTP protocol version.
+     * @param array<mixed>              $serverParams    Server parameters, such as `$_SERVER`.
+     * @param array<mixed>              $cookieParams    Cookies, such as `$_COOKIE`.
+     * @param array<mixed>              $queryParams     Query parameters, such as `$_GET`.
+     * @param array<mixed>|object|null  $parsedBody      Parsed body, or `null` when the body was not parsed.
+     * @param array<mixed>              $uploadedFiles   Tree of {@see UploadedFileInterface} instances.
+     * @param array<mixed>              $attributes      Attributes derived from the request, by name.
      *
      * @throws InvalidArgumentException when a header, the protocol version, the uploaded files or a target that does
-     * not start with a slash is invalid.
+     *                                  not start with a slash is invalid.
      */
     public function __construct(
         private string $method = 'GET',
@@ -185,10 +185,10 @@ final class ServerRequest implements ServerRequestInterface
      * A nonempty `$_POST`, and an empty one for a POST form or multipart request, becomes the parsed body. Any other
      * body stays `null` for the configured parsers or the URL-encoded fallback. The protocol version is always `1.1`.
      *
-     * @param StreamFactoryInterface $streamFactory Factory to create the body stream and those of uploaded files.
+     * @param StreamFactoryInterface       $streamFactory       Factory to create the body stream and those of uploaded files.
      * @param UploadedFileFactoryInterface $uploadedFileFactory Factory to create uploaded files.
      *
-     * @throws InvalidArgumentException when a header or a target that does not start with a slash is invalid.
+     * @throws InvalidArgumentException           when a header or a target that does not start with a slash is invalid.
      * @throws \yii\base\InvalidArgumentException when `$_FILES` is invalid or a successful upload cannot be opened.
      *
      * @return self Request created from the current globals.
@@ -346,7 +346,7 @@ final class ServerRequest implements ServerRequestInterface
         $path = $uri->getPath();
         $query = $uri->getQuery();
 
-        return ($path === '' ? '/' : $path) . ($query === '' ? '' : "?{$query}");
+        return ($path === '' ? '/' : $path).($query === '' ? '' : "?{$query}");
     }
 
     /**
@@ -394,8 +394,8 @@ final class ServerRequest implements ServerRequestInterface
     /**
      * Returns a copy with the values added to the header, which keeps the name it already has.
      *
-     * @param string $name Header name.
-     * @param mixed $value Value, or nonempty `array` of values; each one a `string` or a number.
+     * @param string $name  Header name.
+     * @param mixed  $value Value, or nonempty `array` of values; each one a `string` or a number.
      *
      * @throws InvalidArgumentException when the name or a value is invalid.
      *
@@ -451,8 +451,8 @@ final class ServerRequest implements ServerRequestInterface
     /**
      * Returns a copy with the header replaced, or added at the end when it is missing.
      *
-     * @param string $name Header name, kept in the given letter case.
-     * @param mixed $value Value, or nonempty `array` of values; each one a `string` or a number.
+     * @param string $name  Header name, kept in the given letter case.
+     * @param mixed  $value Value, or nonempty `array` of values; each one a `string` or a number.
      *
      * @throws InvalidArgumentException when the name or a value is invalid.
      *
@@ -618,8 +618,8 @@ final class ServerRequest implements ServerRequestInterface
     /**
      * Returns a copy with the URI, and with the `Host` header set from it when the URI has a host.
      *
-     * @param UriInterface $uri URI of the request.
-     * @param bool $preserveHost Whether to keep a `Host` header that is not empty.
+     * @param UriInterface $uri          URI of the request.
+     * @param bool         $preserveHost Whether to keep a `Host` header that is not empty.
      *
      * @throws InvalidArgumentException when the host cannot be a header value.
      *
@@ -711,7 +711,7 @@ final class ServerRequest implements ServerRequestInterface
      * Returns header values without the spaces and tabs around them.
      *
      * @throws InvalidArgumentException when there is no value, or one is not a `string` or number or holds a control
-     * character.
+     *                                  character.
      *
      * @return non-empty-list<string> Header values.
      */

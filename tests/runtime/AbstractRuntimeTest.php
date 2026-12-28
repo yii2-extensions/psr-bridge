@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\Group;
 use stdClass;
 use yii\base\InvalidConfigException;
 use yii2\extensions\psrbridge\runtime\AbstractRuntime;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\runtime\ServerRuntime;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for the {@see AbstractRuntime} base of the server descriptions.

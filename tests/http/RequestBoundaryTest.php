@@ -83,7 +83,7 @@ final class RequestBoundaryTest extends TestCase
     {
         $request = new Request();
 
-        $request->setPsr7Request(new ServerRequest(serverParams: ['HTTPS' => $https], uri: $scheme . '://example.test/'));
+        $request->setPsr7Request(new ServerRequest(serverParams: ['HTTPS' => $https], uri: $scheme.'://example.test/'));
 
         self::assertSame(
             $expected,
@@ -157,7 +157,7 @@ final class RequestBoundaryTest extends TestCase
         $request->setPsr7Request(
             new ServerRequest(
                 serverParams: ['REMOTE_ADDR' => '10.0.0.2'],
-                headers: ['Forwarded' => 'for=198.51.100.42;proto=' . $proto],
+                headers: ['Forwarded' => 'for=198.51.100.42;proto='.$proto],
                 uri: 'http://example.test/',
             ),
         );
@@ -462,6 +462,7 @@ final class RequestBoundaryTest extends TestCase
     public function testUrlencodedFallbackRespectsConfiguredMultibyteDecoding(): void
     {
         $encoding = mb_internal_encoding();
+
         try {
             mb_internal_encoding('ISO-8859-1');
 

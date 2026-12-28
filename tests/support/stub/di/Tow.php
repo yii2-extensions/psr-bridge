@@ -9,5 +9,7 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 final class Tow
 {
-    public function __construct(public HitchInterface|null $hitch, public Engine|null $engine = null) {}
+    public function __construct(public ?HitchInterface $hitch, public ?Engine $engine = null)
+    {
+    }
 }

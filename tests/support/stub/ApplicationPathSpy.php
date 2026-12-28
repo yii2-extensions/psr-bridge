@@ -12,6 +12,7 @@ use yii2\extensions\psrbridge\http\Application;
  * Application stub that records each call that sets the vendor or the runtime path.
  *
  * @template TUserIdentity of IdentityInterface
+ *
  * @extends Application<TUserIdentity>
  */
 final class ApplicationPathSpy extends Application

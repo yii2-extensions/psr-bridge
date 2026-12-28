@@ -17,7 +17,7 @@ use yii2\extensions\psrbridge\tests\support\TestCase;
 
 use function yii2\extensions\psrbridge\tests\support\scenario\{application, cookies, request};
 
-require_once __DIR__ . '/../support/WorkerScenarios.php';
+require_once __DIR__.'/../support/WorkerScenarios.php';
 
 /**
  * Exercises session ownership and cleanup at the instrumented worker boundary.
@@ -352,6 +352,7 @@ final class WorkerBoundaryTest extends TestCase
 
                     $sender->fire();
                 }
+
                 return [];
             },
             [
@@ -359,19 +360,19 @@ final class WorkerBoundaryTest extends TestCase
                 'components' => [
                     'alpha' => [
                         'class' => $class, 'on probe' => static function () use (&$counts): void {
-                            ++$counts[0];
+                            $counts[0]++;
                         },
                     ],
                     'beta' => [
                         'class' => $class, 'on probe' => static function () use (&$counts): void {
-                            ++$counts[1];
+                            $counts[1]++;
                         },
                     ],
                 ],
             ]
         );
 
-        for ($i = 0; $i < 2; ++$i) {
+        for ($i = 0; $i < 2; $i++) {
             $app->handle(request());
             $app->finalize();
         }
@@ -385,7 +386,7 @@ final class WorkerBoundaryTest extends TestCase
 
     public function testEmptyContainerConfigurationDoesNotInvokeItsExtensionHook(): void
     {
-        $app = new class (['container' => []]) extends Application {
+        $app = new class(['container' => []]) extends Application {
             public int $configured = 0;
 
             /**
@@ -393,7 +394,7 @@ final class WorkerBoundaryTest extends TestCase
              */
             public function setContainer($config): void
             {
-                ++$this->configured;
+                $this->configured++;
                 parent::setContainer($config);
             }
         };
@@ -465,7 +466,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->response->on(
             Response::EVENT_AFTER_SEND,
             static function () use (&$afterSend): void {
-                ++$afterSend;
+                $afterSend++;
             }
         );
 
@@ -546,7 +547,8 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'errorHandler',
             static function () use (&$created): ErrorHandler {
-                ++$created;
+                $created++;
+
                 return new ErrorHandler();
             }
         );
@@ -591,7 +593,8 @@ final class WorkerBoundaryTest extends TestCase
             [
                 'components' => [
                     'session' => static function () use (&$created): Session {
-                        ++$created;
+                        $created++;
+
                         return new Session();
                     },
                 ],
@@ -611,7 +614,8 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'session',
             static function () use (&$created): Session {
-                ++$created;
+                $created++;
+
                 return new Session();
             }
         );
@@ -664,7 +668,7 @@ final class WorkerBoundaryTest extends TestCase
                 $sender->on(
                     'probe',
                     static function () use (&$calls): void {
-                        ++$calls;
+                        $calls++;
                     }
                 );
 
@@ -706,7 +710,8 @@ final class WorkerBoundaryTest extends TestCase
                 Yii::$app->set(
                     'session',
                     static function () use (&$created): Session {
-                        ++$created;
+                        $created++;
+
                         return new Session();
                     }
                 );
@@ -828,13 +833,13 @@ final class WorkerBoundaryTest extends TestCase
                     'alpha' => [
                         'class' => $class,
                         'on probe' => static function () use (&$counts): void {
-                            ++$counts[0];
+                            $counts[0]++;
                         },
                     ],
                     'beta' => [
                         'class' => $class,
                         'on probe' => static function () use (&$counts): void {
-                            ++$counts[1];
+                            $counts[1]++;
                         },
                     ],
                 ],
@@ -881,7 +886,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->set(
             'session',
             static function () use (&$created): Session {
-                ++$created;
+                $created++;
 
                 return new Session();
             }
@@ -922,7 +927,7 @@ final class WorkerBoundaryTest extends TestCase
     {
         parent::setUp();
 
-        $this->directory = sys_get_temp_dir() . '/bridge-boundary-' . uniqid();
+        $this->directory = sys_get_temp_dir().'/bridge-boundary-'.uniqid();
 
         mkdir($this->directory, 0o700);
 
@@ -942,7 +947,7 @@ final class WorkerBoundaryTest extends TestCase
 
         parent::tearDown();
 
-        $files = glob($this->directory . '/*');
+        $files = glob($this->directory.'/*');
 
         self::assertIsArray(
             $files,

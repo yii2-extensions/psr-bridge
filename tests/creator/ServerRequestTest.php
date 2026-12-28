@@ -14,8 +14,8 @@ use yii2\extensions\psrbridge\adapter\ContentStream;
 use yii2\extensions\psrbridge\creator\{ServerRequest, Uri};
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\tests\provider\ServerRequestProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\StreamFactorySpy;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_keys;
 use function str_repeat;
@@ -87,7 +87,7 @@ final class ServerRequestTest extends TestCase
 
     /**
      * @param Closure(ServerRequest): ServerRequest $change
-     * @param Closure(ServerRequest): mixed $read
+     * @param Closure(ServerRequest): mixed         $read
      */
     #[DataProviderExternal(ServerRequestProvider::class, 'changes')]
     public function testChangeReturnsCopyAndKeepsOriginal(Closure $change, Closure $read, mixed $expected): void
@@ -266,7 +266,7 @@ final class ServerRequestTest extends TestCase
     {
         $cache = new ReflectionProperty(ServerRequest::class, 'httpVariables');
 
-        $longest = 'HTTP_' . str_repeat('A', 59);
+        $longest = 'HTTP_'.str_repeat('A', 59);
 
         $tooLong = "{$longest}A";
 
@@ -405,7 +405,7 @@ final class ServerRequestTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string>       $headers
      * @param array<string, list<string>> $expected
      */
     #[DataProviderExternal(ServerRequestProvider::class, 'preservedHosts')]

@@ -31,6 +31,7 @@ final class ApplicationCookieTest extends TestCase
 {
     /**
      * @param array<string, object|string> $cookieParams
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(ApplicationProvider::class, 'cookies')]
@@ -139,7 +140,7 @@ final class ApplicationCookieTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/deletecookie'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             ["user_preference=; Expires=Fri, 22-Aug-2025 13:03:16 GMT; Max-Age=0; Path=/app; Secure; HttpOnly; SameSite=Lax"]
             JSON,
             Json::encode($response->getHeader('Set-Cookie')),
@@ -175,7 +176,7 @@ final class ApplicationCookieTest extends TestCase
         // filter out session cookies to focus on test cookies
         $testCookieHeaders = array_filter(
             $response->getHeader('Set-Cookie'),
-            static fn(string $header): bool => str_starts_with($header, $app->session->getName() . '=') === false,
+            static fn(string $header): bool => str_starts_with($header, $app->session->getName().'=') === false,
         );
 
         self::assertCount(

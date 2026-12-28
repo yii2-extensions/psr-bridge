@@ -190,7 +190,7 @@ final class UploadedFilesPsr7Test extends TestCase
 
     public function testReturnUploadedFilesRecursivelyConvertsNestedArrays(): void
     {
-        $file1 = dirname(__DIR__) . '/support/stub/files/test1.txt';
+        $file1 = dirname(__DIR__).'/support/stub/files/test1.txt';
         $size1 = filesize($file1);
 
         self::assertIsInt(
@@ -198,7 +198,7 @@ final class UploadedFilesPsr7Test extends TestCase
             "'filesize' for 'test1.txt' should be an integer.",
         );
 
-        $file2 = dirname(__DIR__) . '/support/stub/files/test2.php';
+        $file2 = dirname(__DIR__).'/support/stub/files/test2.php';
         $size2 = filesize($file2);
 
         self::assertIsInt(
@@ -251,7 +251,7 @@ final class UploadedFilesPsr7Test extends TestCase
                             self::assertInstanceOf(
                                 UploadedFile::class,
                                 $uploadedFile,
-                                "Uploaded file '{$name}' should be an instance of '" . UploadedFile::class . "'.",
+                                "Uploaded file '{$name}' should be an instance of '".UploadedFile::class."'.",
                             );
 
                             if (isset($expectedUploadedFiles[$name]) === false) {
@@ -268,7 +268,7 @@ final class UploadedFilesPsr7Test extends TestCase
 
     public function testReturnUploadedFilesWhenAdapterIsSet(): void
     {
-        $file1 = dirname(__DIR__) . '/support/stub/files/test1.txt';
+        $file1 = dirname(__DIR__).'/support/stub/files/test1.txt';
         $size1 = filesize($file1);
 
         self::assertIsInt(
@@ -276,7 +276,7 @@ final class UploadedFilesPsr7Test extends TestCase
             "'filesize' for 'test1.txt' should be an integer.",
         );
 
-        $file2 = dirname(__DIR__) . '/support/stub/files/test2.php';
+        $file2 = dirname(__DIR__).'/support/stub/files/test2.php';
         $size2 = filesize($file2);
 
         self::assertIsInt(
@@ -429,7 +429,7 @@ final class UploadedFilesPsr7Test extends TestCase
 
     public function testReturnUploadedFileWithZeroSizeWhenPsr7FileSizeIsNull(): void
     {
-        $file1 = dirname(__DIR__) . '/support/stub/files/test1.txt';
+        $file1 = dirname(__DIR__).'/support/stub/files/test1.txt';
 
         $request = new Request();
 
@@ -481,30 +481,30 @@ final class UploadedFilesPsr7Test extends TestCase
         self::assertSame(
             $expected['error'],
             $uploadedFile->error,
-            "UploadedFile 'error' property should be as expected, got '" . $expected['error'] . "'.",
+            "UploadedFile 'error' property should be as expected, got '".$expected['error']."'.",
         );
         self::assertSame(
             $expected['name'],
             $uploadedFile->name,
-            "UploadedFile 'name' property should be as expected, got '" . $expected['name'] . "'.",
+            "UploadedFile 'name' property should be as expected, got '".$expected['name']."'.",
         );
         self::assertSame(
             $expected['size'],
             $uploadedFile->size,
-            "UploadedFile 'size' property should be as expected, got '" . $expected['size'] . "'.",
+            "UploadedFile 'size' property should be as expected, got '".$expected['size']."'.",
         );
         self::assertSame(
             $expected['type'],
             $uploadedFile->type,
-            "UploadedFile 'type' property should be as expected, got '" . $expected['type'] . "'.",
+            "UploadedFile 'type' property should be as expected, got '".$expected['type']."'.",
         );
         self::assertSame(
             $expected['tempName'],
             $uploadedFile->tempName,
-            "UploadedFile 'tempName' property should be as expected, got '" . $expected['tempName'] . "'.",
+            "UploadedFile 'tempName' property should be as expected, got '".$expected['tempName']."'.",
         );
 
-        $runtimePath = dirname(__DIR__, 2) . '/runtime';
+        $runtimePath = dirname(__DIR__, 2).'/runtime';
 
         self::assertTrue(
             $uploadedFile->saveAs("{$runtimePath}/{$uploadedFile->name}", false),

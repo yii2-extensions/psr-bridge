@@ -39,12 +39,12 @@ final readonly class LazyService
     /**
      * Defines a ghost and checks that its constructor can run on the ghost itself.
      *
-     * @param class-string<T> $class Concrete user-defined class with at least one backed instance property.
+     * @param class-string<T>                                                 $class     Concrete user-defined class with at least one backed instance property.
      * @param Closure(YiiContainer, array<mixed>, array<mixed>): array<mixed> $arguments Returns the constructor
-     * arguments on first state access. Receives the container, resolved factory parameters and configuration.
+     *                                                                                   arguments on first state access. Receives the container, resolved factory parameters and configuration.
      *
      * @throws InvalidEntryException when the class cannot be used as a lazy service.
-     * @throws ReflectionException when the class does not exist.
+     * @throws ReflectionException   when the class does not exist.
      */
     public function __construct(string $class, private Closure $arguments)
     {
@@ -69,8 +69,8 @@ final readonly class LazyService
      * Returns a fresh ghost without calling the service constructor.
      *
      * @param YiiContainer $container Container resolving the definition.
-     * @param array<mixed> $params Resolved factory arguments.
-     * @param array<mixed> $config Configuration passed to the factory.
+     * @param array<mixed> $params    Resolved factory arguments.
+     * @param array<mixed> $config    Configuration passed to the factory.
      *
      * @return T Service instance.
      */
@@ -90,12 +90,12 @@ final readonly class LazyService
      *
      * @template TGhost of object
      *
-     * @param class-string<TGhost> $class Concrete user-defined class with a public constructor and stored state.
+     * @param class-string<TGhost>                                             $class     Concrete user-defined class with a public constructor and stored state.
      * @param callable(YiiContainer, array<mixed>, array<mixed>): array<mixed> $arguments Receives the container,
-     * resolved parameters and configuration.
+     *                                                                                    resolved parameters and configuration.
      *
      * @throws InvalidEntryException when the class cannot be used as a lazy service.
-     * @throws ReflectionException when the class does not exist.
+     * @throws ReflectionException   when the class does not exist.
      *
      * @return self<TGhost> Container definition.
      */
@@ -112,12 +112,12 @@ final readonly class LazyService
      *
      * @template TProxy of object
      *
-     * @param class-string<TProxy> $class Concrete user-defined class with at least one backed instance property.
+     * @param class-string<TProxy>                                       $class   Concrete user-defined class with at least one backed instance property.
      * @param callable(YiiContainer, array<mixed>, array<mixed>): TProxy $factory Receives the container, resolved
-     * parameters and configuration. Must return a compatible non-lazy instance.
+     *                                                                            parameters and configuration. Must return a compatible non-lazy instance.
      *
      * @throws InvalidEntryException when the class cannot be used as a lazy proxy.
-     * @throws ReflectionException when the class does not exist.
+     * @throws ReflectionException   when the class does not exist.
      *
      * @return Closure(YiiContainer, array<mixed>, array<mixed>): TProxy Container definition.
      */

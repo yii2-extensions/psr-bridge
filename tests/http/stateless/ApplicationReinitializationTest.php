@@ -17,8 +17,8 @@ use yii\helpers\ArrayHelper;
 use yii\widgets\Pjax;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\PathRestorationProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerSpy;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_flip;
 use function array_intersect_key;
@@ -654,7 +654,7 @@ final class ApplicationReinitializationTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testReinitializationKeepsConfigAdjustedAfterParentPreInit(): void
     {
@@ -674,7 +674,7 @@ final class ApplicationReinitializationTest extends TestCase
             'config',
         );
 
-        $app = new class ($config) extends Application {
+        $app = new class($config) extends Application {
             public int $preparations = 0;
 
             /**
@@ -1190,7 +1190,7 @@ final class ApplicationReinitializationTest extends TestCase
     }
 
     /**
-     * @param Closure(\yii\base\Application): string $read Reads the path.
+     * @param Closure(\yii\base\Application): string       $read   Reads the path.
      * @param Closure(\yii\base\Application, string): void $change Sets the path.
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.

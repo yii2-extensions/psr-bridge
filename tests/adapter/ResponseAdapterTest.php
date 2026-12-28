@@ -13,8 +13,8 @@ use yii\web\Cookie;
 use yii2\extensions\psrbridge\adapter\ResponseAdapter;
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\{Request, Response};
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{MockerFunctions, StreamFactorySpy, ThrowingStreamFactory};
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use function fclose;
 use function fopen;
@@ -107,7 +107,7 @@ final class ResponseAdapterTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws RuntimeException if the temporary file cannot be created or written.
+     * @throws RuntimeException       if the temporary file cannot be created or written.
      */
     public function testConvertResponseWithFileStreamDoesNotBufferIntoMemory(): void
     {
@@ -630,23 +630,23 @@ final class ResponseAdapterTest extends TestCase
             1,
             $setCookieHeaders,
             "Exactly one 'Set-Cookie' header present in the response when a single cookie with all attributes is "
-            . 'added.',
+            .'added.',
         );
 
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringContainsString(
-            urlencode('full_cookie') . '=',
+            urlencode('full_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should contain the encoded cookie 'name'.",
         );
         self::assertStringNotContainsString(
-            urlencode('full_cookie') . '=' . urlencode('full_value'),
+            urlencode('full_cookie').'='.urlencode('full_value'),
             $cookieHeader,
             "'Set-Cookie' header should not contain plain value when validation is enabled.",
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $futureTime),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $futureTime),
             $cookieHeader,
             "'Set-Cookie' header should contain the correctly formatted expiration date.",
         );
@@ -731,12 +731,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('test_cookie') . '=',
+            urlencode('test_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('test_cookie') . '=' . urlencode('test_value'),
+            urlencode('test_cookie').'='.urlencode('test_value'),
             $cookieHeader,
             "'Set-Cookie' header should not start with plain value when validation is enabled.",
         );
@@ -795,18 +795,18 @@ final class ResponseAdapterTest extends TestCase
             1,
             $setCookieHeaders,
             "Exactly one 'Set-Cookie' header present in the response when a cookie with 'DateTimeImmutable' expire "
-            . 'is added.',
+            .'is added.',
         );
 
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('immutable_expire_cookie') . '=' . urlencode('immutable_expire_value'),
+            urlencode('immutable_expire_cookie').'='.urlencode('immutable_expire_value'),
             $cookieHeader,
             "Cookie should NOT be hashed when expire time is in the past ('DateTimeImmutable' object).",
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $pastTimestamp),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $pastTimestamp),
             $cookieHeader,
             "'Set-Cookie' header should contain correctly formatted expiration date from 'DateTimeImmutable' object.",
         );
@@ -856,12 +856,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('test_cookie') . '=',
+            urlencode('test_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('test_cookie') . '=' . urlencode('test_value'),
+            urlencode('test_cookie').'='.urlencode('test_value'),
             $cookieHeader,
             'Cookie header should not contain plain value when validation is enabled with a valid key.',
         );
@@ -911,12 +911,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('minimal_cookie') . '=',
+            urlencode('minimal_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('minimal_cookie') . '=' . urlencode('minimal_value'),
+            urlencode('minimal_cookie').'='.urlencode('minimal_value'),
             $cookieHeader,
             "'Set-Cookie' header should not contain plain value when validation is enabled.",
         );
@@ -1026,12 +1026,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringContainsString(
-            urlencode('session_cookie') . '=',
+            urlencode('session_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should contain the encoded cookie 'name'.",
         );
         self::assertStringNotContainsString(
-            urlencode('session_cookie') . '=' . urlencode('session_value'),
+            urlencode('session_cookie').'='.urlencode('session_value'),
             $cookieHeader,
             "'Set-Cookie' header should not contain plain value when validation is enabled.",
         );
@@ -1102,12 +1102,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('current_time_cookie') . '=',
+            urlencode('current_time_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('current_time_cookie') . '=' . urlencode('current_time_value'),
+            urlencode('current_time_cookie').'='.urlencode('current_time_value'),
             $cookieHeader,
             'Cookie should be hashed when expire equals current time (validation applies).',
         );
@@ -1205,12 +1205,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('special_cookie') . '=' . urlencode('special_value'),
+            urlencode('special_cookie').'='.urlencode('special_value'),
             $cookieHeader,
             "'Set-Cookie' header should contain the plain value when 'expire=1' (special case - no validation).",
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', 1),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', 1),
             $cookieHeader,
             "'Set-Cookie' header should contain expiration date for timestamp '1'.",
         );
@@ -1259,7 +1259,7 @@ final class ResponseAdapterTest extends TestCase
             "'Set-Cookie' header must include the 'Max-Age' attribute when the cookie has a future expiration.",
         );
         self::assertStringContainsString(
-            '; Max-Age=' . max(0, $futureTime - time()),
+            '; Max-Age='.max(0, $futureTime - time()),
             $cookieHeader,
             "'Set-Cookie' header must include the correctly calculated 'Max-Age' value for the future expiration.",
         );
@@ -1306,7 +1306,7 @@ final class ResponseAdapterTest extends TestCase
         $headerStrings = implode('|', $setCookieHeaders);
 
         self::assertStringContainsString(
-            urlencode('samesite_none_cookie') . '=',
+            urlencode('samesite_none_cookie').'=',
             $headerStrings,
             "'Set-Cookie' header should contain the encoded cookie 'name'.",
         );
@@ -1319,7 +1319,7 @@ final class ResponseAdapterTest extends TestCase
             '; Secure',
             $headerStrings,
             "'Set-Cookie' header should automatically include the 'Secure' flag when 'SameSite=None' is set "
-            . '(browser requirement).',
+            .'(browser requirement).',
         );
         self::assertStringNotContainsString(
             '; Secure=',
@@ -1367,12 +1367,12 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('special cookie!') . '=',
+            urlencode('special cookie!').'=',
             $cookieHeader,
             "Cookie header should properly 'URL-encode' special characters in cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('special cookie!') . '=' . urlencode('special value@#$%'),
+            urlencode('special cookie!').'='.urlencode('special value@#$%'),
             $cookieHeader,
             'Cookie header should not contain plain value when validation is enabled.',
         );
@@ -1442,17 +1442,17 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('string_expire_cookie') . '=',
+            urlencode('string_expire_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name'.",
         );
         self::assertStringStartsNotWith(
-            urlencode('string_expire_cookie') . '=' . urlencode('string_expire_value'),
+            urlencode('string_expire_cookie').'='.urlencode('string_expire_value'),
             $cookieHeader,
             'Cookie should be hashed when expire time is in the future (string format).',
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $futureStrToTime),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $futureStrToTime),
             $cookieHeader,
             "'Set-Cookie' header should contain correctly formatted expiration date from string expire time.",
         );
@@ -1503,13 +1503,13 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('string_expire_cookie') . '=' . urlencode('string_expire_value'),
+            urlencode('string_expire_cookie').'='.urlencode('string_expire_value'),
             $cookieHeader,
             "'Set-Cookie' header should contain the plain value when 'expire=1' (string - special case due to "
-            . "'!==' comparison).",
+            ."'!==' comparison).",
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', 1),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', 1),
             $cookieHeader,
             "'Set-Cookie' header should contain expiration date for timestamp '1'.",
         );
@@ -1552,19 +1552,19 @@ final class ResponseAdapterTest extends TestCase
             1,
             $setCookieHeaders,
             "Exactly one 'Set-Cookie' header present in the response when a cookie is added with validation disabled "
-            . 'and expired.',
+            .'and expired.',
         );
 
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringContainsString(
-            urlencode('past_cookie') . '=' . urlencode('past_value'),
+            urlencode('past_cookie').'='.urlencode('past_value'),
             $cookieHeader,
             "'Set-Cookie' header should contain the original cookie value when validation is disabled, even if the "
-            . 'cookie is expired.',
+            .'cookie is expired.',
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $expiredTime),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $expiredTime),
             $cookieHeader,
             "'Set-Cookie' header should contain the correctly formatted expiration date for the expired cookie.",
         );
@@ -1609,7 +1609,7 @@ final class ResponseAdapterTest extends TestCase
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertSame(
-            urlencode('test_cookie') . '=' . urlencode('test_value') . '; Path=/; HttpOnly; SameSite=Lax',
+            urlencode('test_cookie').'='.urlencode('test_value').'; Path=/; HttpOnly; SameSite=Lax',
             $cookieHeader,
             'Cookie header should contain plain value when validation is disabled.',
         );
@@ -1652,18 +1652,18 @@ final class ResponseAdapterTest extends TestCase
             1,
             $setCookieHeaders,
             "Exactly one 'Set-Cookie' header present in the response when an expired cookie is added with validation "
-            . 'enabled.',
+            .'enabled.',
         );
 
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('expired_cookie') . '=' . urlencode('expired_value'),
+            urlencode('expired_cookie').'='.urlencode('expired_value'),
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name' when validation is enabled.",
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $expiredTime),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $expiredTime),
             $cookieHeader,
             "'Set-Cookie' header should contain the correct 'Expires' attribute for the expired cookie.",
         );
@@ -1706,24 +1706,24 @@ final class ResponseAdapterTest extends TestCase
             1,
             $setCookieHeaders,
             "Exactly one 'Set-Cookie' header present in the response when a valid cookie is added with validation "
-            . 'enabled.',
+            .'enabled.',
         );
 
         $cookieHeader = $setCookieHeaders[0] ?? '';
 
         self::assertStringStartsWith(
-            urlencode('valid_cookie') . '=',
+            urlencode('valid_cookie').'=',
             $cookieHeader,
             "'Set-Cookie' header should start with the encoded cookie 'name' when validation is enabled.",
         );
         self::assertStringStartsNotWith(
-            urlencode('valid_cookie') . '=' . urlencode('valid_value'),
+            urlencode('valid_cookie').'='.urlencode('valid_value'),
             $cookieHeader,
             "'Set-Cookie' header should not contain the plain cookie 'value' when validation is enabled for a "
-            . 'valid (non-expired) cookie.',
+            .'valid (non-expired) cookie.',
         );
         self::assertStringContainsString(
-            '; Expires=' . gmdate('D, d-M-Y H:i:s T', $futureTime),
+            '; Expires='.gmdate('D, d-M-Y H:i:s T', $futureTime),
             $cookieHeader,
             "'Set-Cookie' header should contain the correct 'Expires' attribute for the future cookie.",
         );

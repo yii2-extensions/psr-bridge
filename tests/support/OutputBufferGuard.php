@@ -19,6 +19,7 @@ final class OutputBufferGuard
         if (\ob_get_level() === 0 || ++self::$attempts > self::MAX_ATTEMPTS) {
             throw new LogicException('Output-buffer cleanup exceeded the test fixture budget.');
         }
+
         return \ob_end_clean();
     }
 

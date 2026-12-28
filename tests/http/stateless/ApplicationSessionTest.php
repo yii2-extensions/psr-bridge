@@ -11,8 +11,8 @@ use yii\base\InvalidConfigException;
 use yii\helpers\Json;
 use yii\web\IdentityInterface;
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\SessionBootstrap;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
 use function array_key_exists;
@@ -78,7 +78,7 @@ final class ApplicationSessionTest extends TestCase
         SessionBootstrap::$id = '';
 
         // 256 characters from PHP's whole alphabet; the `files` handler cannot store such an `ID`, so it stays closed.
-        $sessionId = str_repeat('Az09,-', 42) . 'abcd';
+        $sessionId = str_repeat('Az09,-', 42).'abcd';
 
         $app = ApplicationFactory::stateless(
             [
@@ -164,7 +164,7 @@ final class ApplicationSessionTest extends TestCase
             "{$sessionName}=user-a-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'user-a-session', ensuring correct session "
-            . 'assignment.',
+            .'assignment.',
         );
 
         $captchaData1 = Json::decode($response->getBody()->getContents());
@@ -214,7 +214,7 @@ final class ApplicationSessionTest extends TestCase
             "{$sessionName}=user-b-session; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'user-b-session', ensuring correct session "
-            . 'assignment for second user.',
+            .'assignment for second user.',
         );
 
         $captchaData2 = Json::decode($response->getBody()->getContents());
@@ -612,7 +612,7 @@ final class ApplicationSessionTest extends TestCase
             "Expected Content-Type 'application/json; charset=UTF-8' for route 'site/setflash'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"status":"ok"}
             JSON,
             $response->getBody()->getContents(),
@@ -622,7 +622,7 @@ final class ApplicationSessionTest extends TestCase
             "{$sessionName}=flash-user-a; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'flash-user-a', ensuring correct session "
-            . 'assignment.',
+            .'assignment.',
         );
 
         // second user checks for flash messages
@@ -650,7 +650,7 @@ final class ApplicationSessionTest extends TestCase
             "{$sessionName}=flash-user-b; Path=/; HttpOnly",
             $response->getHeaderLine('Set-Cookie'),
             "Response Set-Cookie header should contain session 'ID' 'flash-user-b', ensuring correct session "
-            . 'assignment.',
+            .'assignment.',
         );
         self::assertIsArray(
             $flashData,
@@ -742,7 +742,7 @@ final class ApplicationSessionTest extends TestCase
                 "{$sessionName}={$sessionId}; Path=/; HttpOnly",
                 $response->getHeaderLine('Set-Cookie'),
                 "Response Set-Cookie header should contain session 'ID' '{$sessionId}' ensuring correct session "
-                . 'assignment in worker mode.',
+                .'assignment in worker mode.',
             );
 
             $sessions[] = $sessionId;
@@ -772,23 +772,23 @@ final class ApplicationSessionTest extends TestCase
                 "{$sessionName}={$sessionId}; Path=/; HttpOnly",
                 $response->getHeaderLine('Set-Cookie'),
                 "Response Set-Cookie header should contain session 'ID' '{$sessionId}', ensuring correct session "
-                . "assignment for session '{$sessionId}'.",
+                ."assignment for session '{$sessionId}'.",
             );
 
             $data = Json::decode($response->getBody()->getContents());
 
-            $expectedData = 'user-' . ($index + 1) . '-data';
+            $expectedData = 'user-'.($index + 1).'-data';
 
             self::assertIsArray(
                 $data,
                 "Response body should be an array after decoding JSON for session '{$sessionId}' in multiple "
-                . 'requests with different sessions.',
+                .'requests with different sessions.',
             );
             self::assertSame(
                 $expectedData,
                 $data['data'] ?? null,
                 "Session '{$sessionId}' should return its own data ('{$expectedData}') and not leak data between "
-                . 'sessions in multiple requests with different sessions.',
+                .'sessions in multiple requests with different sessions.',
             );
         }
     }
@@ -888,7 +888,7 @@ final class ApplicationSessionTest extends TestCase
     {
         $sessionName = $this->sessionName();
 
-        $sessionId = 'lazy-session-' . uniqid();
+        $sessionId = 'lazy-session-'.uniqid();
 
         $app = ApplicationFactory::stateless();
 
@@ -934,7 +934,7 @@ final class ApplicationSessionTest extends TestCase
             self::fail("Failed to retrieve session name using 'session_name()'.");
         }
 
-        $sessionId = 'test-session-' . uniqid();
+        $sessionId = 'test-session-'.uniqid();
 
         $_COOKIE = [$sessionName => $sessionId];
         $_SERVER = [
@@ -1120,14 +1120,14 @@ final class ApplicationSessionTest extends TestCase
             1,
             $cookie,
             "Response Set-Cookie header should contain exactly one '{$sessionName}' cookie when no session cookie "
-            . 'is sent.',
+            .'is sent.',
         );
         self::assertMatchesRegularExpression(
-            '/^' . preg_quote($sessionName, '/')
-            . '=[A-Za-z0-9,-]+; Path=\/; HttpOnly$/',
+            '/^'.preg_quote($sessionName, '/')
+            .'=[A-Za-z0-9,-]+; Path=\/; HttpOnly$/',
             $cookieLine,
             'Response Set-Cookie should match the expected format for a new session when no cookie is sent. '
-            . "Value received: '{$cookieLine}'.",
+            ."Value received: '{$cookieLine}'.",
         );
     }
 
@@ -1225,7 +1225,7 @@ final class ApplicationSessionTest extends TestCase
             'Only the regenerated session cookie must be emitted.',
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"status":"ok","username":"admin"}
             JSON,
             $response->getBody()->getContents(),
@@ -1258,7 +1258,7 @@ final class ApplicationSessionTest extends TestCase
             "Response Set-Cookie header should contain 'user2-session'.",
         );
         self::assertJsonStringEqualsJsonString(
-            <<<JSON
+            <<<'JSON'
             {"isGuest":true,"identity":null}
             JSON,
             $response->getBody()->getContents(),
@@ -1322,7 +1322,7 @@ final class ApplicationSessionTest extends TestCase
     {
         $hash = 0;
 
-        for ($position = strlen($code) - 1; $position >= 0; --$position) {
+        for ($position = strlen($code) - 1; $position >= 0; $position--) {
             $hash += ord($code[$position]) << $position;
         }
 
@@ -1333,7 +1333,7 @@ final class ApplicationSessionTest extends TestCase
      * Builds a `GET` request for the route, carrying cookies only in the PSR-7 request (`$_COOKIE` stays empty, as
      * under RoadRunner), so PHP's native session cookie handling cannot supply the session `ID`.
      *
-     * @param string $route Route to request.
+     * @param string               $route   Route to request.
      * @param array<string, mixed> $cookies Request cookies.
      *
      * @return ServerRequestInterface PSR-7 server request instance.
@@ -1352,8 +1352,8 @@ final class ApplicationSessionTest extends TestCase
     /**
      * Returns the session `ID` emitted in the `Set-Cookie` header, or an empty string when none is emitted.
      *
-     * @param ResponseInterface $response PSR-7 response to inspect.
-     * @param string $sessionName Session cookie name.
+     * @param ResponseInterface $response    PSR-7 response to inspect.
+     * @param string            $sessionName Session cookie name.
      *
      * @return string Session `ID` from the session cookie.
      */

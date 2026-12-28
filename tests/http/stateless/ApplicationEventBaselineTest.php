@@ -10,8 +10,8 @@ use ReflectionException;
 use yii\base\{Behavior, InvalidConfigException};
 use yii\caching\ArrayCache;
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{BehaviorComponent, CounterBehavior};
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for {@see Application} event handler state of the application and its persistent components between
@@ -52,7 +52,7 @@ final class ApplicationEventBaselineTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testBehaviorDeclaredByApplicationFromConfigHandlesEventInEveryRequest(): void
     {
@@ -62,7 +62,7 @@ final class ApplicationEventBaselineTest extends TestCase
             'config',
         );
 
-        $app = new class ($config) extends Application {
+        $app = new class($config) extends Application {
             /**
              * @return array<string, class-string>
              */

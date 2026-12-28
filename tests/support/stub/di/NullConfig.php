@@ -11,5 +11,7 @@ use yii\base\Configurable;
  */
 final class NullConfig implements Configurable
 {
-    public function __construct(public mixed $received = null) {}
+    public function __construct(public mixed $received = null)
+    {
+    }
 }

@@ -12,8 +12,8 @@ use yii2\extensions\psrbridge\creator\{FullPathUploadedFile, UploadedFileCreator
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\UploadedFile;
 use yii2\extensions\psrbridge\tests\provider\{FullPathProvider, UploadedFileProvider};
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{ComplexUploadedFileModel, UploadedFileModel};
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use function file_get_contents;
 use function is_file;
@@ -181,7 +181,7 @@ final class UploadedFileTest extends TestCase
     public function testFullPathReachesUploadedFileFromFileSpecification(
         array $files,
         string $name,
-        string|null $expected,
+        ?string $expected,
     ): void {
         $creator = new UploadedFileCreator(
             HelperFactory::createUploadedFileFactory(),

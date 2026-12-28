@@ -59,12 +59,13 @@ final class UploadedFileCreator
      * Creates a new instance of the {@see UploadedFileCreator} class.
      *
      * @param UploadedFileFactoryInterface $uploadedFileFactory Factory to create uploaded files.
-     * @param StreamFactoryInterface $streamFactory Factory to create streams.
+     * @param StreamFactoryInterface       $streamFactory       Factory to create streams.
      */
     public function __construct(
         private readonly UploadedFileFactoryInterface $uploadedFileFactory,
         private readonly StreamFactoryInterface $streamFactory,
-    ) {}
+    ) {
+    }
 
     /**
      * Creates an UploadedFileInterface instance from a file specification array.
@@ -104,7 +105,7 @@ final class UploadedFileCreator
      * @param FilesArray $files Uploaded file specifications or PSR-7 uploaded files.
      *
      * @throws InvalidArgumentException when specifications are invalid, nesting exceeds 10, or a successful upload
-     * cannot be opened.
+     *                                  cannot be opened.
      *
      * @return FilesArray Processed uploaded files, preserving nested file trees.
      */
@@ -126,13 +127,13 @@ final class UploadedFileCreator
      * when handling both single and multiple file uploads. For array values, it recurses into subtrees; for scalar
      * values, it creates a single uploaded file instance using {@see createSingleFileFromArrays}.
      *
-     * @param TmpName $tmpNames Array of temporary file names or nested arrays for uploaded files.
-     * @param TmpSize $sizes Array of file sizes or nested arrays matching the structure of $tmpNames.
-     * @param TmpError $errors Array of error codes or nested arrays matching the structure of $tmpNames.
-     * @param Name $names Array of file names or nested arrays matching the structure of $tmpNames.
-     * @param Type $types Array of file types or nested arrays matching the structure of $tmpNames.
+     * @param TmpName      $tmpNames  Array of temporary file names or nested arrays for uploaded files.
+     * @param TmpSize      $sizes     Array of file sizes or nested arrays matching the structure of $tmpNames.
+     * @param TmpError     $errors    Array of error codes or nested arrays matching the structure of $tmpNames.
+     * @param Name         $names     Array of file names or nested arrays matching the structure of $tmpNames.
+     * @param Type         $types     Array of file types or nested arrays matching the structure of $tmpNames.
      * @param array<mixed> $fullPaths Paths submitted by the browser, matching the structure of $tmpNames when present.
-     * @param int $depth Current recursion depth; values greater than 10 are rejected.
+     * @param int          $depth     Current recursion depth; values greater than 10 are rejected.
      *
      * @throws InvalidArgumentException if one or more arguments are invalid, of incorrect type or format.
      *
@@ -252,11 +253,11 @@ final class UploadedFileCreator
      * Validates that the provided temporary file name is a string and delegates the creation of the uploaded file
      * to the configured PSR-7 factories.
      *
-     * @param string $tmpName Temporary file name for the uploaded file.
-     * @param int $size Size of the uploaded file in bytes.
-     * @param int $error Error code associated with the file upload.
-     * @param string|null $name Optional original file name as provided by the client.
-     * @param string|null $type Optional media type of the uploaded file as provided by the client.
+     * @param string      $tmpName Temporary file name for the uploaded file.
+     * @param int         $size    Size of the uploaded file in bytes.
+     * @param int         $error   Error code associated with the file upload.
+     * @param string|null $name    Optional original file name as provided by the client.
+     * @param string|null $type    Optional media type of the uploaded file as provided by the client.
      *
      * @return UploadedFileInterface PSR-7 UploadedFileInterface instance created from the file specification.
      */
@@ -264,8 +265,8 @@ final class UploadedFileCreator
         string $tmpName,
         int $size,
         int $error,
-        string|null $name = null,
-        string|null $type = null,
+        ?string $name = null,
+        ?string $type = null,
     ): UploadedFileInterface {
         return $this->uploadedFileFactory->createUploadedFile(
             $this->createStreamForUpload($tmpName, $error),
@@ -284,7 +285,7 @@ final class UploadedFileCreator
      * safe empty stream instead of opening the reported temporary path.
      *
      * @param string $tmpName Temporary file name reported by PHP.
-     * @param int $error PHP upload error code.
+     * @param int    $error   PHP upload error code.
      *
      * @throws InvalidArgumentException if opening a successful upload temporary file fails.
      *
@@ -461,11 +462,11 @@ final class UploadedFileCreator
      * PHP sets the key since 8.1, with the relative path of each file of a directory upload; a specification built
      * elsewhere may not have it.
      *
-     * @param UploadedFileInterface $file Uploaded file created by the factory.
-     * @param mixed $fullPath Value of `full_path` for this file, or `null` when the specification has none.
+     * @param UploadedFileInterface $file     Uploaded file created by the factory.
+     * @param mixed                 $fullPath Value of `full_path` for this file, or `null` when the specification has none.
      *
      * @return UploadedFileInterface The file wrapped in {@see FullPathUploadedFile} when the path is a `string`,
-     * otherwise the file itself.
+     *                               otherwise the file itself.
      */
     private function withFullPath(UploadedFileInterface $file, mixed $fullPath): UploadedFileInterface
     {

@@ -19,7 +19,7 @@ final class ClassMetadataTest extends TestCase
 {
     /**
      * @param class-string $class
-     * @param list<mixed> $defaults
+     * @param list<mixed>  $defaults
      */
     #[DataProviderExternal(ClassMetadataProvider::class, 'classes')]
     public function testClassIsDescribed(

@@ -9,4 +9,6 @@ use yii\base\BaseObject;
 /**
  * Stub that cannot be instantiated and whose constructor takes only the configuration.
  */
-abstract class AbstractColor extends BaseObject {}
+abstract class AbstractColor extends BaseObject
+{
+}

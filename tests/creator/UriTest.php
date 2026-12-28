@@ -33,7 +33,7 @@ final class UriTest extends TestCase
     }
 
     /**
-     * @param Closure(Uri): Uri $change
+     * @param Closure(Uri): Uri               $change
      * @param Closure(Uri): (int|string|null) $read
      */
     #[DataProviderExternal(UriProvider::class, 'components')]

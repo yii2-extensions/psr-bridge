@@ -20,7 +20,7 @@ final class DbManagerStructureTest extends TestCase
     /**
      * Database and cache shared by every manager of a test.
      */
-    private RbacStorage|null $storage = null;
+    private ?RbacStorage $storage = null;
 
     /**
      * @throws Exception if the database cannot be changed.
@@ -118,7 +118,7 @@ final class DbManagerStructureTest extends TestCase
         $pdo->beginTransaction();
 
         $db->createCommand(
-            <<<SQL
+            <<<'SQL'
             SELECT COUNT(*) FROM auth_item
             SQL
         )->queryScalar();

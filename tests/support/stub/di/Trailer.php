@@ -9,5 +9,7 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 final class Trailer
 {
-    public function __construct(public HitchInterface $hitch) {}
+    public function __construct(public HitchInterface $hitch)
+    {
+    }
 }

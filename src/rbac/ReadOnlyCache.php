@@ -21,7 +21,9 @@ final class ReadOnlyCache implements CacheInterface
      *
      * @param CacheInterface $cache Cache to read from.
      */
-    public function __construct(private readonly CacheInterface $cache) {}
+    public function __construct(private readonly CacheInterface $cache)
+    {
+    }
 
     /**
      * Rejects new cache entries without changing the wrapped cache.
@@ -136,12 +138,16 @@ final class ReadOnlyCache implements CacheInterface
     /**
      * Ignores array-style writes without changing the wrapped cache.
      */
-    public function offsetSet(mixed $offset, mixed $value): void {}
+    public function offsetSet(mixed $offset, mixed $value): void
+    {
+    }
 
     /**
      * Ignores array-style deletion without changing the wrapped cache.
      */
-    public function offsetUnset(mixed $offset): void {}
+    public function offsetUnset(mixed $offset): void
+    {
+    }
 
     /**
      * Rejects storing the value without changing the wrapped cache.

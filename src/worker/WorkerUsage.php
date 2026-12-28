@@ -53,9 +53,9 @@ final class WorkerUsage
      * Returns the usage of the worker up to now.
      *
      * @return array{requests: int, startedAt: float, memoryBaseline: int, memoryPeak: int}|null Usage, or `null` before
-     * the first request.
+     *                                                                                           the first request.
      */
-    public function read(): array|null
+    public function read(): ?array
     {
         if ($this->requests === 0) {
             return null;

@@ -61,7 +61,7 @@ final class UriProvider
             ],
             'no port' => [
                 static fn(Uri $uri): Uri => $uri->withPort(null),
-                static fn(Uri $uri): int|null => $uri->getPort(),
+                static fn(Uri $uri): ?int => $uri->getPort(),
                 null,
             ],
             'path' => [
@@ -81,22 +81,22 @@ final class UriProvider
             ],
             'port' => [
                 static fn(Uri $uri): Uri => $uri->withPort(1),
-                static fn(Uri $uri): int|null => $uri->getPort(),
+                static fn(Uri $uri): ?int => $uri->getPort(),
                 1,
             ],
             'port of the scheme' => [
                 static fn(Uri $uri): Uri => $uri->withPort(80),
-                static fn(Uri $uri): int|null => $uri->getPort(),
+                static fn(Uri $uri): ?int => $uri->getPort(),
                 null,
             ],
             'port of the other scheme' => [
                 static fn(Uri $uri): Uri => $uri->withPort(443),
-                static fn(Uri $uri): int|null => $uri->getPort(),
+                static fn(Uri $uri): ?int => $uri->getPort(),
                 443,
             ],
             'highest port' => [
                 static fn(Uri $uri): Uri => $uri->withPort(65535),
-                static fn(Uri $uri): int|null => $uri->getPort(),
+                static fn(Uri $uri): ?int => $uri->getPort(),
                 65535,
             ],
             'query' => [

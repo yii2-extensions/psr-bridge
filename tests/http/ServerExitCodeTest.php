@@ -17,7 +17,7 @@ final class ServerExitCodeTest extends TestCase
 {
     /**
      * @param BackedEnum $exitCode ServerExitCode enum case under test.
-     * @param int $expected Expected integer value for the enum case.
+     * @param int        $expected Expected integer value for the enum case.
      */
     #[TestWith([ServerExitCode::OK, 0])]
     #[TestWith([ServerExitCode::REQUEST_LIMIT, 1])]

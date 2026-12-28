@@ -14,8 +14,8 @@ use yii2\extensions\psrbridge\emitter\SapiEmitter;
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\{Request, Response};
 use yii2\extensions\psrbridge\tests\provider\RangeProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function fclose;
 use function fopen;
@@ -161,7 +161,7 @@ final class RangeResponseTest extends TestCase
     #[DataProviderExternal(RangeProvider::class, 'preparedDownloads')]
     public function testEmitPreparedDownload(
         string $method,
-        string|null $range,
+        ?string $range,
         string $expected,
         int $status,
         string $contentRange,
@@ -343,7 +343,7 @@ final class RangeResponseTest extends TestCase
         $response->sendContentAsFile('0123456789abcdef', 'fixture.txt');
     }
 
-    private function adapt(Response $response, StreamFactoryInterface|null $factory = null): ResponseInterface
+    private function adapt(Response $response, ?StreamFactoryInterface $factory = null): ResponseInterface
     {
         return new ResponseAdapter(
             $response,
@@ -358,7 +358,7 @@ final class RangeResponseTest extends TestCase
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    private function attachRequest(string $method, string|null $range): void
+    private function attachRequest(string $method, ?string $range): void
     {
         ApplicationFactory::web();
 

@@ -15,7 +15,7 @@ final class PartController extends Controller
     /**
      * @phpstan-return array{color: mixed}
      */
-    public function actionIndex(Color|null $color): array
+    public function actionIndex(?Color $color): array
     {
         $this->response->format = Response::FORMAT_JSON;
 

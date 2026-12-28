@@ -11,8 +11,8 @@ use Yii;
 use yii\base\InvalidConfigException;
 use yii\di\{Container, NotInstantiableException};
 use yii2\extensions\psrbridge\http\Application;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ErrorHandlerWithContext;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function html_entity_decode;
 
@@ -24,7 +24,7 @@ use function html_entity_decode;
 final class ApplicationContainerTest extends TestCase
 {
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
     public function testErrorHandlerReceivesRequestScopedSingletonOfCurrentRequest(): void
@@ -152,7 +152,7 @@ final class ApplicationContainerTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
     public function testRequestScopedSingletonAcceptsNullAndClosureDefinitions(): void
@@ -196,7 +196,7 @@ final class ApplicationContainerTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
     public function testRequestScopedSingletonIsCreatedAgainForEachRequest(): void
@@ -240,7 +240,7 @@ final class ApplicationContainerTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
     public function testRequestScopedSingletonKeepsConstructorParametersFromConfig(): void
@@ -286,7 +286,7 @@ final class ApplicationContainerTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a service cannot be instantiated.
      */
     public function testRequestScopedSingletonResolvedDuringWorkerStartupIsNotReusedByRequests(): void

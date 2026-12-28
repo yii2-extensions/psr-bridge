@@ -11,7 +11,7 @@ namespace yii2\extensions\psrbridge\tests\support {
         /**
          * @var array{type: int, message: string, file: string, line: int}|null
          */
-        public static array|null $error = null;
+        public static ?array $error = null;
         /**
          * @var list<callable(): void>
          */
@@ -25,7 +25,7 @@ namespace yii\base {
     /**
      * @return array{type: int, message: string, file: string, line: int}|null
      */
-    function error_get_last(): array|null
+    function error_get_last(): ?array
     {
         return FatalErrorProbe::$error;
     }

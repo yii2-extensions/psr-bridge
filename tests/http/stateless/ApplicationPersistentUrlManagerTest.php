@@ -13,8 +13,8 @@ use yii\base\InvalidConfigException;
 use yii\web\UrlManager;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\PersistentUrlManagerProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\{UrlManagerSpy, UrlRuleBootstrap};
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 /**
  * Unit tests for the state {@see Application} restores on persistent URL managers between requests in stateless mode.
@@ -64,9 +64,9 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $config
+     * @param array<string, string>       $config
      * @param Closure(UrlManager): string $read
-     * @param Closure(UrlManager): void $change
+     * @param Closure(UrlManager): void   $change
      *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
@@ -199,7 +199,7 @@ final class ApplicationPersistentUrlManagerTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
+     * @throws ReflectionException    if the property does not exist or is inaccessible.
      */
     public function testRuleCacheHoldsRoutesOfCurrentRequestOnly(): void
     {

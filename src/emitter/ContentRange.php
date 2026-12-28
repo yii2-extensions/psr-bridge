@@ -20,17 +20,18 @@ final class ContentRange implements Stringable
     /**
      * Creates a new instance of the {@see ContentRange} class.
      *
-     * @param ContentRangeUnit $unit Unit of measurement (for example, {@see ContentRangeUnit::BYTES}).
-     * @param int $first First byte position in the range.
-     * @param int $last Last byte position in the range.
-     * @param int|string $length Total length of the resource ('*' for unknown length).
+     * @param ContentRangeUnit $unit   Unit of measurement (for example, {@see ContentRangeUnit::BYTES}).
+     * @param int              $first  First byte position in the range.
+     * @param int              $last   Last byte position in the range.
+     * @param int|string       $length Total length of the resource ('*' for unknown length).
      */
     public function __construct(
         public readonly ContentRangeUnit $unit,
         public readonly int $first,
         public readonly int $last,
         public readonly string|int $length,
-    ) {}
+    ) {
+    }
 
     /**
      * Converts the Content-Range to its string representation.
@@ -54,9 +55,9 @@ final class ContentRange implements Stringable
      * @param string $header Content-Range header value to parse.
      *
      * @return self|null ContentRange instance if parsing succeeds, `null` if the header is invalid or unsupported or
-     * the range is inconsistent.
+     *                   the range is inconsistent.
      */
-    public static function fromHeader(string $header): self|null
+    public static function fromHeader(string $header): ?self
     {
         $headerParts = preg_match(
             '/(?P<unit>\w+)\s+(?P<first>\d+)-(?P<last>\d+)\/(?P<length>\d+|\*)/',

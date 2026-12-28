@@ -20,7 +20,7 @@ final class ShutdownDispatchTest extends TestCase
     #[TestWith([false])]
     public function testDispatcherToleratesCollectionOfItsCurrentTarget(bool $errorHandler): void
     {
-        require_once __DIR__ . '/../support/ShutdownProbe.php';
+        require_once __DIR__.'/../support/ShutdownProbe.php';
 
         if ($errorHandler) {
             $current = new ErrorHandler();
@@ -51,18 +51,18 @@ final class ShutdownDispatchTest extends TestCase
 
     public function testErrorDispatcherIsRegisteredOnceAndDoesNotRetainOldHandlers(): void
     {
-        require_once __DIR__ . '/../support/ShutdownProbe.php';
+        require_once __DIR__.'/../support/ShutdownProbe.php';
 
         $references = [];
         $handler = null;
 
-        for ($i = 0; $i < 4; ++$i) {
+        for ($i = 0; $i < 4; $i++) {
             $handler = new class extends ErrorHandler {
                 public int $fatalCalls = 0;
 
                 public function handleFatalError(): void
                 {
-                    ++$this->fatalCalls;
+                    $this->fatalCalls++;
                 }
             };
             $handler->register();
@@ -94,18 +94,18 @@ final class ShutdownDispatchTest extends TestCase
 
     public function testSessionDispatcherIsRegisteredOnceAndClosesTheCurrentSubclass(): void
     {
-        require_once __DIR__ . '/../support/ShutdownProbe.php';
+        require_once __DIR__.'/../support/ShutdownProbe.php';
 
         $references = [];
         $session = null;
 
-        for ($i = 0; $i < 4; ++$i) {
+        for ($i = 0; $i < 4; $i++) {
             $session = new class extends Session {
                 public int $closed = 0;
 
                 public function close(): void
                 {
-                    ++$this->closed;
+                    $this->closed++;
                     parent::close();
                 }
             };

@@ -47,7 +47,7 @@ final class ApplicationConfigTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if inaccessible method invocation fails.
+     * @throws ReflectionException    if inaccessible method invocation fails.
      */
     public function testBuildReinitializationConfigKeepsDefinitionForUnloadedPersistentComponent(): void
     {
@@ -138,7 +138,7 @@ final class ApplicationConfigTest extends TestCase
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if inaccessible method invocation fails.
+     * @throws ReflectionException    if inaccessible method invocation fails.
      */
     public function testBuildReinitializationConfigSupportsWildcardPersistentComponents(): void
     {
@@ -239,7 +239,7 @@ final class ApplicationConfigTest extends TestCase
     }
 
     /**
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      */
     public function testContainerResolvesPsrFactoriesWithDefinitions(): void

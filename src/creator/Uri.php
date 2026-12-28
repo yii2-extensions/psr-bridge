@@ -73,7 +73,7 @@ final class Uri implements UriInterface
     /**
      * Port, even when it is the default one of the scheme.
      */
-    private int|null $port = null {
+    private ?int $port = null {
         set {
             if ($value !== null && ($value < 1 || $value > 65535)) {
                 throw new InvalidArgumentException(
@@ -208,8 +208,8 @@ final class Uri implements UriInterface
         $port = $this->getPort();
 
         return ($this->userInfo === '' ? '' : "{$this->userInfo}@")
-            . $this->host
-            . ($port === null ? '' : ":{$port}");
+            .$this->host
+            .($port === null ? '' : ":{$port}");
     }
 
     /**
@@ -235,7 +235,7 @@ final class Uri implements UriInterface
      */
     public function getPath(): string
     {
-        return str_starts_with($this->path, '//') ? '/' . ltrim($this->path, '/') : $this->path;
+        return str_starts_with($this->path, '//') ? '/'.ltrim($this->path, '/') : $this->path;
     }
 
     /**
@@ -243,7 +243,7 @@ final class Uri implements UriInterface
      *
      * @return int|null Port number.
      */
-    public function getPort(): int|null
+    public function getPort(): ?int
     {
         return $this->port === (self::DEFAULT_PORTS[$this->scheme] ?? null) ? null : $this->port;
     }
@@ -315,7 +315,7 @@ final class Uri implements UriInterface
      *
      * @return self Copy with the port.
      */
-    public function withPort(int|null $port): self
+    public function withPort(?int $port): self
     {
         $new = clone $this;
         $new->port = $port;
@@ -354,7 +354,7 @@ final class Uri implements UriInterface
     /**
      * Returns a copy with encoded user information; an empty user name removes it.
      */
-    public function withUserInfo(string $user, string|null $password = null): self
+    public function withUserInfo(string $user, ?string $password = null): self
     {
         $new = clone $this;
         $new->userInfo = self::normalizeUserInfo($user, $password);
@@ -365,7 +365,7 @@ final class Uri implements UriInterface
     /**
      * Percent-encodes what a component cannot hold.
      *
-     * @param string $value Component value.
+     * @param string           $value   Component value.
      * @param non-empty-string $pattern Pattern of the parts to encode.
      *
      * @return string Encoded value.
@@ -393,7 +393,7 @@ final class Uri implements UriInterface
     /**
      * Encodes the user name and the password; without a user name there is no user information.
      */
-    private static function normalizeUserInfo(string $user, string|null $password): string
+    private static function normalizeUserInfo(string $user, ?string $password): string
     {
         if ($user === '') {
             return '';
@@ -403,7 +403,7 @@ final class Uri implements UriInterface
 
         return $password === null
             ? $userInfo
-            : "{$userInfo}:" . self::encode($password, self::USER_INFO_PATTERN);
+            : "{$userInfo}:".self::encode($password, self::USER_INFO_PATTERN);
     }
 
     /**

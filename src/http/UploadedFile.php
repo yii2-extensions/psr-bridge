@@ -52,7 +52,7 @@ class UploadedFile extends \yii\web\UploadedFile
     /**
      * PSR-7 ServerRequestAdapter for bridging PSR-7 UploadedFileInterface.
      */
-    private static ServerRequestAdapter|null $psr7Adapter = null;
+    private static ?ServerRequestAdapter $psr7Adapter = null;
 
     /**
      * Returns the instance of the uploaded file associated with the specified model attribute.
@@ -61,14 +61,14 @@ class UploadedFile extends \yii\web\UploadedFile
      * such as '[1]file' for tabular uploads or 'file[1]' for file arrays. The method resolves the input name using
      * {@see Html::getInputName()} and delegates to {@see getInstanceByName()} for file lookup.
      *
-     * @param Model $model Data model.
+     * @param Model  $model     Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file', 'file[1]').
      *
      * @throws InvalidConfigException when no PSR request has been attached.
      *
      * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the attribute.
      */
-    public static function getInstance($model, $attribute): self|null
+    public static function getInstance($model, $attribute): ?self
     {
         $name = Html::getInputName($model, $attribute);
 
@@ -84,7 +84,7 @@ class UploadedFile extends \yii\web\UploadedFile
      *
      * @return static|null Instance of the uploaded file, or `null` if no file was uploaded for the name.
      */
-    public static function getInstanceByName($name): self|null
+    public static function getInstanceByName($name): ?self
     {
         $files = self::loadFiles();
 
@@ -99,7 +99,7 @@ class UploadedFile extends \yii\web\UploadedFile
      * {@see getInstancesByName()} for file lookup. Supports array-indexed attribute names for tabular file uploading,
      * such as '[1]file'.
      *
-     * @param Model $model Data model.
+     * @param Model  $model     Data model.
      * @param string $attribute Attribute name, which may contain array indexes (for example, '[1]file').
      *
      * @throws InvalidConfigException when no PSR request has been attached.
@@ -281,7 +281,7 @@ class UploadedFile extends \yii\web\UploadedFile
      * Converts PSR-7 UploadedFileInterface properties to the format expected by Yii UploadedFile, including proper
      * error code mapping and stream resource handling.
      *
-     * @param string $name Field name for the uploaded file(s).
+     * @param string                        $name Field name for the uploaded file(s).
      * @param mixed[]|UploadedFileInterface $file PSR-7 UploadedFileInterface or array of files.
      */
     private static function processPsr7File(string $name, UploadedFileInterface|array $file): void
@@ -290,7 +290,7 @@ class UploadedFile extends \yii\web\UploadedFile
             self::$_files[$name] = self::convertPsr7FileToLegacyFormat($file);
         } elseif (is_array($file)) {
             foreach ($file as $key => $nestedFile) {
-                $nestedName = $name . '[' . $key . ']';
+                $nestedName = $name.'['.$key.']';
 
                 if ($nestedFile instanceof UploadedFileInterface || is_array($nestedFile)) {
                     self::processPsr7File($nestedName, $nestedFile);

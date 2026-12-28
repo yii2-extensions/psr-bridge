@@ -14,8 +14,8 @@ use yii2\extensions\psrbridge\runtime\AbstractRuntime;
 final class ServerRuntime extends AbstractRuntime
 {
     /**
-     * @param Application<IdentityInterface> $app Application under test.
-     * @param bool $worker Whether the server keeps the application between requests.
+     * @param Application<IdentityInterface> $app    Application under test.
+     * @param bool                           $worker Whether the server keeps the application between requests.
      */
     public function __construct(Application $app, private readonly bool $worker = true)
     {
@@ -27,7 +27,7 @@ final class ServerRuntime extends AbstractRuntime
         return 'Server';
     }
 
-    public function getVersion(): string|null
+    public function getVersion(): ?string
     {
         return null;
     }

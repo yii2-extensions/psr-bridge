@@ -144,7 +144,7 @@ final class ServerParamsPsr7Test extends TestCase
 
     #[DataProviderExternal(ServerParamsPsr7Provider::class, 'remoteHostCases')]
     #[Group('remote-host')]
-    public function testReturnRemoteHostFromServerParamsCases(mixed $serverValue, string|null $expected): void
+    public function testReturnRemoteHostFromServerParamsCases(mixed $serverValue, ?string $expected): void
     {
         $request = new Request();
 
@@ -185,7 +185,7 @@ final class ServerParamsPsr7Test extends TestCase
             '10.0.0.1',
             $request->getRemoteIP(),
             "'getRemoteIP()' should return the 'REMOTE_ADDR' value from PSR-7 'serverParams', not from global "
-            . '$_SERVER.',
+            .'$_SERVER.',
         );
     }
 
@@ -206,7 +206,7 @@ final class ServerParamsPsr7Test extends TestCase
 
     #[DataProviderExternal(ServerParamsPsr7Provider::class, 'serverNameCases')]
     #[Group('server-name')]
-    public function testReturnServerNameFromServerParamsCases(mixed $serverValue, string|null $expected): void
+    public function testReturnServerNameFromServerParamsCases(mixed $serverValue, ?string $expected): void
     {
         $request = new Request();
 
@@ -303,7 +303,7 @@ final class ServerParamsPsr7Test extends TestCase
         self::assertNull(
             $serverParams['REQUEST_TIME'] ?? null,
             "Server parameter 'REQUEST_TIME' should be 'null' when explicitly set to 'null' in PSR-7 'serverParams', "
-            . 'even if present in global $_SERVER.',
+            .'even if present in global $_SERVER.',
         );
         self::assertSame(
             'new.example.com',
@@ -533,7 +533,7 @@ final class ServerParamsPsr7Test extends TestCase
             $result1,
             $result2,
             "Independent request instances should return different 'SERVER_PORT' when configured with different "
-            . 'values.',
+            .'values.',
         );
     }
 }

@@ -16,7 +16,7 @@ final class Garage
 
     public function __construct(
         public Car $car,
-        public Wheel|null $wheel = null,
+        public ?Wheel $wheel = null,
         public string $label = 'main',
         mixed ...$slots,
     ) {

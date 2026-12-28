@@ -21,7 +21,7 @@ class Response extends \yii\web\Response
     /**
      * PSR-7 ResponseAdapter for bridging PSR-7 ResponseInterface with Yii Response component.
      */
-    private ResponseAdapter|null $adapter = null;
+    private ?ResponseAdapter $adapter = null;
 
     /**
      * Queues the current session ID, including rotation followed by an explicit close.
@@ -125,8 +125,8 @@ class Response extends \yii\web\Response
      * `enableCookieValidation` and `cookieValidationKey` settings it holds at the time of the call, as
      * {@see \yii\web\Response::send()} does.
      *
-     * @throws InvalidConfigException if the configuration is invalid or incomplete, or when cookie validation is
-     * enabled without a key.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete, or when cookie validation is
+     *                                  enabled without a key.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      *
      * @return ResponseInterface PSR-7 ResponseInterface instance representing the current Yii Response.
@@ -157,7 +157,7 @@ class Response extends \yii\web\Response
      * The adapter is created on first access and cached for subsequent calls, ensuring a single instance per Response
      * object.
      *
-     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     * @throws InvalidConfigException   if the configuration is invalid or incomplete.
      * @throws NotInstantiableException if a class or service can't be instantiated.
      *
      * @return ResponseAdapter PSR-7 ResponseAdapter instance for the current Response.

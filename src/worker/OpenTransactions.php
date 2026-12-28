@@ -24,7 +24,7 @@ final class OpenTransactions
      * Rolls back every transaction left open on the connection, and logs an error when there was one.
      *
      * @param Connection $connection Persistent connection to check.
-     * @param int|string $id Component ID of the connection, named in the log message.
+     * @param int|string $id         Component ID of the connection, named in the log message.
      */
     public static function rollBack(Connection $connection, int|string $id): void
     {

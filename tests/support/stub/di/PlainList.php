@@ -14,5 +14,7 @@ final class PlainList
     /**
      * @param array<mixed> $items
      */
-    public function __construct(public array $items = []) {}
+    public function __construct(public array $items = [])
+    {
+    }
 }

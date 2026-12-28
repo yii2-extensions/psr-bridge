@@ -142,7 +142,7 @@ final class ApplicationResetterTest extends TestCase
     }
 
     /**
-     * @throws Exception if a database statement fails.
+     * @throws Exception              if a database statement fails.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[TestWith([true])]
@@ -171,7 +171,7 @@ final class ApplicationResetterTest extends TestCase
         $db = $app->db;
 
         $db->createCommand(
-            <<<SQL
+            <<<'SQL'
             CREATE TABLE visit (name TEXT)
             SQL,
         )->execute();

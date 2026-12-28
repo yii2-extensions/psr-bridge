@@ -44,11 +44,11 @@ final class SapiEmitter
      * after-send lifecycle processing remains the caller's responsibility.
      *
      * @param ResponseInterface $response Response to emit.
-     * @param bool $body Whether to emit the body when allowed by status code.
+     * @param bool              $body     Whether to emit the body when allowed by status code.
      *
      * @throws HeadersAlreadySentException when PHP has already sent headers.
-     * @throws OutputAlreadySentException when the current output buffer contains bytes.
-     * @throws \RuntimeException when reading or positioning the body stream fails.
+     * @throws OutputAlreadySentException  when the current output buffer contains bytes.
+     * @throws \RuntimeException           when reading or positioning the body stream fails.
      */
     public function emit(ResponseInterface $response, bool $body = true): void
     {
@@ -101,7 +101,7 @@ final class SapiEmitter
                     static fn(string $value) => header("$name: $value", false),
                     $values,
                 ),
-                default => header("$name: " . implode(', ', $values)),
+                default => header("$name: ".implode(', ', $values)),
             };
         }
     }
@@ -136,7 +136,7 @@ final class SapiEmitter
      * emit the response.
      *
      * @throws HeadersAlreadySentException if HTTP headers have already been sent to the client.
-     * @throws OutputAlreadySentException if response output has already been emitted.
+     * @throws OutputAlreadySentException  if response output has already been emitted.
      *
      * @codeCoverageIgnore
      */

@@ -57,10 +57,12 @@ final class ErrorLifecycleTest extends TestCase
 
     public function testConfiguredReserveIsReleasedBeforeExceptionRendering(): void
     {
-        $handler = new class (['memoryReserveSize' => 2097152]) extends ErrorHandler {
+        $handler = new class(['memoryReserveSize' => 2097152]) extends ErrorHandler {
             public int $usageWhileRendering = 0;
 
-            public function logException($exception): void {}
+            public function logException($exception): void
+            {
+            }
 
             protected function renderException($exception): Response
             {
@@ -136,16 +138,19 @@ final class ErrorLifecycleTest extends TestCase
 
     public function testFatalProcessingDispatchesTheInheritedShutdownEvent(): void
     {
-        require_once __DIR__ . '/../support/FatalErrorProbe.php';
+        require_once __DIR__.'/../support/FatalErrorProbe.php';
 
         $handler = new class extends ErrorHandler {
-            public Throwable|null $rendered = null;
+            public ?Throwable $rendered = null;
 
-            public function logException($exception): void {}
+            public function logException($exception): void
+            {
+            }
 
             protected function renderException($exception): Response
             {
                 $this->rendered = $exception;
+
                 return new Response(['charset' => 'UTF-8']);
             }
         };
@@ -157,7 +162,7 @@ final class ErrorLifecycleTest extends TestCase
         $handler->on(
             ErrorHandler::EVENT_SHUTDOWN,
             static function () use (&$calls): void {
-                ++$calls;
+                $calls++;
             },
         );
 
@@ -198,7 +203,7 @@ final class ErrorLifecycleTest extends TestCase
 
     public function testNonCliFatalProcessingRestoresItsRegistrationDirectory(): void
     {
-        require_once __DIR__ . '/../support/NonCliSapi.php';
+        require_once __DIR__.'/../support/NonCliSapi.php';
 
         \yii2\extensions\psrbridge\tests\support\NonCliSapi::configure('yii2\\extensions\\psrbridge\\http');
 
@@ -264,11 +269,12 @@ final class ErrorLifecycleTest extends TestCase
 
         $display = ini_get('display_errors');
         $handler = new class extends ErrorHandler {
-            public Throwable|null $seen = null;
+            public ?Throwable $seen = null;
 
             public function handleException($exception): Response
             {
                 $this->seen = $exception;
+
                 return new Response(['charset' => 'UTF-8']);
             }
         };

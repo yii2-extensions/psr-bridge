@@ -51,7 +51,7 @@ final class YiiInternals
      * Reads what an application registered in a container, which has getters for the definitions only.
      *
      * @return array{array<string, mixed>, array<string, array<mixed>>, array<string, object|null>, bool} Definitions,
-     * constructor arguments and singletons indexed by entry ID, then whether references inside arrays are resolved.
+     *                                                                                                    constructor arguments and singletons indexed by entry ID, then whether references inside arrays are resolved.
      */
     public static function containerState(Container $container): array
     {
@@ -114,9 +114,9 @@ final class YiiInternals
      *
      * The behaviors are dropped without running their `detach()`; Yii attaches the declared ones again on first use.
      *
-     * @param WeakMap<Component, array{array<mixed>, array<mixed>}> $tables Handlers by event name and by wildcard
-     * pattern, indexed by component.
-     * @param Component $application Application, which starts every request without behaviors.
+     * @param WeakMap<Component, array{array<mixed>, array<mixed>}> $tables      Handlers by event name and by wildcard
+     *                                                                           pattern, indexed by component.
+     * @param Component                                             $application Application, which starts every request without behaviors.
      */
     public static function restoreEvents(WeakMap $tables, Component $application): void
     {
@@ -160,7 +160,7 @@ final class YiiInternals
      * Returns the reflection of a property, built once per worker: the same ones are used for every request.
      *
      * @param class-string $class Class that declares the property.
-     * @param string $name Property name.
+     * @param string       $name  Property name.
      */
     private static function property(string $class, string $name): ReflectionProperty
     {

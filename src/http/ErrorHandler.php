@@ -43,7 +43,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
      * When set, this Response instance will be used as a base for error responses, preserving configured format,
      * formatters, and other settings.
      */
-    private Response|null $response = null;
+    private ?Response $response = null;
     /**
      * Memory reserve for handling errors, shared by every registration of the same size so that it is allocated
      * once per worker instead of once per request.
@@ -69,7 +69,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
     {
         $minLevel = YII_ENV_TEST ? 1 : 0;
 
-        for ($level = ob_get_level(); $level > $minLevel; --$level) {
+        for ($level = ob_get_level(); $level > $minLevel; $level--) {
             if (@ob_end_clean() === false) {
                 ob_clean();
             }
@@ -225,7 +225,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
      * Produces a {@see Response} object with a generic error message and, in debug mode, includes detailed exception
      * information and a sanitized snapshot of server variables, excluding sensitive keys.
      *
-     * @param Throwable $exception Exception thrown during error handling.
+     * @param Throwable $exception         Exception thrown during error handling.
      * @param Throwable $previousException Original exception that triggered error handling.
      *
      * @return Response Object containing the fallback error message and debug output if enabled.
@@ -276,7 +276,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
      *
      * @param Throwable $exception Exception to render and convert to a {@see Response} object.
      *
-     * @throws Exception if an error occurs during error action execution.
+     * @throws Exception             if an error occurs during error action execution.
      * @throws InvalidRouteException if the error action route is invalid or cannot be resolved.
      *
      * @return Response Object containing the rendered exception output.
@@ -300,7 +300,7 @@ class ErrorHandler extends \yii\web\ErrorHandler
             }
         } elseif ($response->format === Response::FORMAT_HTML) {
             if ($this->shouldRenderSimpleHtml()) {
-                $response->data = '<pre>' . $this->htmlEncode(self::convertExceptionToString($exception)) . '</pre>';
+                $response->data = '<pre>'.$this->htmlEncode(self::convertExceptionToString($exception)).'</pre>';
             } else {
                 if (YII_DEBUG) {
                     ini_set('display_errors', '1');

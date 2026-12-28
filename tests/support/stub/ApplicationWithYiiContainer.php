@@ -11,6 +11,7 @@ use yii2\extensions\psrbridge\http\Application;
  * Application stub that keeps Yii's container by default.
  *
  * @template TUserIdentity of IdentityInterface
+ *
  * @extends Application<TUserIdentity>
  */
 final class ApplicationWithYiiContainer extends Application

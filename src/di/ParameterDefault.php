@@ -16,12 +16,13 @@ final class ParameterDefault
      * Stores the parameter and optional class to resolve before evaluating its default.
      *
      * @param ReflectionParameter $parameter Parameter that declares the default value.
-     * @param string|null $class Class the container is asked for before the default applies, if any.
+     * @param string|null         $class     Class the container is asked for before the default applies, if any.
      */
     public function __construct(
         private readonly ReflectionParameter $parameter,
-        private readonly string|null $class = null,
-    ) {}
+        private readonly ?string $class = null,
+    ) {
+    }
 
     /**
      * Returns the object the container has for the class, or a new evaluation of the default value.

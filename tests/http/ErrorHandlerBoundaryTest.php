@@ -119,7 +119,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
         define('yii2\\extensions\\psrbridge\\http\\YII_DEBUG', $debug);
         ini_set('display_errors', '0');
 
-        $handler = new class (['discardExistingOutput' => false]) extends ErrorHandler {
+        $handler = new class(['discardExistingOutput' => false]) extends ErrorHandler {
             public string|false $displayErrorsDuringRender = false;
             /**
              * @var array<mixed> Parameters passed to the selected error view.
@@ -224,7 +224,7 @@ final class ErrorHandlerBoundaryTest extends TestCase
     ): void {
         $namespace = 'yii2\\extensions\\psrbridge\\http';
 
-        define($namespace . '\\YII_ENV_TEST', $testEnvironment);
+        define($namespace.'\\YII_ENV_TEST', $testEnvironment);
 
         MockerState::addCondition(
             $namespace,

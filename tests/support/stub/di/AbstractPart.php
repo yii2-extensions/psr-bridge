@@ -9,5 +9,7 @@ namespace yii2\extensions\psrbridge\tests\support\stub\di;
  */
 abstract class AbstractPart
 {
-    public function __construct(public EngineInterface $engine) {}
+    public function __construct(public EngineInterface $engine)
+    {
+    }
 }

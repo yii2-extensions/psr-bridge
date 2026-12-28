@@ -39,7 +39,7 @@ final class RbacStorage
     /**
      * @param string $path Path of an empty file, which becomes the database.
      *
-     * @throws Exception if the database cannot be prepared.
+     * @throws Exception              if the database cannot be prepared.
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     public function __construct(string $path)
@@ -54,7 +54,7 @@ final class RbacStorage
         $db = $this->connect();
 
         $schema = (string) file_get_contents(
-            __DIR__ . '/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql',
+            __DIR__.'/../../vendor/yiisoft/yii2/rbac/migrations/schema-sqlite.sql',
         );
         $statements = array_filter(
             array_map('trim', explode(';', (string) preg_replace('~/\*.*?\*/~s', '', $schema))),
@@ -110,13 +110,13 @@ final class RbacStorage
      * @template T of DbManager
      *
      * @param class-string<T> $class Manager class.
-     * @param Connection|null $db Connection to use instead of a new one.
+     * @param Connection|null $db    Connection to use instead of a new one.
      *
      * @throws Exception if the connection cannot be opened.
      *
      * @return T Manager that shares the data.
      */
-    public function manager(string $class, Connection|null $db = null): DbManager
+    public function manager(string $class, ?Connection $db = null): DbManager
     {
         return new $class(['db' => $db ?? $this->connect(), 'cache' => $this->cache]);
     }

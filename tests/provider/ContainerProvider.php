@@ -126,7 +126,7 @@ final class ContainerProvider
             'abstract class whose dependency is missing' => [
                 AbstractPart::class,
                 null,
-                'Can not instantiate ' . EngineInterface::class . '.',
+                'Can not instantiate '.EngineInterface::class.'.',
             ],
             'alias of a missing class' => [
                 'alias',
@@ -136,12 +136,12 @@ final class ContainerProvider
             'alias of an interface' => [
                 'alias',
                 EngineInterface::class,
-                'Can not instantiate ' . EngineInterface::class . '.',
+                'Can not instantiate '.EngineInterface::class.'.',
             ],
             'class whose dependency is missing' => [
                 Trailer::class,
                 null,
-                'Can not instantiate ' . HitchInterface::class . '.',
+                'Can not instantiate '.HitchInterface::class.'.',
             ],
             'factory that asks for a missing class' => [
                 'factory',
@@ -250,23 +250,23 @@ final class ContainerProvider
         return [
             'abstract class' => [
                 AbstractColor::class,
-                'Can not instantiate ' . AbstractColor::class . '.',
+                'Can not instantiate '.AbstractColor::class.'.',
             ],
             'class with a private constructor' => [
                 HiddenPart::class,
-                'Can not instantiate ' . HiddenPart::class . '.',
+                'Can not instantiate '.HiddenPart::class.'.',
             ],
             'enum' => [
                 Level::class,
-                'Can not instantiate ' . Level::class . '.',
+                'Can not instantiate '.Level::class.'.',
             ],
             'interface' => [
                 HitchInterface::class,
-                'Can not instantiate ' . HitchInterface::class . '.',
+                'Can not instantiate '.HitchInterface::class.'.',
             ],
             'interface with a leading backslash' => [
-                '\\' . HitchInterface::class,
-                'Can not instantiate ' . HitchInterface::class . '.',
+                '\\'.HitchInterface::class,
+                'Can not instantiate '.HitchInterface::class.'.',
             ],
             'name of nothing' => [
                 'missing',
@@ -295,7 +295,9 @@ final class ContainerProvider
                         get => 1;
                     }
 
-                    public function __construct() {}
+                    public function __construct()
+                    {
+                    }
                 }::class,
             ],
         ];

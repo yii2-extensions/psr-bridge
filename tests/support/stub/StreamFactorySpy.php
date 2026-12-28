@@ -20,7 +20,9 @@ final class StreamFactorySpy implements StreamFactoryInterface
     public bool $createdFromResource = false;
     public bool $createdFromString = false;
 
-    public function __construct(private readonly StreamFactoryInterface $streamFactory) {}
+    public function __construct(private readonly StreamFactoryInterface $streamFactory)
+    {
+    }
 
     public function createStream(string $content = ''): StreamInterface
     {

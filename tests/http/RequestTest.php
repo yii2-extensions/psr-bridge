@@ -13,8 +13,8 @@ use yii\web\{BadRequestHttpException, JsonParser, NotFoundHttpException};
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\{Request, UploadedFile};
 use yii2\extensions\psrbridge\tests\provider\RequestProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\UrlManagerSpy;
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 
 use function array_filter;
 use function str_starts_with;
@@ -165,7 +165,7 @@ final class RequestTest extends TestCase
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for safe HTTP methods ('GET', 'HEAD', 'OPTIONS') even if no token "
-                . 'is provided.',
+                .'is provided.',
             );
         }
 
@@ -182,7 +182,7 @@ final class RequestTest extends TestCase
             self::assertFalse(
                 $request->validateCsrfToken(),
                 "CSRF token validation should fail for unsafe HTTP methods ('POST', 'PUT', 'DELETE') if no token is "
-                . 'provided.',
+                .'provided.',
             );
             self::assertNotNull(
                 $token,
@@ -194,7 +194,7 @@ final class RequestTest extends TestCase
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for unsafe HTTP methods ('POST', 'PUT', 'DELETE') if a valid "
-                . 'token is provided in the header.',
+                .'token is provided in the header.',
             );
         }
 
@@ -223,7 +223,7 @@ final class RequestTest extends TestCase
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for safe HTTP methods ('GET', 'HEAD', 'OPTIONS') even if no token "
-                . "is provided in 'POST' params.",
+                ."is provided in 'POST' params.",
             );
         }
 
@@ -240,7 +240,7 @@ final class RequestTest extends TestCase
             self::assertFalse(
                 $request->validateCsrfToken(),
                 "CSRF token validation should fail for unsafe HTTP methods ('POST', 'PUT', 'DELETE') if no token is "
-                . "provided in 'POST' params.",
+                ."provided in 'POST' params.",
             );
 
             $request->setBodyParams([$request->csrfParam => $token]);
@@ -248,7 +248,7 @@ final class RequestTest extends TestCase
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for unsafe HTTP methods ('POST', 'PUT', 'DELETE') if a valid "
-                . "token is provided in 'POST' params.",
+                ."token is provided in 'POST' params.",
             );
         }
 
@@ -275,7 +275,7 @@ final class RequestTest extends TestCase
             'CSRF token validation should pass for any value if CSRF validation is disabled.',
         );
         self::assertTrue(
-            $request->validateCsrfToken($token . 'a'),
+            $request->validateCsrfToken($token.'a'),
             'CSRF token validation should pass for any value if CSRF validation is disabled.',
         );
         self::assertTrue(
@@ -465,7 +465,7 @@ final class RequestTest extends TestCase
             self::assertTrue(
                 $request->validateCsrfToken(),
                 "CSRF token validation should pass for safe HTTP methods ('GET', 'HEAD') regardless of custom header "
-                . 'presence.',
+                .'presence.',
             );
         }
 
@@ -640,6 +640,7 @@ final class RequestTest extends TestCase
 
     /**
      * @param array<string, mixed> $expected
+     *
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(RequestProvider::class, 'getBodyParams')]
@@ -672,7 +673,7 @@ final class RequestTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $server
+     * @param array<string, mixed>            $server
      * @param array{string|null, string|null} $expected
      */
     #[DataProviderExternal(RequestProvider::class, 'getHostInfo')]
@@ -1299,7 +1300,7 @@ final class RequestTest extends TestCase
 
         $request->setPsr7Request(HelperFactory::createRequestFromGlobals());
 
-        $request->getHeaders()->set('Authorization', 'Basic ' . base64_encode('less-priority:than-PHP_AUTH_*'));
+        $request->getHeaders()->set('Authorization', 'Basic '.base64_encode('less-priority:than-PHP_AUTH_*'));
 
         self::assertSame(
             [$user, $pw],
@@ -1358,7 +1359,7 @@ final class RequestTest extends TestCase
             HelperFactory::createRequest(
                 'GET',
                 '/auth',
-                ['Authorization' => 'Basic ' . base64_encode('current-user:current-password')],
+                ['Authorization' => 'Basic '.base64_encode('current-user:current-password')],
             ),
         );
 
@@ -1393,7 +1394,7 @@ final class RequestTest extends TestCase
             HelperFactory::createRequest(
                 'GET',
                 '/auth',
-                ['Authorization' => 'Basic ' . base64_encode('current-user:')],
+                ['Authorization' => 'Basic '.base64_encode('current-user:')],
             ),
         );
 
@@ -2014,13 +2015,13 @@ final class RequestTest extends TestCase
 
     /**
      * @param array<string>|null $ipHeaders
-     * @param array<string> $trustedHosts
+     * @param array<string>      $trustedHosts
      */
     #[DataProviderExternal(RequestProvider::class, 'trustedHostAndInjectedXForwardedFor')]
     public function testTrustedHostAndInjectedXForwardedFor(
         string $remoteAddress,
         string $xForwardedFor,
-        array|null $ipHeaders,
+        ?array $ipHeaders,
         array $trustedHosts,
         string $expectedUserIp,
     ): void {
@@ -2042,7 +2043,7 @@ final class RequestTest extends TestCase
             $expectedUserIp,
             $request->getUserIP(),
             "Should return the expected user 'IP', considering trusted hosts and the 'X-Forwarded-For' header "
-            . 'with possible injection attempts.',
+            .'with possible injection attempts.',
         );
     }
 
@@ -2053,8 +2054,8 @@ final class RequestTest extends TestCase
     public function testTrustedHostAndXForwardedPort(
         string $remoteAddress,
         int $requestPort,
-        int|null $xForwardedPort,
-        array|null $trustedHosts,
+        ?int $xForwardedPort,
+        ?array $trustedHosts,
         int $expectedPort,
     ): void {
         $_SERVER['REMOTE_ADDR'] = $remoteAddress;
@@ -2075,7 +2076,7 @@ final class RequestTest extends TestCase
             $expectedPort,
             $request->getServerPort(),
             "Should return the expected 'PORT', considering trusted hosts and the 'X-Forwarded-Port' header "
-            . 'when present.',
+            .'when present.',
         );
     }
 }

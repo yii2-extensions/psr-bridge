@@ -81,7 +81,7 @@ final class WorkerRegressionTest extends TestCase
      */
     private function runScenario(string $scenario, int $expectedExit = 0): array
     {
-        $directory = sys_get_temp_dir() . '/bridge-regression-' . uniqid();
+        $directory = sys_get_temp_dir().'/bridge-regression-'.uniqid();
 
         if ($scenario !== 'fatal-shutdown') {
             mkdir($directory, 0o700, true);
@@ -93,7 +93,7 @@ final class WorkerRegressionTest extends TestCase
                 ],
             );
 
-            require_once __DIR__ . '/../support/WorkerScenarios.php';
+            require_once __DIR__.'/../support/WorkerScenarios.php';
 
             try {
                 return run($scenario);
@@ -106,7 +106,7 @@ final class WorkerRegressionTest extends TestCase
                     Yii::$app->session->close();
                 }
 
-                $files = glob($directory . '/*');
+                $files = glob($directory.'/*');
 
                 self::assertIsArray(
                     $files,
@@ -131,7 +131,7 @@ final class WorkerRegressionTest extends TestCase
                 'session.use_cookies=0',
                 '-d',
                 "auto_prepend_file={$bootstrap}",
-                __DIR__ . '/../support/worker-regressions.php',
+                __DIR__.'/../support/worker-regressions.php',
                 $scenario,
                 $directory,
             ],
@@ -185,9 +185,9 @@ final class WorkerRegressionTest extends TestCase
                     );
 
                     if ($stream === $stdoutPipe) {
-                        $stdout = substr($stdout . $chunk, 0, 131072);
+                        $stdout = substr($stdout.$chunk, 0, 131072);
                     } else {
-                        $stderr = substr($stderr . $chunk, 0, 131072);
+                        $stderr = substr($stderr.$chunk, 0, 131072);
                     }
                 }
 
@@ -230,7 +230,7 @@ final class WorkerRegressionTest extends TestCase
 
             return $result;
         } finally {
-            $files = glob($directory . '/*');
+            $files = glob($directory.'/*');
 
             foreach ($files === false ? [] : $files as $file) {
                 unlink($file);

@@ -9,8 +9,8 @@ use Psr\Http\Message\UploadedFileInterface;
 use yii\base\InvalidArgumentException;
 use yii2\extensions\psrbridge\creator\UploadedFileCreator;
 use yii2\extensions\psrbridge\exception\Message;
-use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\StreamFactorySpy;
+use yii2\extensions\psrbridge\tests\support\{HelperFactory, TestCase};
 
 use const UPLOAD_ERR_NO_FILE;
 use const UPLOAD_ERR_OK;
@@ -989,7 +989,7 @@ final class UploadedFileCreatorTest extends TestCase
 
     public function testThrowExceptionWhenTmpFileDoesNotExist(): void
     {
-        $nonExistentPath = '/tmp/non_existent_file_' . uniqid();
+        $nonExistentPath = '/tmp/non_existent_file_'.uniqid();
 
         $fileSpec = [
             'tmp_name' => $nonExistentPath,
@@ -1180,7 +1180,7 @@ final class UploadedFileCreatorTest extends TestCase
      * Create deeply nested file structures for testing recursion limits.
      *
      * @param string $tmpPath Path to temporary file.
-     * @param int $depth Desired nesting depth.
+     * @param int    $depth   Desired nesting depth.
      *
      * @return array<array<mixed>|UploadedFileInterface> Nested file structure.
      */
@@ -1195,7 +1195,7 @@ final class UploadedFileCreatorTest extends TestCase
      * Create a single deeply nested file specification.
      *
      * @param string $tmpPath Path to temporary file.
-     * @param int $depth Desired nesting depth.
+     * @param int    $depth   Desired nesting depth.
      *
      * @return array<string, array<string, mixed>|int|string> File specification nested `$depth` levels under each key.
      */
@@ -1227,8 +1227,8 @@ final class UploadedFileCreatorTest extends TestCase
     /**
      * Navigate to the deepest file in a nested structure.
      *
-     * @param array<array<mixed>|UploadedFileInterface> $result Processed file structure with a 'deep' key.
-     * @param int $expectedDepth Expected depth to navigate.
+     * @param array<array<mixed>|UploadedFileInterface> $result        Processed file structure with a 'deep' key.
+     * @param int                                       $expectedDepth Expected depth to navigate.
      *
      * @return mixed Deepest file found.
      */

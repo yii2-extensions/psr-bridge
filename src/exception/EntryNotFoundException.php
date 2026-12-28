@@ -16,11 +16,11 @@ final class EntryNotFoundException extends NotInstantiableException implements N
     /**
      * Reports an unresolved container entry and preserves the underlying error, if any.
      *
-     * @param string $id Requested entry ID.
-     * @param string $message Reason the ID cannot be resolved.
+     * @param string         $id       Requested entry ID.
+     * @param string         $message  Reason the ID cannot be resolved.
      * @param Throwable|null $previous Error raised while looking for the class.
      */
-    public function __construct(public readonly string $id, string $message, Throwable|null $previous = null)
+    public function __construct(public readonly string $id, string $message, ?Throwable $previous = null)
     {
         parent::__construct($id, $message, 0, $previous);
     }

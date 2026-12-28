@@ -51,21 +51,21 @@ final class MockerFunctions
     /**
      * Memory usage reported to the code under test, or `null` to report the real one.
      */
-    private static int|null $memoryUsage = null;
+    private static ?int $memoryUsage = null;
 
     /**
      * Holds a mocked microtime value for testing purposes.
      *
      * If set, this value will be returned instead of the actual microtime.
      */
-    private static float|null $mockedMicrotime = null;
+    private static ?float $mockedMicrotime = null;
 
     /**
      * Holds a mocked time value for testing purposes.
      *
      * If set, this value will be returned instead of the actual time.
      */
-    private static int|null $mockedTime = null;
+    private static ?int $mockedTime = null;
 
     /**
      * Tracks the HTTP response code.
@@ -113,7 +113,7 @@ final class MockerFunctions
         return array_key_exists(strtolower($header), self::$headers);
     }
 
-    public static function header(string $string, bool $replace = true, int|null $http_response_code = 0): void
+    public static function header(string $string, bool $replace = true, ?int $http_response_code = 0): void
     {
         if (str_starts_with($string, 'HTTP/') === false) {
             $header = strtolower(explode(':', $string, 2)[0]);
@@ -130,7 +130,7 @@ final class MockerFunctions
         }
     }
 
-    public static function header_remove(string|null $header = null): void
+    public static function header_remove(?string $header = null): void
     {
         if ($header === null) {
             self::$headers = [];
@@ -163,7 +163,7 @@ final class MockerFunctions
         return self::$headersSent;
     }
 
-    public static function http_response_code(int|null $response_code = 0): int
+    public static function http_response_code(?int $response_code = 0): int
     {
         if ($response_code > 0) {
             self::$responseCode = $response_code;
@@ -218,7 +218,7 @@ final class MockerFunctions
     /**
      * Sets the memory usage reported to the code under test; `null` reports the real one again.
      */
-    public static function setMemoryUsage(int|null $bytes): void
+    public static function setMemoryUsage(?int $bytes): void
     {
         self::$memoryUsage = $bytes;
     }
