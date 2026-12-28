@@ -352,17 +352,15 @@ final class Uri implements UriInterface
      */
     private static function encode(string $value, string $pattern, string $plain): string
     {
-        // most components have nothing to encode, so one check spares the expression.
-        if (ltrim($value, $plain) === '') {
-            return $value;
-        }
-
-        // `null` would mean a pattern error, which these patterns cannot raise.
-        return preg_replace_callback(
-            $pattern,
-            static fn(array $matches): string => rawurlencode(implode('', $matches)),
-            $value,
-        ) ?? '';
+        // most components have nothing to encode, so one check spares the expression; `null` would mean a pattern
+        // error, which these patterns cannot raise.
+        return ltrim($value, $plain) === ''
+            ? $value
+            : preg_replace_callback(
+                $pattern,
+                static fn(array $matches): string => rawurlencode(implode('', $matches)),
+                $value,
+            ) ?? '';
     }
 
     /**
