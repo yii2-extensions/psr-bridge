@@ -54,7 +54,7 @@ final class ContainerPsrTest extends TestCase
     public function testThrowEntryNotFoundExceptionForUnknownId(string $id, string $message): void
     {
         try {
-            (new Container())->get($id);
+            new Container()->get($id);
 
             self::fail(
                 'Unknown ID must be rejected.',
@@ -81,7 +81,7 @@ final class ContainerPsrTest extends TestCase
     public function testThrowEntryNotFoundExceptionWithReflectionErrorForMissingClass(): void
     {
         try {
-            (new Container())->get('missing');
+            new Container()->get('missing');
 
             self::fail(
                 'Missing class must be rejected.',
@@ -145,7 +145,7 @@ final class ContainerPsrTest extends TestCase
     public function testThrowInvalidEntryExceptionForArgumentsByNameAndByPosition(): void
     {
         try {
-            (new Container())->get(
+            new Container()->get(
                 Door::class,
                 [
                     'color' => 'red',

@@ -6,7 +6,7 @@ namespace yii2\extensions\psrbridge\tests\http\stateless;
 
 use PHPForge\Support\LineEndingNormalizer;
 use PHPForge\Support\ReflectionHelper;
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, RequiresPhpExtension};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, PreserveGlobalState, RunInSeparateProcess};
 use RuntimeException;
 use yii\base\{Event, Exception, InvalidConfigException};
 use yii\helpers\Json;
@@ -178,7 +178,8 @@ final class ApplicationErrorHandlerTest extends TestCase
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
     #[DataProviderExternal(ApplicationProvider::class, 'errorViewLogic')]
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testErrorViewLogic(
         bool|int $debug,
         string $route,
@@ -187,37 +188,33 @@ final class ApplicationErrorHandlerTest extends TestCase
         string $expectedErrorViewContent,
         string $expectedAssertMessage,
     ): void {
-        @\runkit_constant_redefine('YII_DEBUG', $debug);
+        define('yii2\\extensions\\psrbridge\\http\\YII_DEBUG', $debug);
 
-        try {
-            $app = ApplicationFactory::stateless(
-                [
-                    'components' => [
-                        'errorHandler' => ['errorAction' => $action],
-                    ],
+        $app = ApplicationFactory::stateless(
+            [
+                'components' => [
+                    'errorHandler' => ['errorAction' => $action],
                 ],
-            );
+            ],
+        );
 
-            $response = $app->handle(HelperFactory::createRequest('GET', $route));
+        $response = $app->handle(HelperFactory::createRequest('GET', $route));
 
-            self::assertSame(
-                $expectedStatusCode,
-                $response->getStatusCode(),
-                "Expected HTTP '{$expectedStatusCode}' for route '{$route}'.",
-            );
-            self::assertSame(
-                'text/html; charset=UTF-8',
-                $response->getHeaderLine('Content-Type'),
-                "Expected Content-Type 'text/html; charset=UTF-8' for route '{$route}'.",
-            );
-            self::assertSame(
-                LineEndingNormalizer::normalize($expectedErrorViewContent),
-                LineEndingNormalizer::normalize($response->getBody()->getContents()),
-                $expectedAssertMessage,
-            );
-        } finally {
-            @\runkit_constant_redefine('YII_DEBUG', true);
-        }
+        self::assertSame(
+            $expectedStatusCode,
+            $response->getStatusCode(),
+            "Expected HTTP '{$expectedStatusCode}' for route '{$route}'.",
+        );
+        self::assertSame(
+            'text/html; charset=UTF-8',
+            $response->getHeaderLine('Content-Type'),
+            "Expected Content-Type 'text/html; charset=UTF-8' for route '{$route}'.",
+        );
+        self::assertSame(
+            LineEndingNormalizer::normalize($expectedErrorViewContent),
+            LineEndingNormalizer::normalize($response->getBody()->getContents()),
+            $expectedAssertMessage,
+        );
     }
 
     /**
@@ -414,10 +411,12 @@ final class ApplicationErrorHandlerTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testRenderExceptionPassesExceptionParameterToTemplateView(): void
     {
-        @\runkit_constant_redefine('YII_ENV_TEST', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_ENV_TEST', false);
+        define('yii\\web\\YII_ENV_TEST', false);
 
         $initialBufferLevel = ob_get_level();
 
@@ -498,8 +497,6 @@ final class ApplicationErrorHandlerTest extends TestCase
             while (ob_get_level() < $initialBufferLevel) {
                 ob_start();
             }
-
-            @\runkit_constant_redefine('YII_ENV_TEST', true);
         }
     }
 
@@ -578,10 +575,11 @@ final class ApplicationErrorHandlerTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testRenderExceptionWithErrorActionReturningResponseObject(): void
     {
-        @\runkit_constant_redefine('YII_DEBUG', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_DEBUG', false);
 
         $app = ApplicationFactory::stateless(
             [
@@ -616,8 +614,6 @@ final class ApplicationErrorHandlerTest extends TestCase
             ),
             'Response body should contain content from Response object.',
         );
-
-        @\runkit_constant_redefine('YII_DEBUG', true);
     }
 
     /**
@@ -817,10 +813,12 @@ final class ApplicationErrorHandlerTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    #[RequiresPhpExtension('runkit7')]
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
     public function testThrowNotFoundHttpExceptionWhenStrictParsingEnabledAndRouteIsMissing(): void
     {
-        @\runkit_constant_redefine('YII_ENV_TEST', false);
+        define('yii2\\extensions\\psrbridge\\http\\YII_ENV_TEST', false);
+        define('yii\\web\\YII_ENV_TEST', false);
 
         $initialBufferLevel = ob_get_level();
 
@@ -860,8 +858,6 @@ final class ApplicationErrorHandlerTest extends TestCase
         while (ob_get_level() < $initialBufferLevel) {
             ob_start();
         }
-
-        @\runkit_constant_redefine('YII_ENV_TEST', true);
     }
 
     public function testThrowRuntimeExceptionWhenReinitializationApplicationFails(): void

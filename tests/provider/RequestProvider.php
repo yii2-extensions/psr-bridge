@@ -8,7 +8,8 @@ use Closure;
 use yii2\extensions\psrbridge\http\Request;
 
 /**
- * Data provider for {@see \yii2\extensions\psrbridge\tests\http\RequestTest} test cases.
+ * Data provider for {@see \yii2\extensions\psrbridge\tests\http\RequestTest} and
+ * {@see \yii2\extensions\psrbridge\tests\adapter\ServerRequestAdapterTest} test cases.
  */
 final class RequestProvider
 {
@@ -22,9 +23,7 @@ final class RequestProvider
                 '50.0.0.1',
                 '1.1.1.1, 8.8.8.8, 9.9.9.9',
                 'http',
-                [
-                    '0.0.0.0/0',
-                ],
+                ['0.0.0.0/0'],
                 // checks:
                 '50.0.0.1',
                 '50.0.0.1',
@@ -34,9 +33,7 @@ final class RequestProvider
                 '50.0.0.1',
                 '1.1.1.1, 8.8.8.8, 9.9.9.9',
                 'https',
-                [
-                    '0.0.0.0/0',
-                ],
+                ['0.0.0.0/0'],
                 // checks:
                 '50.0.0.1',
                 '50.0.0.1',
@@ -204,9 +201,7 @@ final class RequestProvider
                 false,
             ],
             [
-                [
-                    'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest',
-                ],
+                ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'],
                 true,
             ],
         ];
@@ -704,6 +699,40 @@ final class RequestProvider
     }
 
     /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function methodOverrides(): array
+    {
+        return [
+            'reject GET' => [
+                'POST',
+                'GET',
+                'POST',
+            ],
+            'reject OPTIONS' => [
+                'POST',
+                'OPTIONS',
+                'POST',
+            ],
+            'reject HEAD' => [
+                'POST',
+                'HEAD',
+                'POST',
+            ],
+            'accept DELETE' => [
+                'POST',
+                'DELETE',
+                'DELETE',
+            ],
+            'accept custom method' => [
+                'POST',
+                'CUSTOM',
+                'CUSTOM',
+            ],
+        ];
+    }
+
+    /**
      * @return array<array{string, string, string, string}>
      */
     public static function parseForwardedHeader(): array
@@ -826,6 +855,19 @@ final class RequestProvider
             'getUrl' => [static fn(Request $request): mixed => $request->getUrl()],
             'resolve' => [static fn(Request $request): mixed => $request->resolve()],
             'validateCsrfToken' => [static fn(Request $request): mixed => $request->validateCsrfToken()],
+        ];
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function safeHeaderOverrides(): array
+    {
+        return [
+            'GET' => ['GET'],
+            'HEAD' => ['HEAD'],
+            'OPTIONS' => ['OPTIONS'],
+            'lowercase GET' => ['get'],
         ];
     }
 

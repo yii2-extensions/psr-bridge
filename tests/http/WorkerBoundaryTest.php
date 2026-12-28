@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http;
 
-use PHPUnit\Framework\Attributes\{Group, PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use RuntimeException;
 use WeakReference;
 use Yii;
 use yii\log\Logger;
 use yii\web\{Cookie, ForbiddenHttpException};
 use yii2\extensions\psrbridge\http\{Application, ErrorHandler, Response, Session};
+use yii2\extensions\psrbridge\tests\provider\WorkerBoundaryProvider;
 use yii2\extensions\psrbridge\tests\support\stub\Identity;
 use yii2\extensions\psrbridge\tests\support\TestCase;
 
@@ -20,6 +21,8 @@ require_once __DIR__ . '/../support/WorkerScenarios.php';
 
 /**
  * Exercises session ownership and cleanup at the instrumented worker boundary.
+ *
+ * {@see WorkerBoundaryProvider} for test case data providers.
  */
 #[Group('http')]
 #[RunTestsInSeparateProcesses]
@@ -106,7 +109,7 @@ final class WorkerBoundaryTest extends TestCase
             'Standalone session must stay inactive.',
         );
 
-        $response = (new Response(['charset' => 'UTF-8']))->getPsr7Response();
+        $response = new Response(['charset' => 'UTF-8'])->getPsr7Response();
 
         self::assertArrayNotHasKey(
             $app->session->getName(),
@@ -146,6 +149,7 @@ final class WorkerBoundaryTest extends TestCase
                         );
 
                         $app->params['count'] = $count + 1;
+
                         $app->session->set('counter', $app->params['count']);
                     },
                 ],
@@ -253,10 +257,7 @@ final class WorkerBoundaryTest extends TestCase
     /**
      * @param array<string, int|null> $params
      */
-    #[TestWith([[], false])]
-    #[TestWith([['lifetime' => null], false])]
-    #[TestWith([['lifetime' => 0], false])]
-    #[TestWith([['lifetime' => 120], true])]
+    #[DataProviderExternal(WorkerBoundaryProvider::class, 'sessionCookieLifetimes')]
     public function testCustomSessionCookieParametersKeepMissingLifetimeTransient(array $params, bool $persistent): void
     {
         $sessionClass = new class extends Session {
@@ -730,6 +731,7 @@ final class WorkerBoundaryTest extends TestCase
         $app = application(
             static function (): Response {
                 Yii::$app->session->open();
+
                 Yii::$app->request->enableCookieValidation = false;
 
                 return new Response(['format' => Response::FORMAT_RAW]);
@@ -747,10 +749,7 @@ final class WorkerBoundaryTest extends TestCase
         $app->finalize();
     }
 
-    #[TestWith([true, Session::class])]
-    #[TestWith([false, Session::class])]
-    #[TestWith([true, \yii\web\Session::class])]
-    #[TestWith([false, \yii\web\Session::class])]
+    #[DataProviderExternal(WorkerBoundaryProvider::class, 'sessionIdentityRotation')]
     public function testRotatedIdentitySurvivesExplicitClose(bool $close, string $sessionClass): void
     {
         $app = application(
@@ -826,12 +825,18 @@ final class WorkerBoundaryTest extends TestCase
                 'container' => ['singletons' => [$class => $class]],
                 'persistentComponents' => ['alpha', 'beta'],
                 'components' => [
-                    'alpha' => ['class' => $class, 'on probe' => static function () use (&$counts): void {
-                        ++$counts[0];
-                    }],
-                    'beta' => ['class' => $class, 'on probe' => static function () use (&$counts): void {
-                        ++$counts[1];
-                    }],
+                    'alpha' => [
+                        'class' => $class,
+                        'on probe' => static function () use (&$counts): void {
+                            ++$counts[0];
+                        },
+                    ],
+                    'beta' => [
+                        'class' => $class,
+                        'on probe' => static function () use (&$counts): void {
+                            ++$counts[1];
+                        },
+                    ],
                 ],
             ],
         );
@@ -868,6 +873,7 @@ final class WorkerBoundaryTest extends TestCase
         $app = application(static fn(): array => []);
 
         $app->handle(request());
+
         $app->finalize();
 
         $created = 0;
@@ -881,7 +887,7 @@ final class WorkerBoundaryTest extends TestCase
             }
         );
 
-        (new Response(['charset' => 'UTF-8']))->getPsr7Response();
+        new Response(['charset' => 'UTF-8'])->getPsr7Response();
 
         self::assertSame(
             0,
@@ -894,8 +900,9 @@ final class WorkerBoundaryTest extends TestCase
     {
         $app = application(static fn(): array => []);
 
-        $cookie = (new \yii\base\Security())
+        $cookie = new \yii\base\Security()
             ->hashData(serialize(['PHPSESSID', 'valid-but-unused']), 'worker-regression-key');
+
         $response = $app->handle(request(['PHPSESSID' => $cookie]));
 
         self::assertArrayNotHasKey(

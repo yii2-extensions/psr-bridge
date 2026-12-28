@@ -206,7 +206,7 @@ final class ServerRequest implements ServerRequestInterface
             /** @var non-empty-array<array<mixed>|UploadedFileInterface> $files */
             $files = $_FILES;
 
-            $files = (new UploadedFileCreator($uploadedFileFactory, $streamFactory))->createFromGlobals($files);
+            $files = new UploadedFileCreator($uploadedFileFactory, $streamFactory)->createFromGlobals($files);
         }
 
         $request = new self(
@@ -253,7 +253,9 @@ final class ServerRequest implements ServerRequestInterface
      */
     public function getBody(): StreamInterface
     {
-        return $this->body instanceof InputBody ? $this->body->open() : $this->body;
+        return $this->body instanceof InputBody
+            ? $this->body->open()
+            : $this->body;
     }
 
     /**
@@ -402,7 +404,6 @@ final class ServerRequest implements ServerRequestInterface
     public function withAddedHeader(string $name, $value): self
     {
         $new = clone $this;
-
         $new->addHeader($name, $value);
 
         return $new;
@@ -414,7 +415,6 @@ final class ServerRequest implements ServerRequestInterface
     public function withAttribute(string $name, $value): self
     {
         $new = clone $this;
-
         $new->attributes[$name] = $value;
 
         return $new;
@@ -430,7 +430,6 @@ final class ServerRequest implements ServerRequestInterface
         }
 
         $new = clone $this;
-
         $new->body = $body;
 
         return $new;
@@ -444,7 +443,6 @@ final class ServerRequest implements ServerRequestInterface
     public function withCookieParams(array $cookies): self
     {
         $new = clone $this;
-
         $new->cookieParams = $cookies;
 
         return $new;
@@ -463,7 +461,6 @@ final class ServerRequest implements ServerRequestInterface
     public function withHeader(string $name, $value): self
     {
         $new = $this->withoutHeader($name);
-
         $new->addHeader($name, $value);
 
         return $new;
@@ -487,7 +484,6 @@ final class ServerRequest implements ServerRequestInterface
         }
 
         $new = clone $this;
-
         $new->method = $method;
 
         return $new;
@@ -513,7 +509,6 @@ final class ServerRequest implements ServerRequestInterface
         $key = strtolower($name);
 
         $new = clone $this;
-
         unset($new->headers[$this->headerNames[$key] ?? ''], $new->headerNames[$key]);
 
         return $new;
@@ -541,7 +536,6 @@ final class ServerRequest implements ServerRequestInterface
         }
 
         $new = clone $this;
-
         $new->parsedBody = $data;
 
         return $new;
@@ -561,7 +555,6 @@ final class ServerRequest implements ServerRequestInterface
         self::validateProtocolVersion($version);
 
         $new = clone $this;
-
         $new->protocolVersion = $version;
 
         return $new;
@@ -575,7 +568,6 @@ final class ServerRequest implements ServerRequestInterface
     public function withQueryParams(array $query): self
     {
         $new = clone $this;
-
         $new->queryParams = $query;
 
         return $new;
@@ -599,7 +591,6 @@ final class ServerRequest implements ServerRequestInterface
         }
 
         $new = clone $this;
-
         $new->requestTarget = $requestTarget;
 
         return $new;
@@ -619,7 +610,6 @@ final class ServerRequest implements ServerRequestInterface
         self::validateUploadedFiles($uploadedFiles);
 
         $new = clone $this;
-
         $new->uploadedFiles = $uploadedFiles;
 
         return $new;
@@ -642,7 +632,6 @@ final class ServerRequest implements ServerRequestInterface
         }
 
         $new = clone $this;
-
         $new->uri = $uri;
 
         if ($preserveHost === false || $this->getHeaderLine('Host') === '') {

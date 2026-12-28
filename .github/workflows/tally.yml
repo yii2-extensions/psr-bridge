@@ -1,0 +1,33 @@
+---
+on:
+  pull_request: &benchmark-paths
+    paths:
+      - ".github/workflows/tally.yml"
+      - "benchmarks/**"
+      - "composer.json"
+      - "src/**"
+      - "tally.php"
+
+  push: *benchmark-paths
+
+name: Tally
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    name: Tally with Yii ${{ matrix.yii }}
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["22.0.x-dev", "2.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/tally.yml@b502ea58339eaa47fa9a6a5245b233e70a4cde24 # v2.0.11
+    with:
+      artifact-name: tally-results-${{ matrix.yii }}
+      composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: tally-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
+      extensions: mbstring, posix
+      os: '["ubuntu-24.04"]'
+      php-version: "[8.4]"
+      tally-additional-args: "--jobs=1"

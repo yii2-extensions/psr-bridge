@@ -51,6 +51,8 @@ use function strpbrk;
  *
  * Calling {@see handle()} without {@see finalize()} leaves event tracking attached across requests in workers.
  *
+ * @property int $memoryLimit Worker memory limit in bytes. A non-positive assignment requests a fresh PHP setting.
+ *
  * @template TUserIdentity of IdentityInterface
  * @extends \yii\web\Application<TUserIdentity>
  */
@@ -59,7 +61,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Root aliases Yii derives from the base, vendor and runtime paths.
      */
-    private const PATH_ALIASES = [
+    private const array PATH_ALIASES = [
         '@app' => true,
         '@bower' => true,
         '@npm' => true,
@@ -417,7 +419,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
      */
     public function getMemoryLimit(): int
     {
-        return $this->memoryGuard->getMemoryLimit();
+        return $this->memoryGuard->memoryLimit;
     }
 
     /**
@@ -616,7 +618,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     }
 
     /**
-     * Overrides the cached worker memory threshold or requests recalculation from PHP's setting.
+     * Overrides the cached worker memory limit or requests recalculation from PHP's setting.
      *
      * @param int $limit Limit in bytes; a non-positive value recalculates on the next {@see getMemoryLimit()} call.
      */

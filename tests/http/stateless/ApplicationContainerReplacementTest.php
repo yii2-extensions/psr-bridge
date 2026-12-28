@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use Psr\Http\Message\ResponseFactoryInterface;
+use WeakReference;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\di\Instance;
-use yii2\extensions\psrbridge\di\Container;
+use yii2\extensions\psrbridge\di\{Container, LazyService};
 use yii2\extensions\psrbridge\http\Application;
+use yii2\extensions\psrbridge\tests\provider\ContainerProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
 use yii2\extensions\psrbridge\tests\support\stub\ApplicationWithYiiContainer;
 use yii2\extensions\psrbridge\tests\support\stub\di\{Color, CustomContainer, Engine, PlainList};
 
 /**
  * Unit tests for the container {@see Application} installs in `Yii::$container` when the worker starts.
+ *
+ * {@see ContainerProvider} for test case data providers.
  */
 #[Group('http')]
 final class ApplicationContainerReplacementTest extends TestCase
@@ -30,7 +34,12 @@ final class ApplicationContainerReplacementTest extends TestCase
     {
         $app = ApplicationFactory::stateless();
 
-        $unregistered = $app->handle(HelperFactory::createRequest('GET', 'part/index'));
+        $unregistered = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'part/index',
+            ),
+        );
 
         $app->finalize();
 
@@ -39,7 +48,12 @@ final class ApplicationContainerReplacementTest extends TestCase
             ['name' => 'red'],
         );
 
-        $registered = $app->handle(HelperFactory::createRequest('GET', 'part/index'));
+        $registered = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'part/index',
+            ),
+        );
 
         self::assertSame(
             '{"color":null}',
@@ -194,7 +208,12 @@ final class ApplicationContainerReplacementTest extends TestCase
             'Configuration must decide.',
         );
 
-        $response = $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $response = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $this->assertSiteIndexJsonResponse($response);
 
@@ -232,7 +251,12 @@ final class ApplicationContainerReplacementTest extends TestCase
             ],
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         $scoped = Yii::$container->get('scoped.color');
         $worker = Yii::$container->get('worker.color');
@@ -249,7 +273,13 @@ final class ApplicationContainerReplacementTest extends TestCase
         );
 
         $app->finalize();
-        $app->handle(HelperFactory::createRequest('GET', 'site/index'));
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
 
         self::assertNotSame(
             $scoped,
@@ -260,6 +290,125 @@ final class ApplicationContainerReplacementTest extends TestCase
             $worker,
             Yii::$container->get('worker.color'),
             'Any other singleton must live as long as the worker.',
+        );
+    }
+
+    /**
+     * @throws InvalidConfigException if the configuration is invalid or incomplete.
+     */
+    #[DataProviderExternal(ContainerProvider::class, 'lazyServiceContainers')]
+    public function testRequestScopedSingletonWithLazyServiceUsesOnlyTheCurrentRequest(
+        bool $replaceContainer,
+        bool $proxy,
+    ): void {
+        $calls = 0;
+
+        $configuration = static function () use (&$calls): array {
+            ++$calls;
+
+            $request = Yii::$app->request->getPsr7Request();
+
+            // Retain the request itself to catch a singleton that outlives its visitor.
+            return [
+                'name' => $request->getHeaderLine('X-Color'),
+                'shade' => $request,
+            ];
+        };
+
+        $service = $proxy
+            ? LazyService::proxy(Color::class, static fn(): Color => new Color($configuration()))
+            : LazyService::ghost(Color::class, static fn(): array => [$configuration()]);
+
+        $app = ApplicationFactory::stateless(
+            [
+                'container' => ['singletons' => [Color::class => $service]],
+                'gcInterval' => 1,
+                'replaceContainer' => $replaceContainer,
+                'requestScopedSingletons' => [Color::class],
+            ],
+        );
+
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/index',
+            ),
+        );
+
+        $unused = WeakReference::create(Yii::$container->get(Color::class));
+
+        $app->finalize(false);
+        $app->clean();
+
+        self::assertSame(
+            0,
+            $calls,
+            'Cleanup must not initialize an unused singleton.',
+        );
+
+        $red = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'part/index',
+                ['X-Color' => 'red'],
+            ),
+        );
+
+        self::assertNull(
+            $unused->get(),
+            'Re-registration must release the unused service.',
+        );
+        self::assertSame(
+            '{"color":"red"}',
+            (string) $red->getBody(),
+            'The action must receive the first color.',
+        );
+        self::assertSame(
+            'red',
+            Yii::$container->get(Color::class)->name,
+            'Other callers must see the same state.',
+        );
+        self::assertSame(
+            1,
+            $calls,
+            'A request must share one initialization.',
+        );
+
+        $previous = WeakReference::create(Yii::$container->get(Color::class));
+        $previousRequest = WeakReference::create($app->request->getPsr7Request());
+
+        $app->finalize();
+        $app->clean();
+
+        $blue = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'part/index',
+                ['X-Color' => 'blue'],
+            ),
+        );
+
+        self::assertNull(
+            $previous->get(),
+            'The container must release the initialized singleton.',
+        );
+        self::assertSame(
+            '{"color":"blue"}',
+            (string) $blue->getBody(),
+            'The next action must see its own color.',
+        );
+        self::assertSame(
+            2,
+            $calls,
+            'The next visitor must get a fresh instance.',
+        );
+
+        $app->finalize();
+        $app->clean();
+
+        self::assertNull(
+            $previousRequest->get(),
+            'The previous PSR-7 request must be collectible.',
         );
     }
 

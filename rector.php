@@ -8,7 +8,7 @@ use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\FuncCall\NullToStrictStringFuncCallArgRector;
 
 return static function (RectorConfig $rectorConfig): void {
-    $rectorConfig->import(__DIR__ . '/vendor/php-forge/coding-standard/src/rector-81.php');
+    $rectorConfig->import(__DIR__ . '/vendor/php-forge/coding-standard/src/rector-84.php');
 
     $rectorConfig->importNames(true, false);
 

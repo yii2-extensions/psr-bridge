@@ -1,0 +1,32 @@
+---
+on:
+  pull_request: &benchmark-paths
+    paths:
+      - ".github/workflows/phpbench.yml"
+      - "benchmarks/**"
+      - "composer.json"
+      - "phpbench.json"
+      - "src/**"
+
+  push: *benchmark-paths
+
+name: PHPBench
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    name: PHPBench with Yii ${{ matrix.yii }}
+    strategy:
+      fail-fast: false
+      matrix:
+        yii: ["22.0.x-dev", "2.0.x-dev"]
+    uses: yii2-framework/actions/.github/workflows/phpbench.yml@b502ea58339eaa47fa9a6a5245b233e70a4cde24 # v2.0.11
+    with:
+      artifact-name: phpbench-results-${{ matrix.yii }}
+      composer-command: update --with yiisoft/yii2:${{ matrix.yii }}
+      concurrency-group: phpbench-${{ matrix.yii }}-${{ github.workflow }}-${{ github.ref }}
+      extensions: mbstring
+      os: '["ubuntu-24.04"]'
+      php-version: "[8.4]"

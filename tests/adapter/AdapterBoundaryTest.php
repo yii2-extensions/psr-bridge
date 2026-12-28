@@ -6,17 +6,20 @@ namespace yii2\extensions\psrbridge\tests\adapter;
 
 use ErrorException;
 use HttpSoft\Message\{ResponseFactory, ServerRequest, StreamFactory};
-use PHPUnit\Framework\Attributes\{PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, PreserveGlobalState, RunTestsInSeparateProcesses};
 use Yii;
 use yii\base\{InvalidConfigException, Security};
 use yii\web\Cookie;
 use yii2\extensions\psrbridge\adapter\{ResponseAdapter, ServerRequestAdapter};
 use yii2\extensions\psrbridge\exception\Message;
 use yii2\extensions\psrbridge\http\Response;
+use yii2\extensions\psrbridge\tests\provider\AdapterBoundaryProvider;
 use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, TestCase};
 
 /**
  * Checks malformed input boundaries that static analysis alone cannot exercise.
+ *
+ * {@see AdapterBoundaryProvider} for test case data providers.
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -26,9 +29,17 @@ final class AdapterBoundaryTest extends TestCase
     {
         $response = new Response(['charset' => 'UTF-8']);
 
-        $response->cookies->add(new Cookie(['name' => 'date', 'value' => 'value', 'expire' => 'not-a-date-value']));
+        $response->cookies->add(
+            new Cookie(
+                [
+                    'name' => 'date',
+                    'value' => 'value',
+                    'expire' => 'not-a-date-value',
+                ],
+            ),
+        );
 
-        $header = (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))
+        $header = new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security())
             ->toPsr7(false)
             ->getHeaderLine('Set-Cookie');
 
@@ -44,15 +55,7 @@ final class AdapterBoundaryTest extends TestCase
         );
     }
 
-    #[TestWith(['resource'])]
-    #[TestWith(['string'])]
-    #[TestWith(['extra'])]
-    #[TestWith(['missing-zero'])]
-    #[TestWith(['missing-one'])]
-    #[TestWith(['missing-two'])]
-    #[TestWith(['sparse-zero'])]
-    #[TestWith(['sparse-one'])]
-    #[TestWith(['sparse-two'])]
+    #[DataProviderExternal(AdapterBoundaryProvider::class, 'malformedFileTuples')]
     public function testMalformedFileTuplesFailWithTheFormatException(string $shape): void
     {
         $handle = fopen('php://temp', 'w+');
@@ -65,14 +68,45 @@ final class AdapterBoundaryTest extends TestCase
         $stream = match ($shape) {
             'resource' => $handle,
             'string' => 'invalid',
-            'extra' => [$handle, 0, 0, 'extra'],
-            'missing-zero' => [null, 0, 0],
-            'missing-one' => [$handle, null, 0],
-            'missing-two' => [$handle, 0, null],
-            'sparse-zero' => [1 => 0, 2 => 0, 3 => 'extra'],
-            'sparse-one' => [0 => $handle, 2 => 0, 3 => 'extra'],
-            'sparse-two' => [0 => $handle, 1 => 0, 3 => 'extra'],
-            default => throw new \RuntimeException('Unknown malformed tuple.'),
+            'extra' => [
+                $handle,
+                0,
+                0,
+                'extra',
+            ],
+            'missing-zero' => [
+                null,
+                0,
+                0,
+            ],
+            'missing-one' => [
+                $handle,
+                null,
+                0,
+            ],
+            'missing-two' => [
+                $handle,
+                0,
+                null,
+            ],
+            'sparse-zero' => [
+                1 => 0,
+                2 => 0,
+                3 => 'extra',
+            ],
+            'sparse-one' => [
+                0 => $handle,
+                2 => 0,
+                3 => 'extra',
+            ],
+            'sparse-two' => [
+                0 => $handle,
+                1 => 0,
+                3 => 'extra',
+            ],
+            default => throw new \RuntimeException(
+                'Unknown malformed tuple.',
+            ),
         };
 
         $response = new Response(['charset' => 'UTF-8', 'stream' => $stream]);
@@ -93,7 +127,7 @@ final class AdapterBoundaryTest extends TestCase
                 Message::RESPONSE_STREAM_FORMAT_INVALID->getMessage(),
             );
 
-            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7(false);
+            new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security())->toPsr7(false);
         } finally {
             restore_error_handler();
 
@@ -103,10 +137,7 @@ final class AdapterBoundaryTest extends TestCase
         }
     }
 
-    #[TestWith([''])]
-    #[TestWith([false])]
-    #[TestWith([42])]
-    #[TestWith([[]])]
+    #[DataProviderExternal(AdapterBoundaryProvider::class, 'invalidCookieValues')]
     public function testNonstringsCannotEnterCookieSignatureValidation(mixed $value): void
     {
         ApplicationFactory::web();
@@ -139,7 +170,10 @@ final class AdapterBoundaryTest extends TestCase
 
     public function testObjectParsedBodiesAreReturnedWithoutArrayAccess(): void
     {
-        $body = (object) ['_method' => 'PUT', 'value' => 1];
+        $body = (object) [
+            '_method' => 'PUT',
+            'value' => 1,
+        ];
 
         $adapter = new ServerRequestAdapter(new ServerRequest(parsedBody: $body));
 
@@ -153,15 +187,12 @@ final class AdapterBoundaryTest extends TestCase
     /**
      * @param array<mixed> $payload
      */
-    #[TestWith([[]])]
-    #[TestWith([[1 => 'value']])]
-    #[TestWith([[0 => 'token']])]
-    #[TestWith([[0 => 'wrong-name', 1 => 'value']])]
+    #[DataProviderExternal(AdapterBoundaryProvider::class, 'invalidSignedCookiePayloads')]
     public function testSignedCookiesRequireBothMatchingNameAndValue(array $payload): void
     {
         ApplicationFactory::web();
 
-        $signed = (new Security())->hashData(serialize($payload), self::COOKIE_VALIDATION_KEY);
+        $signed = new Security()->hashData(serialize($payload), self::COOKIE_VALIDATION_KEY);
         $adapter = new ServerRequestAdapter(new ServerRequest(cookieParams: ['token' => $signed]));
 
         set_error_handler(

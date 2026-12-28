@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\provider;
 
 /**
- * Data provider for {@see \yii2\extensions\psrbridge\tests\http\ErrorHandlerBoundaryTest} error responses.
+ * Data provider for {@see \yii2\extensions\psrbridge\tests\http\ErrorHandlerBoundaryTest} test cases.
  */
 final class ErrorHandlerProvider
 {
@@ -24,6 +24,19 @@ final class ErrorHandlerProvider
             'nginx-charset' => ['X-Accel-Charset'],
             'nginx-expiration' => ['X-Accel-Expires'],
             'nginx-rate-limit' => ['X-Accel-Limit-Rate'],
+        ];
+    }
+
+    /**
+     * @return array<string, array{bool, bool, int}>
+     */
+    public static function outputBufferCleanup(): array
+    {
+        return [
+            'production removal fails' => [false, false, 2],
+            'production removal succeeds' => [false, true, 2],
+            'test removal fails' => [true, false, 1],
+            'test removal succeeds' => [true, true, 1],
         ];
     }
 

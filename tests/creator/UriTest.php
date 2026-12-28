@@ -24,7 +24,10 @@ final class UriTest extends TestCase
     {
         self::assertSame(
             '',
-            (new Uri())->withUserInfo('user')->withPort(8080)->getAuthority(),
+            new Uri()
+                ->withUserInfo('user')
+                ->withPort(8080)
+                ->getAuthority(),
             'User information and port must not form an authority alone.',
         );
     }
@@ -55,11 +58,44 @@ final class UriTest extends TestCase
         );
     }
 
+    public function testParsedAndFluentUrisKeepTheSameComponentsAcrossSchemeChanges(): void
+    {
+        $parsed = new Uri('HTTPS://SHOP.EXAMPLE:443/returns#return policy');
+        $copy = new Uri('/returns')
+            ->withScheme('HTTPS://')
+            ->withHost('SHOP.EXAMPLE')
+            ->withPort(443)
+            ->withFragment('#return policy');
+
+        self::assertSame(
+            'https://shop.example/returns#return%20policy',
+            (string) $parsed,
+            'Parsing must normalize the authority and fragment.',
+        );
+        self::assertSame(
+            (string) $parsed,
+            (string) $copy,
+            'Fluent updates must apply the same normalization.',
+        );
+        self::assertSame(
+            'http://shop.example:443/returns#return%20policy',
+            (string) $copy->withScheme('http'),
+            'A new scheme must reveal the stored non-default port.',
+        );
+        self::assertNull(
+            $copy->getPort(),
+            'Changing a copy must preserve the original default port.',
+        );
+    }
+
     public function testPortIsShownWithoutScheme(): void
     {
         self::assertSame(
             'example.com:80',
-            (new Uri())->withHost('example.com')->withPort(80)->getAuthority(),
+            new Uri()
+                ->withHost('example.com')
+                ->withPort(80)
+                ->getAuthority(),
             'Without a scheme there is no default port.',
         );
     }
@@ -114,14 +150,14 @@ final class UriTest extends TestCase
     {
         self::assertSame(
             'https:/a',
-            (string) (new Uri('/a'))->withScheme('https'),
+            (string) new Uri('/a')->withScheme('https'),
             'Scheme must precede the path.',
         );
     }
 
     public function testStringSeparatesHostAndPath(): void
     {
-        $uri = (new Uri())->withPath('a/b');
+        $uri = new Uri()->withPath('a/b');
 
         self::assertSame(
             'a/b',
@@ -150,7 +186,7 @@ final class UriTest extends TestCase
             Message::URI_PORT_INVALID->getMessage($port),
         );
 
-        (new Uri())->withPort($port);
+        new Uri()->withPort($port);
     }
 
     public function testThrowInvalidArgumentExceptionForScheme(): void
@@ -160,7 +196,7 @@ final class UriTest extends TestCase
             Message::URI_SCHEME_UNSUPPORTED->getMessage(),
         );
 
-        (new Uri())->withScheme('ftp');
+        new Uri()->withScheme('ftp');
     }
 
     #[DataProviderExternal(UriProvider::class, 'invalidUris')]

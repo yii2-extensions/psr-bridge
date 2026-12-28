@@ -45,7 +45,7 @@ final class ServerRequestTest extends TestCase
 
     public function testBodyIsEmptyByDefault(): void
     {
-        $body = (new ServerRequest())->getBody();
+        $body = new ServerRequest()->getBody();
 
         self::assertInstanceOf(
             ContentStream::class,
@@ -118,7 +118,6 @@ final class ServerRequestTest extends TestCase
         $file = HelperFactory::createUploadedFile('a.txt');
 
         $body = new ContentStream('content');
-
         $request = new ServerRequest(
             method: 'get it',
             uri: '/path?a=1',
@@ -220,17 +219,17 @@ final class ServerRequestTest extends TestCase
                 'Host' => ['example.com:8080'],
                 'X-One' => ['a'],
             ],
-            (new ServerRequest(uri: $uri, headers: ['X-One' => 'a']))->getHeaders(),
+            new ServerRequest(uri: $uri, headers: ['X-One' => 'a'])->getHeaders(),
             'Missing header must be the first one.',
         );
         self::assertSame(
             ['host' => ['given.example']],
-            (new ServerRequest(uri: $uri, headers: ['host' => 'given.example']))->getHeaders(),
+            new ServerRequest(uri: $uri, headers: ['host' => 'given.example'])->getHeaders(),
             'Given header must be kept.',
         );
         self::assertSame(
             'example.com',
-            (new ServerRequest(uri: 'http://example.com/path'))->getHeaderLine('Host'),
+            new ServerRequest(uri: 'http://example.com/path')->getHeaderLine('Host'),
             'Target in absolute form must give the host.',
         );
     }
@@ -377,7 +376,9 @@ final class ServerRequestTest extends TestCase
                 "!\x20~\x80\xFF",
                 '',
             ],
-            (new ServerRequest())->withHeader('X-One', ["\ta\tb ", "!\x20~\x80\xFF", " \t"])->getHeader('X-One'),
+            new ServerRequest()
+                ->withHeader('X-One', ["\ta\tb ", "!\x20~\x80\xFF", " \t"])
+                ->getHeader('X-One'),
             'Values must be kept, without the spaces and tabs around them.',
         );
     }
@@ -412,7 +413,9 @@ final class ServerRequestTest extends TestCase
     {
         self::assertSame(
             $expected,
-            (new ServerRequest(headers: $headers))->withUri(new HttpSoftUri($uri), $preserveHost)->getHeaders(),
+            new ServerRequest(headers: $headers)
+                ->withUri(new HttpSoftUri($uri), $preserveHost)
+                ->getHeaders(),
             'Host header must follow the PSR-7 rules.',
         );
     }
@@ -421,7 +424,7 @@ final class ServerRequestTest extends TestCase
     {
         self::assertSame(
             'new.example',
-            (new ServerRequest(headers: ['Host' => 'old.example']))
+            new ServerRequest(headers: ['Host' => 'old.example'])
                 ->withUri(new HttpSoftUri('http://new.example/'))
                 ->getHeaderLine('Host'),
             'Host header must be replaced unless asked to keep it.',
@@ -443,12 +446,12 @@ final class ServerRequestTest extends TestCase
     {
         self::assertSame(
             '/?a=1',
-            (new ServerRequest(uri: 'http://example.com?a=1'))->getRequestTarget(),
+            new ServerRequest(uri: 'http://example.com?a=1')->getRequestTarget(),
             'Query string must be kept after the slash.',
         );
         self::assertSame(
             '/',
-            (new ServerRequest(uri: ''))->getRequestTarget(),
+            new ServerRequest(uri: '')->getRequestTarget(),
             'Empty URI must give a slash.',
         );
     }
@@ -457,7 +460,6 @@ final class ServerRequestTest extends TestCase
     {
         $body = new ContentStream();
         $data = new stdClass();
-
         $request = new ServerRequest(body: $body, parsedBody: $data);
 
         self::assertSame(
@@ -477,7 +479,9 @@ final class ServerRequestTest extends TestCase
         );
         self::assertSame(
             'new',
-            (string) $request->withBody(new ContentStream('new'))->getBody(),
+            (string) $request
+                ->withBody(new ContentStream('new'))
+                ->getBody(),
             'Another body must be set.',
         );
     }
@@ -532,7 +536,9 @@ final class ServerRequestTest extends TestCase
 
         self::assertSame(
             404,
-            $app->handle(HelperFactory::createRequestFromGlobals())->getStatusCode(),
+            $app
+                ->handle(HelperFactory::createRequestFromGlobals())
+                ->getStatusCode(),
             'Unknown path must be answered by the application.',
         );
 
@@ -562,7 +568,7 @@ final class ServerRequestTest extends TestCase
             Message::HEADER_NAME_INVALID->getMessage(),
         );
 
-        (new ServerRequest())->withHeader($name, 'value');
+        new ServerRequest()->withHeader($name, 'value');
     }
 
     #[DataProviderExternal(ServerRequestProvider::class, 'invalidHeaderNames')]
@@ -586,14 +592,18 @@ final class ServerRequestTest extends TestCase
             Message::HEADER_VALUE_INVALID->getMessage(),
         );
 
-        (new ServerRequest())->withAddedHeader('X-One', $value);
+        new ServerRequest()->withAddedHeader('X-One', $value);
     }
 
     #[DataProviderExternal(ServerRequestProvider::class, 'invalidHeaderVariables')]
     public function testThrowInvalidArgumentExceptionForHeaderValueFromGlobals(string $variable): void
     {
         // valid values follow the invalid one in every group of variables, so each value has to be checked.
-        $_SERVER = ['HTTP_ACCEPT' => '*/*', $variable => "a\r\nX-Injected: b", 'HTTP_X_LAST' => 'valid'] + [
+        $_SERVER = [
+            'HTTP_ACCEPT' => '*/*',
+            $variable => "a\r\nX-Injected: b",
+            'HTTP_X_LAST' => 'valid',
+        ] + [
             'CONTENT_LENGTH' => '1',
             'CONTENT_TYPE' => 'text/plain',
             'CONTENT_MD5' => 'valid',
@@ -615,7 +625,7 @@ final class ServerRequestTest extends TestCase
             Message::HEADER_VALUE_INVALID->getMessage(),
         );
 
-        (new ServerRequest())->withUri((new Uri())->withHost("example.com\r\nX-Injected: b"));
+        new ServerRequest()->withUri(new Uri()->withHost("example.com\r\nX-Injected: b"));
     }
 
     #[DataProviderExternal(ServerRequestProvider::class, 'invalidMethods')]
@@ -626,7 +636,7 @@ final class ServerRequestTest extends TestCase
             Message::METHOD_INVALID->getMessage(),
         );
 
-        (new ServerRequest())->withMethod($method);
+        new ServerRequest()->withMethod($method);
     }
 
     public function testThrowInvalidArgumentExceptionForParsedBody(): void
@@ -636,7 +646,7 @@ final class ServerRequestTest extends TestCase
             Message::PARSED_BODY_INVALID->getMessage('string'),
         );
 
-        (new ServerRequest())->withParsedBody('a=1');
+        new ServerRequest()->withParsedBody('a=1');
     }
 
     public function testThrowInvalidArgumentExceptionForProtocolVersion(): void
@@ -646,7 +656,7 @@ final class ServerRequestTest extends TestCase
             Message::PROTOCOL_VERSION_UNSUPPORTED->getMessage(),
         );
 
-        (new ServerRequest())->withProtocolVersion('HTTP/1.1');
+        new ServerRequest()->withProtocolVersion('HTTP/1.1');
     }
 
     #[DataProviderExternal(ServerRequestProvider::class, 'whitespace')]
@@ -657,7 +667,7 @@ final class ServerRequestTest extends TestCase
             Message::REQUEST_TARGET_INVALID->getMessage(),
         );
 
-        (new ServerRequest())->withRequestTarget($target);
+        new ServerRequest()->withRequestTarget($target);
     }
 
     public function testThrowInvalidArgumentExceptionForUploadedFiles(): void
@@ -667,7 +677,7 @@ final class ServerRequestTest extends TestCase
             Message::UPLOADED_FILES_INVALID->getMessage('Psr\Http\Message\UploadedFileInterface', 'int'),
         );
 
-        (new ServerRequest())->withUploadedFiles(['a' => HelperFactory::createUploadedFile(), 'b' => 5]);
+        new ServerRequest()->withUploadedFiles(['a' => HelperFactory::createUploadedFile(), 'b' => 5]);
     }
 
     public function testUriIsParsedOnFirstRead(): void

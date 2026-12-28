@@ -55,7 +55,10 @@ final class ApplicationCookieTest extends TestCase
         );
 
         $response = $app->handle(
-            HelperFactory::createRequest('GET', 'site/getcookies')->withCookieParams($cookies),
+            HelperFactory::createRequest(
+                'GET',
+                'site/getcookies',
+            )->withCookieParams($cookies),
         );
 
         self::assertSame(
@@ -92,7 +95,12 @@ final class ApplicationCookieTest extends TestCase
             ],
         );
 
-        $response = $app->handle(HelperFactory::createRequest('GET', $route));
+        $response = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                $route,
+            ),
+        );
 
         self::assertSame(
             200,
@@ -212,7 +220,12 @@ final class ApplicationCookieTest extends TestCase
             ],
         );
 
-        $response = $app->handle(HelperFactory::createRequest('GET', $route));
+        $response = $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                $route,
+            ),
+        );
 
         self::assertSame(
             200,
@@ -232,7 +245,7 @@ final class ApplicationCookieTest extends TestCase
 
         self::assertSame(
             serialize(['test', 'test']),
-            (new Security())->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
+            new Security()->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
             "Cookie 'test' must be signed with the request key.",
         );
     }
@@ -258,6 +271,11 @@ final class ApplicationCookieTest extends TestCase
             Message::COOKIE_VALIDATION_KEY_NOT_CONFIGURED->getMessage(Request::class),
         );
 
-        $app->handle(HelperFactory::createRequest('GET', 'site/add-cookies-to-response'));
+        $app->handle(
+            HelperFactory::createRequest(
+                'GET',
+                'site/add-cookies-to-response',
+            ),
+        );
     }
 }

@@ -36,7 +36,7 @@ final class SapiEmitterTest extends TestCase
 {
     public function testDefaultBufferLengthIsEightKilobytes(): void
     {
-        $constructor = (new ReflectionClass(SapiEmitter::class))->getConstructor();
+        $constructor = new ReflectionClass(SapiEmitter::class)->getConstructor();
 
         self::assertNotNull($constructor);
 
@@ -66,9 +66,12 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithContentRangeAndSmallBuffer(): void
     {
-        $response = HelperFactory::createResponse(headers: ['Content-Range' => 'bytes 0-3/8'], body: 'Cont');
+        $response = HelperFactory::createResponse(
+            headers: ['Content-Range' => 'bytes 0-3/8'],
+            body: 'Cont',
+        );
 
-        (new SapiEmitter(1))->emit($response);
+        new SapiEmitter(1)->emit($response);
 
         self::assertSame(
             200,
@@ -103,7 +106,10 @@ final class SapiEmitterTest extends TestCase
     {
         $emitter = new SapiEmitter(1);
 
-        $response = HelperFactory::createResponse(headers: ['Content-Range' => 'bytes 0-3/8'], body: 'Contents');
+        $response = HelperFactory::createResponse(
+            headers: ['Content-Range' => 'bytes 0-3/8'],
+            body: 'Contents',
+        );
 
         $emitter->emit($response, false);
 
@@ -140,7 +146,7 @@ final class SapiEmitterTest extends TestCase
     {
         $response = HelperFactory::createResponse();
 
-        (new SapiEmitter(8192))->emit($response);
+        new SapiEmitter(8192)->emit($response);
 
         self::assertSame(
             200,
@@ -173,9 +179,14 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithCustomHeadersAndSmallBuffer(): void
     {
-        $response = HelperFactory::createResponse(404, ['X-Test' => 'test'], 'Page not found', '2');
+        $response = HelperFactory::createResponse(
+            404,
+            ['X-Test' => 'test'],
+            'Page not found',
+            '2',
+        );
 
-        (new SapiEmitter(2))->emit($response);
+        new SapiEmitter(2)->emit($response);
 
         self::assertSame(
             404,
@@ -216,7 +227,7 @@ final class SapiEmitterTest extends TestCase
 
         $response = $response->withStatus($code, $reasonPhrase);
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             $expectedHeader,
@@ -236,9 +247,14 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithCustomStatusAndHeaders(): void
     {
-        $response = HelperFactory::createResponse($code = 404, ['X-Test' => 'test'], $contents = 'Page not found', '2');
+        $response = HelperFactory::createResponse(
+            $code = 404,
+            ['X-Test' => 'test'],
+            $contents = 'Page not found',
+            '2',
+        );
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             $code,
@@ -273,7 +289,7 @@ final class SapiEmitterTest extends TestCase
     {
         $response = HelperFactory::createResponse();
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             200,
@@ -308,7 +324,7 @@ final class SapiEmitterTest extends TestCase
     {
         $response = HelperFactory::createResponse(headers: ['Content-Range' => 'bytes 0-3/8']);
 
-        (new SapiEmitter(8192))->emit($response);
+        new SapiEmitter(8192)->emit($response);
 
         self::assertSame(
             200,
@@ -356,9 +372,12 @@ final class SapiEmitterTest extends TestCase
             ->expects(self::once())
             ->method('rewind');
 
-        $response = HelperFactory::createResponse(headers: ['Content-Range' => 'bytes 0-3/8'], body: $stream);
+        $response = HelperFactory::createResponse(
+            headers: ['Content-Range' => 'bytes 0-3/8'],
+            body: $stream,
+        );
 
-        (new SapiEmitter(8192))->emit($response);
+        new SapiEmitter(8192)->emit($response);
 
         $this->expectOutputString('');
 
@@ -375,13 +394,16 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithMultipleHeadersAndSetCookiesPreserved(): void
     {
-        $response = HelperFactory::createResponse(headers: ['X-Test' => ['test-1']], body: 'Contents');
+        $response = HelperFactory::createResponse(
+            headers: ['X-Test' => ['test-1']],
+            body: 'Contents',
+        );
 
         $response = $response
             ->withAddedHeader('Set-Cookie', 'key-1=value-1')
             ->withAddedHeader('Set-Cookie', 'key-2=value-2');
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             200,
@@ -420,7 +442,7 @@ final class SapiEmitterTest extends TestCase
             ->withAddedHeader('X-Custom', 'value1')
             ->withAddedHeader('X-Custom', 'value2');
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             [
@@ -439,9 +461,17 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithMultipleSetCookieHeaders(): void
     {
-        $response = HelperFactory::createResponse(200, ['Set-Cookie' => ['cookie1=value1', 'cookie2=value2']]);
+        $response = HelperFactory::createResponse(
+            200,
+            [
+                'Set-Cookie' => [
+                    'cookie1=value1',
+                    'cookie2=value2',
+                ],
+            ],
+        );
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             [
@@ -468,7 +498,7 @@ final class SapiEmitterTest extends TestCase
 
         $response = $response->withStatus($code, $phrase);
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             $code,
@@ -510,13 +540,13 @@ final class SapiEmitterTest extends TestCase
             'Stream should not be readable.',
         );
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         $this->expectOutputString(
             '',
         );
 
-        (new SapiEmitter(8192))->emit($response);
+        new SapiEmitter(8192)->emit($response);
 
         $this->expectOutputString(
             '',
@@ -524,7 +554,7 @@ final class SapiEmitterTest extends TestCase
 
         $response = $response->withHeader('Content-Range', 'bytes 0-3/8');
 
-        (new SapiEmitter(8192))->emit($response);
+        new SapiEmitter(8192)->emit($response);
 
         self::assertSame(
             ['Content-Range: bytes 0-3/8'],
@@ -542,9 +572,14 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithNormalizedHeaderNames(): void
     {
-        $response = HelperFactory::createResponse(headers: ['CONTENT-Type' => 'text/plain', 'X-Custom-HEADER' => 'value']);
+        $response = HelperFactory::createResponse(
+            headers: [
+                'CONTENT-Type' => 'text/plain',
+                'X-Custom-HEADER' => 'value',
+            ],
+        );
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             [
@@ -564,7 +599,7 @@ final class SapiEmitterTest extends TestCase
     {
         $response = HelperFactory::createResponse();
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
 
         self::assertSame(
             200,
@@ -597,9 +632,14 @@ final class SapiEmitterTest extends TestCase
      */
     public function testEmitResponseWithSuppressedBody(): void
     {
-        $response = HelperFactory::createResponse($code = 404, ['X-Test' => 'test'], 'Page not found', '2');
+        $response = HelperFactory::createResponse(
+            $code = 404,
+            ['X-Test' => 'test'],
+            'Page not found',
+            '2',
+        );
 
-        (new SapiEmitter())->emit($response, false);
+        new SapiEmitter()->emit($response, false);
 
         self::assertSame(
             $code,
@@ -641,12 +681,17 @@ final class SapiEmitterTest extends TestCase
     ): void {
         $isContentRange = (is_int($first) && is_int($last));
         $outputString = $isContentRange ? implode('', $expected) : $contents;
+
         $headers = $isContentRange ? ['Content-Range' => "bytes $first-$last/*"] : [];
         $expectedHeaders = $isContentRange ? ["Content-Range: bytes $first-$last/*"] : [];
 
-        $response = HelperFactory::createResponse(200, $headers, $contents === '' ? null : $contents);
+        $response = HelperFactory::createResponse(
+            200,
+            $headers,
+            $contents === '' ? null : $contents,
+        );
 
-        (new SapiEmitter($buffer))->emit($response);
+        new SapiEmitter($buffer)->emit($response);
 
         self::assertSame(
             200,
@@ -700,7 +745,7 @@ final class SapiEmitterTest extends TestCase
             Message::UNABLE_TO_EMIT_RESPONSE_HEADERS_ALREADY_SENT->getMessage(),
         );
 
-        (new SapiEmitter())->emit(HelperFactory::createResponse());
+        new SapiEmitter()->emit(HelperFactory::createResponse());
     }
 
     /**
@@ -720,7 +765,7 @@ final class SapiEmitterTest extends TestCase
             Message::UNABLE_TO_EMIT_OUTPUT_HAS_BEEN_EMITTED->getMessage(),
         );
 
-        (new SapiEmitter())->emit($response);
+        new SapiEmitter()->emit($response);
     }
 
     /**
@@ -729,6 +774,7 @@ final class SapiEmitterTest extends TestCase
     public function testValidateOutputWithNonEmptyBuffer(): void
     {
         ob_start();
+
         echo 'buffer content';
 
         self::assertSame(
@@ -748,6 +794,7 @@ final class SapiEmitterTest extends TestCase
         );
 
         $emitter = new SapiEmitter();
+
         $response = HelperFactory::createResponse();
 
         try {
@@ -769,6 +816,7 @@ final class SapiEmitterTest extends TestCase
         ob_clean();
 
         $emitter = new SapiEmitter();
+
         $response = HelperFactory::createResponse();
 
         $emitter->emit($response);

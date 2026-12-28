@@ -19,20 +19,31 @@ final class RangeBoundaryTest extends TestCase
 {
     public function testNonseekableWindowRejectsNonzeroStart(): void
     {
-        $process = proc_open([PHP_BINARY, '-r', 'echo "abc";'], [1 => ['pipe', 'w']], $pipes);
+        $process = proc_open(
+            [
+                PHP_BINARY,
+                '-r',
+                'echo "abc";',
+            ],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
 
         self::assertIsResource(
             $process,
             'Process must be open.',
         );
 
-        $pipe = $pipes[1] ?? throw new RuntimeException('Missing pipe.');
+        $pipe = $pipes[1] ?? throw new RuntimeException(
+            'Missing pipe.',
+        );
+
         $response = new Response(['charset' => 'UTF-8', 'stream' => [$pipe, 1, 2]]);
 
         try {
             $this->expectException(InvalidConfigException::class);
 
-            (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))->toPsr7(false);
+            new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security())->toPsr7(false);
         } finally {
             if (is_resource($pipe)) {
                 fclose($pipe);
@@ -44,7 +55,15 @@ final class RangeBoundaryTest extends TestCase
 
     public function testRepeatedPipeReadsAdvanceTheRelativePosition(): void
     {
-        $process = proc_open([PHP_BINARY, '-r', 'echo "abcdefEXTRA";'], [1 => ['pipe', 'w']], $pipes);
+        $process = proc_open(
+            [
+                PHP_BINARY,
+                '-r',
+                'echo "abcdefEXTRA";',
+            ],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
 
         self::assertIsResource(
             $process,
@@ -52,6 +71,7 @@ final class RangeBoundaryTest extends TestCase
         );
 
         $range = new RangeStream(new Stream($pipes[1] ?? throw new \RuntimeException('Missing pipe.')), 0, 5);
+
         try {
             self::assertFalse(
                 $range->isSeekable(),
@@ -118,7 +138,7 @@ final class RangeBoundaryTest extends TestCase
         fwrite($handle, 'ab');
 
         $response = new Response(['charset' => 'UTF-8', 'stream' => [$handle, $begin, $end]]);
-        $body = (new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security()))
+        $body = new ResponseAdapter($response, new ResponseFactory(), new StreamFactory(), new Security())
             ->toPsr7(false)
             ->getBody();
 

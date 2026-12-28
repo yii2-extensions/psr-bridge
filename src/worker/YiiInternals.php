@@ -26,7 +26,7 @@ final class YiiInternals
      * Properties of `yii\web\UrlManager` that a request changes: the URL parts Yii reads from the request on first use,
      * the rules, and the cache of the rules that created a URL.
      */
-    private const URL_MANAGER_STATE = [
+    private const array URL_MANAGER_STATE = [
         '_baseUrl',
         '_hostInfo',
         '_ruleCache',
@@ -59,11 +59,11 @@ final class YiiInternals
         $definitions = $container->getDefinitions();
 
         /** @var array<string, array<mixed>> $params */
-        $params = (new ReflectionProperty(Container::class, '_params'))->getValue($container);
+        $params = new ReflectionProperty(Container::class, '_params')->getValue($container);
         /** @var array<string, object|null> $singletons */
-        $singletons = (new ReflectionProperty(Container::class, '_singletons'))->getValue($container);
+        $singletons = new ReflectionProperty(Container::class, '_singletons')->getValue($container);
         /** @var bool $resolveArrays */
-        $resolveArrays = (new ReflectionProperty(Container::class, '_resolveArrays'))->getValue($container);
+        $resolveArrays = new ReflectionProperty(Container::class, '_resolveArrays')->getValue($container);
 
         return [
             $definitions,

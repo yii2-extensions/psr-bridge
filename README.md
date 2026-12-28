@@ -62,9 +62,9 @@ See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/
 
 ### Quick start
 
-In an existing Yii application served by PHP-FPM or another classic SAPI, use this entry script in place of the usual
-`Application::run()`. The example assumes `web/index.php`, Composer dependencies, and the application's `config/web.php`
-with its routes and secret `request.cookieValidationKey` already configured.
+On PHP 8.4 or later, use this entry script in place of `Application::run()` under PHP-FPM or another classic SAPI. The
+example assumes `web/index.php`, Composer dependencies, and the application's `config/web.php` with its routes and
+secret `request.cookieValidationKey` already configured.
 
 ```php
 <?php
@@ -90,12 +90,14 @@ $config['container']['definitions'][StreamFactoryInterface::class] = StreamFacto
 $app = new Application($config);
 
 $request = ServerRequest::fromGlobals(new StreamFactory(), new UploadedFileFactory());
+
 $response = $app->handle($request);
 
 $emitted = false;
 
 try {
-    (new SapiEmitter())->emit($response, $request->getMethod() !== 'HEAD');
+    new SapiEmitter()->emit($response, $request->getMethod() !== 'HEAD');
+
     $emitted = true;
 } finally {
     $app->finalize($emitted);
@@ -107,6 +109,98 @@ PSR-7 request that `handle()` attaches, never PHP globals; under PHP-FPM, `Serve
 a worker, create the application once and repeat `handle()`, runtime emission, `finalize()`, then `clean()` for each
 request, and stop the worker when `clean()` returns `true`. Keep file streams open until emission completes. A PSR-15
 host must arrange these extra finalization steps.
+
+### Dependency injection (DI) container
+
+`http\Application` installs `yii2\extensions\psrbridge\di\Container` in `Yii::$container` by default. It accepts Yii
+definitions and implements `Psr\Container\ContainerInterface`. Yii's `has()` reports only registered IDs, even when
+`get()` can build an unregistered class. Register each ID a PSR-11 consumer uses.
+
+Use `container.definitions` for a fresh instance per lookup or `container.singletons` for a shared instance. Ordinary
+class definitions still build the service during lookup.
+
+The following example uses `di\LazyService` from the **0.7 development line** with PHP 8.4 or later. The `^0.6`
+installation above covers the quick start.
+
+A shop shows its return window on every product page. Only customers who expand the full policy need its translated
+text. Put this class on the application's Composer autoload path.
+
+```php
+namespace app\shop;
+
+use Psr\Http\Message\StreamInterface;
+
+final readonly class ReturnPolicy
+{
+    public function __construct(public string $language, public StreamInterface $text) {}
+}
+```
+
+Save the translations in `config/returns-en.txt` and `config/returns-es.txt`. Add these definitions to `config/web.php`
+before returning `$config`. The quick start registers HttpSoft's PSR-17 stream factory.
+
+```php
+use app\shop\ReturnPolicy;
+use HttpSoft\Message\Stream;
+use Psr\Http\Message\{StreamFactoryInterface, StreamInterface};
+use yii\di\Container as YiiContainer;
+use yii2\extensions\psrbridge\di\LazyService;
+
+$config['container']['definitions']['shop.returns.text'] = LazyService::proxy(
+    Stream::class,
+    static function (YiiContainer $di, array $params): StreamInterface {
+        $file = $params['language'] === 'es' ? 'returns-es.txt' : 'returns-en.txt';
+
+        return $di
+            ->get(StreamFactoryInterface::class)
+            ->createStreamFromFile(__DIR__ . '/' . $file);
+    },
+);
+
+$config['container']['definitions'][ReturnPolicy::class] = LazyService::ghost(
+    ReturnPolicy::class,
+    static function (YiiContainer $di): array {
+        $language = Yii::$app->request->getPreferredLanguage(['en', 'es']);
+
+        return [
+            $language,
+            $di->get(
+                'shop.returns.text',
+                ['language' => $language],
+            ),
+        ];
+    },
+);
+```
+
+Add this action to `ShopController`. The **ghost** definition lets Yii inject a `ReturnPolicy` whose constructor runs on
+that same object. The **proxy** lets the PSR-17 factory create the stream.
+
+```php
+public function actionReturns(\app\shop\ReturnPolicy $policy, string $view = 'summary'): \yii\web\Response
+{
+    $data = ['days' => 30];
+
+    if ($view === 'language' || $view === 'full') {
+        $data['language'] = $policy->language;
+    }
+
+    if ($view === 'full') {
+        $data['text'] = $policy->text->getContents();
+        $policy->text->close();
+    }
+
+    return $this->asJson($data);
+}
+```
+
+The default `shop/returns` response is `{"days":30}`. The ghost stays uninitialized. `?view=language` initializes the
+same policy object and leaves the stream proxy unopened. `?view=full` opens the file and reads the translation. Each
+lookup gets a fresh stream. See
+[when to use a ghost or a proxy](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/configuration.md#lazy-services)
+for identity and worker scope. The
+[DI container benchmarks](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/testing.md#di-container-benchmarks)
+cover service resolution and PSR-7 response conversion on both Yii development lines.
 
 ### Worker lifecycle defaults
 
@@ -162,7 +256,7 @@ the [changelog](CHANGELOG.md).
 
 ## Package information
 
-[![PHP](https://img.shields.io/badge/%3E%3D8.3-777BB4.svg?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/releases/8.3/en.php)
+[![PHP](https://img.shields.io/badge/%3E%3D8.4-777BB4.svg?style=for-the-badge&logo=php&logoColor=white)](https://www.php.net/releases/8.4/en.php)
 [![Yii 2.0.56+](https://img.shields.io/badge/%3E%3D2.0.56-0073AA.svg?style=for-the-badge&logo=yii&logoColor=white)](https://github.com/yiisoft/yii2/releases/tag/2.0.56)
 [![Yii 22.0.x](https://img.shields.io/badge/22.0.x-0073AA.svg?style=for-the-badge&logo=yii&logoColor=white)](https://github.com/yiisoft/yii2/tree/22.0)
 [![Latest Stable Version](https://img.shields.io/packagist/v/yii2-extensions/psr-bridge.svg?style=for-the-badge&logo=packagist&logoColor=white&label=Stable)](https://packagist.org/packages/yii2-extensions/psr-bridge)

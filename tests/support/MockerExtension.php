@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace yii2\extensions\psrbridge\tests\support;
 
 use PHPUnit\Event\Test\{PreparationStarted, PreparationStartedSubscriber};
-use PHPUnit\Event\TestSuite\{Started, StartedSubscriber};
+use PHPUnit\Event\TestRunner\{ExecutionStarted, ExecutionStartedSubscriber};
 use PHPUnit\Runner\Extension\{Extension, Facade, ParameterCollection};
 use PHPUnit\TextUI\Configuration\Configuration;
 use Xepozz\InternalMocker\{Mocker, MockerState};
@@ -21,13 +21,13 @@ use function unlink;
 final class MockerExtension implements Extension
 {
     /**
-     * Registers event subscribers that initialize and reset mock state.
+     * Loads function mocks once per test run and restores their initial state before each test.
      */
     public function bootstrap(Configuration $configuration, Facade $facade, ParameterCollection $parameters): void
     {
         $facade->registerSubscribers(
-            new class implements StartedSubscriber {
-                public function notify(Started $event): void
+            new class implements ExecutionStartedSubscriber {
+                public function notify(ExecutionStarted $event): void
                 {
                     MockerExtension::load();
                 }
@@ -144,7 +144,6 @@ final class MockerExtension implements Extension
         try {
             $mocker->load($mocks);
         } finally {
-            // the file is loaded once per process and written again by every later call.
             unlink($path);
         }
 

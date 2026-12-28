@@ -76,7 +76,7 @@ final class UploadBoundaryTest extends TestCase
             ],
         ];
 
-        $tree = (new UploadedFileCreator(new UploadedFileFactory(), new StreamFactory()))->createFromGlobals($files);
+        $tree = new UploadedFileCreator(new UploadedFileFactory(), new StreamFactory())->createFromGlobals($files);
 
         $top = $tree['upload'] ?? null;
 
@@ -150,7 +150,7 @@ final class UploadBoundaryTest extends TestCase
             ->willReturn(null);
         $file
             ->method('getStream')
-            ->willReturn((new StreamFactory())->createStream('value'));
+            ->willReturn(new StreamFactory()->createStream('value'));
 
         UploadedFile::setPsr7Adapter(new ServerRequestAdapter(new ServerRequest(uploadedFiles: ['upload' => $file])));
 

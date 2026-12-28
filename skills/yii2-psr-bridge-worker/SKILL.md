@@ -8,7 +8,7 @@ metadata:
 
 # Integrate the Yii PSR bridge
 
-Use `yii2\extensions\psrbridge` and match the installed revision. The bridge requires PHP 8.3+ and Yii
+Use `yii2\extensions\psrbridge` and match the installed revision. The bridge requires PHP 8.4+ and Yii
 `~2.0.56 || ^22.0@dev`; the selected framework may require a newer PHP version. Preserve Composer advisory blocking and
 audit the resolved dependencies. Verify the installed bridge's finalization and session-isolation contracts before
 applying the lifecycle guidance below.
@@ -57,6 +57,13 @@ callables, each receiving the application; use them for worker-lifetime state th
 `requestScopedSingletons` the `container.singletons` IDs that capture a request-scoped component such as `user`, so each
 request builds its own instance. After `finalize()`, call `clean()` and stop the worker when it returns `true`: memory
 reached 90% of the limit or a cleanup step failed.
+
+Use `di\LazyService::ghost(...)` when the application controls a public constructor. The callback supplies arguments to
+initialize the same object. Use `di\LazyService::proxy(...)` when a factory builds a separate, compatible non-lazy
+instance. Both need a concrete user-defined class with stored instance state and no internal ancestor. Keep ordinary
+definitions when every caller needs the service or expects setup errors during lookup. List lazy singletons that use
+visitor data in `requestScopedSingletons`, avoid capturing request objects in the definition and read their state only
+after request attachment.
 
 The bridge never opens the session itself; the application does when it first uses it. On every request the bridge
 closes an active session, empties `$_SESSION` and applies the current validated cookie ID, or clears it for missing or

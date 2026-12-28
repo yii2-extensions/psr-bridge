@@ -78,9 +78,7 @@ final class ResponseTest extends TestCase
         ApplicationFactory::web(
             [
                 'components' => [
-                    'request' => [
-                        'enableCookieValidation' => true,
-                    ],
+                    'request' => ['enableCookieValidation' => true],
                     'session' => [
                         'class' => Session::class,
                         'name' => 'PHPSESSID',
@@ -123,12 +121,21 @@ final class ResponseTest extends TestCase
             },
         );
 
-        Yii::$container->set(ResponseFactoryInterface::class, HelperFactory::createResponseFactory());
-        Yii::$container->set(StreamFactoryInterface::class, HelperFactory::createStreamFactory());
+        Yii::$container->set(
+            ResponseFactoryInterface::class,
+            HelperFactory::createResponseFactory(),
+        );
+        Yii::$container->set(
+            StreamFactoryInterface::class,
+            HelperFactory::createStreamFactory(),
+        );
 
         $session = Yii::$app->getSession();
+
         $session->open();
+
         $sessionId = $session->getId();
+
         $session->setCookieParams(
             [
                 'path' => '/custom/path',
@@ -138,6 +145,7 @@ final class ResponseTest extends TestCase
                 'samesite' => 'Strict',
             ],
         );
+
         $psr7Response = $response->getPsr7Response();
 
         self::assertSame(
@@ -263,8 +271,14 @@ final class ResponseTest extends TestCase
 
         $response->content = 'Test content with inactive session';
 
-        Yii::$container->set(ResponseFactoryInterface::class, HelperFactory::createResponseFactory());
-        Yii::$container->set(StreamFactoryInterface::class, HelperFactory::createStreamFactory());
+        Yii::$container->set(
+            ResponseFactoryInterface::class,
+            HelperFactory::createResponseFactory(),
+        );
+        Yii::$container->set(
+            StreamFactoryInterface::class,
+            HelperFactory::createStreamFactory(),
+        );
 
         $session = Yii::$app->getSession();
 
@@ -316,6 +330,7 @@ final class ResponseTest extends TestCase
         $response->content = 'Test content without session';
 
         $response->setStatusCode(200);
+
         $response->headers->add(
             'X-Test-Header',
             'test-value',
@@ -348,8 +363,14 @@ final class ResponseTest extends TestCase
             },
         );
 
-        Yii::$container->set(ResponseFactoryInterface::class, HelperFactory::createResponseFactory());
-        Yii::$container->set(StreamFactoryInterface::class, HelperFactory::createStreamFactory());
+        Yii::$container->set(
+            ResponseFactoryInterface::class,
+            HelperFactory::createResponseFactory(),
+        );
+        Yii::$container->set(
+            StreamFactoryInterface::class,
+            HelperFactory::createStreamFactory(),
+        );
         Yii::$app->clear('session');
 
         $psr7Response = $response->getPsr7Response();
@@ -420,9 +441,7 @@ final class ResponseTest extends TestCase
         ApplicationFactory::web(
             [
                 'components' => [
-                    'request' => [
-                        'enableCookieValidation' => true,
-                    ],
+                    'request' => ['enableCookieValidation' => true],
                     'session' => [
                         'class' => Session::class,
                         'name' => 'DEFAULTSESS',
@@ -435,12 +454,20 @@ final class ResponseTest extends TestCase
 
         $response->content = 'Test with default session params';
 
-        Yii::$container->set(ResponseFactoryInterface::class, HelperFactory::createResponseFactory());
-        Yii::$container->set(StreamFactoryInterface::class, HelperFactory::createStreamFactory());
+        Yii::$container->set(
+            ResponseFactoryInterface::class,
+            HelperFactory::createResponseFactory(),
+        );
+        Yii::$container->set(
+            StreamFactoryInterface::class,
+            HelperFactory::createStreamFactory(),
+        );
 
         $session = Yii::$app->getSession();
+
         $session->setCookieParams([]);
         $session->open();
+
         $psr7Response = $response->getPsr7Response();
         $setCookieHeaders = $psr7Response->getHeader('Set-Cookie');
 
@@ -507,11 +534,18 @@ final class ResponseTest extends TestCase
             'timestamp' => time(),
         ];
 
-        Yii::$container->set(ResponseFactoryInterface::class, HelperFactory::createResponseFactory());
-        Yii::$container->set(StreamFactoryInterface::class, HelperFactory::createStreamFactory());
+        Yii::$container->set(
+            ResponseFactoryInterface::class,
+            HelperFactory::createResponseFactory(),
+        );
+        Yii::$container->set(
+            StreamFactoryInterface::class,
+            HelperFactory::createStreamFactory(),
+        );
 
         $psr7Response = $response->getPsr7Response();
         $body = (string) $psr7Response->getBody();
+
         $decodedData = Json::decode($body);
 
         self::assertIsArray(
@@ -576,11 +610,17 @@ final class ResponseTest extends TestCase
         $request->enableCookieValidation = true;
 
         $header = $response->getPsr7Response()->getHeaderLine('Set-Cookie');
+
         $signedValue = urldecode(substr($header, strlen('test_cookie='), -strlen('; Path=/; HttpOnly; SameSite=Lax')));
 
         self::assertSame(
-            serialize(['test_cookie', 'test_value']),
-            (new Security())->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
+            serialize(
+                [
+                    'test_cookie',
+                    'test_value',
+                ],
+            ),
+            new Security()->validateData($signedValue, self::COOKIE_VALIDATION_KEY),
             'Cookie must be signed with the request key once the request enables validation.',
         );
     }

@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace yii2\extensions\psrbridge\tests\http\stateless;
 
-use PHPForge\Support\ReflectionHelper;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, PreserveGlobalState, RunTestsInSeparateProcesses, TestWith};
 use ReflectionException;
 use ReflectionMethod;
 use stdClass;
+use Yii;
 use yii\base\InvalidConfigException;
 use yii2\extensions\psrbridge\http\Application;
 use yii2\extensions\psrbridge\tests\provider\ApplicationProvider;
-use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, MockerExtension, TestCase};
+use yii2\extensions\psrbridge\tests\support\{ApplicationFactory, HelperFactory, TestCase};
+use yii2\extensions\psrbridge\tests\support\stub\MockerFunctions;
 use yii2\extensions\psrbridge\worker\MemoryGuard;
 
 use function array_fill;
@@ -59,7 +60,10 @@ final class ApplicationMemoryTest extends TestCase
 
         $app->handle(HelperFactory::createRequestFromGlobals());
 
-        self::assertFalse($app->clean(), $assertionMessage);
+        self::assertFalse(
+            $app->clean(),
+            $assertionMessage,
+        );
 
         ini_set('memory_limit', $originalLimit);
     }
@@ -245,22 +249,28 @@ final class ApplicationMemoryTest extends TestCase
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
      */
-    public function testCleanReturnsTrueWhenMemoryUsageIsExactlyPercentThreshold(): void
+    #[TestWith([89_999_999, false])]
+    #[TestWith([90_000_000, true])]
+    #[TestWith([90_000_001, true])]
+    public function testCleanRespectsTheRecycleThreshold(int $usage, bool $expected): void
     {
         $app = ApplicationFactory::stateless();
 
         $app->handle(HelperFactory::createRequestFromGlobals());
 
-        $currentUsage = memory_get_usage(true);
+        $app->setMemoryLimit(100_000_000);
 
-        $exactLimit = (int) ($currentUsage / 0.9);
+        MockerFunctions::setMemoryUsage($usage);
 
-        $app->setMemoryLimit($exactLimit);
-
-        self::assertTrue(
-            $app->clean(),
-            "Should return 'true' when memory usage is exactly at '90%' threshold (boundary condition).",
-        );
+        try {
+            self::assertSame(
+                $expected,
+                $app->clean(),
+                'Recycling must start at exactly 90% of the memory limit.',
+            );
+        } finally {
+            MockerFunctions::setMemoryUsage(null);
+        }
     }
 
     /**
@@ -320,6 +330,7 @@ final class ApplicationMemoryTest extends TestCase
         $this->closeApplication();
 
         $after = set_error_handler(static fn(): bool => false);
+
         restore_error_handler();
 
         self::assertTrue(
@@ -393,8 +404,16 @@ final class ApplicationMemoryTest extends TestCase
         $cyclesCollected = $gcStatsAfter['collected'] - $gcStatsBefore['collected'];
 
         if ($shouldCollectCycles) {
-            self::assertGreaterThan(0, $cyclesCollected, $assertionMessage);
-            self::assertLessThan($memoryBefore, $memoryAfter, $assertionMessage);
+            self::assertGreaterThan(
+                0,
+                $cyclesCollected,
+                $assertionMessage,
+            );
+            self::assertLessThan(
+                $memoryBefore,
+                $memoryAfter,
+                $assertionMessage,
+            );
         }
 
         ini_set('memory_limit', $originalLimit);
@@ -418,6 +437,7 @@ final class ApplicationMemoryTest extends TestCase
         );
 
         $app->handle(HelperFactory::createRequestFromGlobals());
+
         $app->clean();
 
         self::assertSame(
@@ -441,14 +461,13 @@ final class ApplicationMemoryTest extends TestCase
         // invoke the static method without an object, which PHP 8.6 deprecates for static methods.
         self::assertSame(
             $expected,
-            (new ReflectionMethod(MemoryGuard::class, 'parseMemoryLimit'))->invoke(null, $input),
+            new ReflectionMethod(MemoryGuard::class, 'parseMemoryLimit')->invoke(null, $input),
             $assertionMessage,
         );
     }
 
     /**
      * @throws InvalidConfigException if the configuration is invalid or incomplete.
-     * @throws ReflectionException if the property does not exist or is inaccessible.
      */
     #[TestWith([-1])]
     #[TestWith([0])]
@@ -456,67 +475,55 @@ final class ApplicationMemoryTest extends TestCase
     {
         $originalLimit = ini_get('memory_limit');
 
-        ini_set('memory_limit', '256M');
+        try {
+            ini_set('memory_limit', '256M');
 
-        $app = ApplicationFactory::stateless();
+            $app = ApplicationFactory::stateless();
 
-        $app->handle(HelperFactory::createRequestFromGlobals());
+            $app->handle(HelperFactory::createRequestFromGlobals());
 
-        $firstMemoryLimit = $app->getMemoryLimit();
-        $memoryGuard = ReflectionHelper::inaccessibleProperty($app, 'memoryGuard');
+            self::assertSame(
+                268_435_456,
+                $app->getMemoryLimit(),
+                'The first read must use the PHP setting.',
+            );
 
-        self::assertInstanceOf(
-            MemoryGuard::class,
-            $memoryGuard,
-            'Memory state must live in the memory guard.',
-        );
+            ini_set('memory_limit', '192M');
 
-        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty(
-            $memoryGuard,
-            'shouldRecalculateMemoryLimit',
-        );
+            self::assertSame(
+                268_435_456,
+                $app->getMemoryLimit(),
+                'An unrelated setting change must preserve the cache.',
+            );
 
-        self::assertFalse(
-            $shouldRecalculateMemoryLimit,
-            "'shouldRecalculateMemoryLimit' should remain 'false' after 'handle()' if 'setMemoryLimit()' was not "
-            . 'called.',
-        );
-        self::assertSame(
-            268_435_456,
-            $firstMemoryLimit,
-            "Baseline should reflect '256M' ('268_435_456 bytes') before triggering recalculation.",
-        );
+            $app->setMemoryLimit($memoryLimit);
 
-        $app->setMemoryLimit($memoryLimit);
-        $shouldRecalculateMemoryLimit = ReflectionHelper::inaccessibleProperty(
-            $memoryGuard,
-            'shouldRecalculateMemoryLimit',
-        );
+            ini_set('memory_limit', '128M');
 
-        self::assertTrue(
-            $shouldRecalculateMemoryLimit,
-            "'shouldRecalculateMemoryLimit' should be 'true' after calling 'setMemoryLimit()' with a non-positive "
-            . 'value.',
-        );
+            self::assertSame(
+                134_217_728,
+                $app->getMemoryLimit(),
+                'The first read after reset must use the latest setting.',
+            );
 
-        ini_set('memory_limit', '128M');
+            ini_set('memory_limit', '256M');
 
-        // after setting non-positive value, it should recalculate from the system
-        $secondMemoryLimit = $app->getMemoryLimit();
+            self::assertSame(
+                134_217_728,
+                $app->memoryLimit,
+                'A Yii property read must reuse the recalculated value.',
+            );
 
-        self::assertSame(
-            134_217_728,
-            $secondMemoryLimit,
-            "'getMemoryLimit()' should return '128M' ('134_217_728 bytes') after recalculation from system when a "
-            . 'non-positive override is applied.',
-        );
-        self::assertNotSame(
-            $firstMemoryLimit,
-            $secondMemoryLimit,
-            "'getMemoryLimit()' should return a different value after recalculation when the system limit changes.",
-        );
+            Yii::configure($app, ['memoryLimit' => 512_000_000]);
 
-        ini_set('memory_limit', $originalLimit);
+            self::assertSame(
+                512_000_000,
+                $app->getMemoryLimit(),
+                'Yii configuration must still invoke the public setter.',
+            );
+        } finally {
+            ini_set('memory_limit', $originalLimit);
+        }
     }
 
     /**
@@ -548,13 +555,6 @@ final class ApplicationMemoryTest extends TestCase
             $limitAfterRequest,
             'Explicit limit must survive request handling.',
         );
-    }
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        MockerExtension::load();
     }
 
     /**

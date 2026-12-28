@@ -415,6 +415,7 @@ final class EndBoundaryTest extends TestCase
         );
 
         $app->handle(request());
+
         $app->finalize();
 
         self::assertSame(
@@ -999,7 +1000,7 @@ final class EndBoundaryTest extends TestCase
         $emitted = false;
 
         try {
-            (new SapiEmitter())->emit($psr);
+            new SapiEmitter()->emit($psr);
 
             $emitted = true;
         } finally {
@@ -1258,15 +1259,20 @@ final class EndBoundaryTest extends TestCase
                 $response = Yii::$app->response;
 
                 $response->format = Response::FORMAT_HTML;
+
                 $response->headers->set('X-Before-Render', 'kept');
                 $response->cookies->add(new Cookie(['name' => 'before-render', 'value' => 'kept']));
 
-                $controller = Yii::$app->controller ?? throw new RuntimeException('Missing fixture controller.');
+                $controller = Yii::$app->controller ?? throw new RuntimeException(
+                    'Missing fixture controller.',
+                );
 
                 $view = $controller->getView();
 
                 if (!$view instanceof View) {
-                    throw new RuntimeException('Missing fixture web view.');
+                    throw new RuntimeException(
+                        'Missing fixture web view.',
+                    );
                 }
 
                 $view->title = 'Pjax title';
