@@ -8,7 +8,9 @@
         "yii2",
         "psr-bridge",
         "psr-7",
+        "psr-11",
         "psr-17",
+        "psr-container",
         "psr-http-factory",
         "psr-http-message",
         "psr-http-server-handler",
@@ -55,6 +57,9 @@
         "phpunit/phpunit": "^10.5",
         "xepozz/internal-mocker": "^1.4",
         "yii2-extensions/phpstan": "^0.7"
+    },
+    "provide": {
+        "psr/container-implementation": "2.0"
     },
     "suggest": {
         "yii2-extensions/worker-debug": "Provides Yii debug integration for PSR requests"
