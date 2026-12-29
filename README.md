@@ -55,7 +55,7 @@ Requires the `filter` and `mbstring` PHP extensions. Install a PSR-7/PSR-17 impl
 example uses HttpSoft:
 
 ```bash
-composer require yii2-extensions/psr-bridge:^0.6 httpsoft/http-message
+composer require yii2-extensions/psr-bridge:^0.7 httpsoft/http-message
 ```
 
 See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/installation.md).
@@ -119,8 +119,7 @@ definitions and implements `Psr\Container\ContainerInterface`. Yii's `has()` rep
 Use `container.definitions` for a fresh instance per lookup or `container.singletons` for a shared instance. Ordinary
 class definitions still build the service during lookup.
 
-The following example uses `di\Lazy` from the **0.7 development line** with PHP 8.4 or later. The `^0.6` installation
-above covers the quick start.
+The following example uses `di\Lazy`, added in 0.7.0.
 
 A shop shows its return window on every product page. Only customers who expand the full policy need its translated
 text. Put this class on the application's Composer autoload path.

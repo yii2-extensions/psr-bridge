@@ -126,7 +126,7 @@ class Application extends \yii\web\Application implements RequestHandlerInterfac
     /**
      * Defines the application version string.
      */
-    public string $version = '0.6.0';
+    public string $version = '0.7.0';
     /**
      * Event handlers and URL state the persistent components had when they were created.
      */
