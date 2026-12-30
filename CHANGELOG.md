@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.7.1 Under development
 
+- docs: update `README.md` and add benchmark results.
+
 ## 0.7.0 December 29, 2026
 
 - feat!: require PHP `8.4`, add `Lazy::ghost()` and `Lazy::proxy()`, simplify DI and expose `MemoryGuard::$memoryLimit` for reading.

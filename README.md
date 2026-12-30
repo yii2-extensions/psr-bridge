@@ -62,7 +62,7 @@ See [installation](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/
 
 ### Quick start
 
-On PHP 8.4 or later, use this entry script in place of `Application::run()` under PHP-FPM or another classic SAPI. The
+On PHP `8.4` or later, use this entry script in place of `Application::run()` under PHP-FPM or another classic SAPI. The
 example assumes `web/index.php`, Composer dependencies, and the application's `config/web.php` with its routes and
 secret `request.cookieValidationKey` already configured.
 
@@ -119,7 +119,7 @@ definitions and implements `Psr\Container\ContainerInterface`. Yii's `has()` rep
 Use `container.definitions` for a fresh instance per lookup or `container.singletons` for a shared instance. Ordinary
 class definitions still build the service during lookup.
 
-The following example uses `di\Lazy`, added in 0.7.0.
+The following example uses `di\Lazy`, added in `0.7.0`.
 
 A shop shows its return window on every product page. Only customers who expand the full policy need its translated
 text. Put this class on the application's Composer autoload path.
@@ -220,6 +220,28 @@ Two things are easy to forget in a worker, and both show one visitor what belong
 
 See the configuration guide before changing lifecycle settings or handling JSON bodies created from SAPI globals.
 
+## Benchmark
+
+Version `0.7.0` against `0.6.2`, on the same inputs. Both ran on one Ryzen 5 5600X with PHP `8.6.0`, OPcache enabled and
+JIT disabled. Time is the PHPBench mode of ten iterations; instructions are counted by Tally under Valgrind and do not
+depend on the load of the machine.
+
+| Workload                                      | `0.6.2` (µs) | `0.7.0` (µs) |   Time | Instructions |
+| --------------------------------------------- | -----------: | -----------: | -----: | -----------: |
+| 16 order responses converted to PSR-7         |           54 |           53 |  -3.2% |        -2.4% |
+| 32 web controllers built                      |           34 |           34 |  -0.8% |        -0.1% |
+| 32 response adapters autowired                |           62 |           60 |  -3.2% |        -3.7% |
+| 64 cookies built with configuration overrides |           29 |           29 |  -0.3% |        +0.1% |
+| 128 PSR-17 stream factories built             |           42 |           37 | -13.1% |       -11.1% |
+| 1,024 shared services read                    |           57 |           58 |  +1.6% |        +0.0% |
+| 32 factory calls with a shared service        |           24 |           24 |  +1.3% |        +0.4% |
+| 16 containers built with their definitions    |           44 |           42 |  -3.3% |        -0.0% |
+
+Each row is one batch of calls to the DI container of the bridge with the same output in both versions. None of the 28
+cases executes more than 0.4% more instructions than `0.6.2`. The suite does not measure a whole request. See the
+[methodology and results](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/benchmark.md) for all 28 cases,
+14 of which run Yii's own container as a control, and what the numbers do not show.
+
 ## Documentation
 
 Practical guides and complete examples for PSR-7 integration and the worker lifecycle.
@@ -232,6 +254,7 @@ Practical guides and complete examples for PSR-7 integration and the worker life
 - 🔄 [Upgrade Guide](UPGRADE.md) and
   [Migration Checks](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/migration.md)
 - 🧪 [Testing Guide](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/testing.md)
+- 📊 [Benchmark](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/benchmark.md)
 
 The guides and the [API reference](https://yii2-framework.github.io/docs/extensions/psr-bridge/reference/) generated
 from the PHPDoc in `src/` are published at <https://yii2-framework.github.io/docs/extensions/psr-bridge/>.
@@ -246,10 +269,10 @@ verification.
 - 🤖 [`yii2-psr-bridge-worker` skill](https://github.com/yii2-extensions/psr-bridge/blob/main/docs/agents.md): PSR-7
   request binding, session, cookie and upload isolation in long-running workers, streaming responses, and the
   `handle()`, emission and `finalize()` lifecycle.
-- 🧭 [`yii2-framework` skill](https://yii2-framework.github.io/docs/guide/skills/yii2-framework/): Yii 22.0 application
-  conventions.
+- 🧭 [`yii2-framework` skill](https://yii2-framework.github.io/docs/guide/skills/yii2-framework/): Yii `22.0`
+  application conventions.
 
-The hosted documentation covers Yii 22.0. If it does not match the installed revision or is unavailable, use the
+The hosted documentation covers Yii `22.0`. If it does not match the installed revision or is unavailable, use the
 [repository guides](#documentation), the [skill source](skills/yii2-psr-bridge-worker/SKILL.md), the source PHPDoc and
 the [changelog](CHANGELOG.md).
 
